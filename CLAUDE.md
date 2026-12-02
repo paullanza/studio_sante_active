@@ -94,7 +94,7 @@ Styles: Sass partials live in `app/assets/stylesheets/components/` and each must
 
 ## Known gotchas
 
-- **Nil-guard pattern.** Never write `@ivar = value if condition` with no `else` in a controller. It leaves the variable `nil` on non-happy paths and crashes the view (this caused the `@staff` error in `bookings/new`). The reference implementations are `BookingsController#load_staff` and `ConsultationsController#load_staff`, which use a ternary that defaults to `[]`. When touching a controller, check for this pattern.
+- **Nil-guard pattern.** Never write `@ivar = value if condition` with no `else` in a controller. It leaves the variable `nil` on non-happy paths and crashes the view. The reference implementations are `SessionsController#load_staff` and `ConsultationsController#load_staff`, which use a ternary that defaults to `[]`. When touching a controller, check for this pattern.
 - **Fliip API limit cap.** Very high `limit` values return `400 Bad Request` with an empty body. Use paginated requests (`limit=100` plus `offset`).
 - **Silent logger crashes.** Non-UTF-8 characters in API responses once crashed the Rails logger silently and masked the real error. If logs go missing, suspect encoding before suspecting the logger config.
 - **Render resources.** The web instance is small, and background jobs share it: Solid Queue runs inside Puma in async mode (threads, not forked processes). Keep heavy work (full syncs, large exports) in background jobs, never in web requests, and treat memory use as a design constraint.
