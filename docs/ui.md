@@ -98,6 +98,14 @@ CSS custom properties on `:root` (`studio/_tokens.scss`). Use `var(--name)`.
 
 Type: `--font-heading` (Barlow) for headings and buttons, `--font-body` (Lato) for everything else. Sizes: page title 26, section 20, card title 16, label 12 uppercase (`.eyebrow`), body 15, secondary 13, inputs 16. Only these fonts and weights exist: Barlow 500, 600, 700 and Lato 400, 700. Never set another family (use the two tokens) or another weight: a Lato 600 or a Barlow 400 is faked by the browser.
 
+## Séance outcomes
+
+An Absence or a -24h costs the client, so it must stand out and never be saved by accident.
+
+- Every outcome shows in its own colour, everywhere it appears (badges, the presence switch, alerts, card stripes): Absence yellow (`--badge-absence-*`), -24h red (`--badge-moins24-*`), Présent·e green (`--badge-chargee-*`, the `chargee` outcome in code). Use these tokens, never one-off colours.
+- Presence always defaults to Présent·e, on séances and consultations alike. Never default a presence control to absent.
+- Saving an absent séance asks for a second confirmation in a dialog before it submits (see Confirm dialog). Every flow that creates or edits a séance keeps it.
+
 ## Components
 
 ### Buttons
@@ -352,6 +360,15 @@ Mobile first, but on desktop a form is a full-page layout, not a phone column.
 - `.form-section` groups related fields under a Barlow heading, with an optional short note on the right. Split any form of more than about five fields into sections.
 - `.form-grid` lays the fields in two columns from 768 px, in source order (the mobile order); `.form-grid__wide` spans both.
 - `.form-actions` closes the form: the button is full width on a phone, right-aligned under a rule from 768 px.
+
+### In-place edit cards
+
+An edit card replaces a list card in place (séances, consultations, adjustments), so it must stay compact: a tall form pushes the list around and reads as a full-page form.
+
+- Short fields (date, heure, présence, durée) sit on one line, two per line when the card is narrow.
+- Lay it out with container queries on the card, never viewport media queries: the same card sits in a wide main column (the Service page) or a narrow side column (Saisir).
+- The note starts one line tall.
+- Don't use `.form-rows`: those styles belong to Saisir's form column only. `sessions/_edit_card` is the reference.
 
 ### Rows: the Saisir variant
 

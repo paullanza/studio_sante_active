@@ -47,11 +47,11 @@ A séance where the client was present. It uses one of the service's séances. T
 _Avoid_: Chargée, paid session (in the UI)
 
 **Absence**:
-A séance where the client was absent and the service still had an absence left. It uses an absence, not a séance.
+A séance where the client was absent and the service still had an absence left. It uses an absence, not a séance. How it shows: `docs/ui.md` « Séance outcomes ».
 _Avoid_: Free session, no-show
 
 **-24h**:
-A séance where the client was absent and the service had no absences left, so it uses a séance instead. Cancellations made more than 24 hours ahead are not logged.
+A séance where the client was absent and the service had no absences left, so it uses a séance instead. Cancellations made more than 24 hours ahead are not logged. How it shows: `docs/ui.md` « Séance outcomes ».
 _Avoid_: Late cancellation, charged absence
 
 **Presence** (« présent » / « absent »):
