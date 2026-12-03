@@ -7,7 +7,18 @@ Rules for every issue in the Linear project Total Restructure. The issue's own A
 - Read `CLAUDE.md`, `GLOSSARY.md`, `docs/ui.md` and the issue, including what blocks it. Don't start an issue whose blockers aren't merged.
 - Use the terms in `GLOSSARY.md`, in code comments and in UI copy alike.
 - Mockups live in `docs/design/` (inline-styled HTML). When an issue names one, match its structure, order and wording. When none exists, build from `docs/ui.md` components and the layout the issue describes.
-- Work in your own worktree on a short branch named `paullanza/<issue-number>-<short-slug>` (e.g. `paullanza/190-rebuild-rules`), not Linear's long branch name: `git worktree add ../studio_sante_active-eng-NNN -b paullanza/NNN-<slug> origin/main`.
+- Work in your own worktree on a short branch named `paullanza/<issue-number>-<short-slug>` (e.g. `paullanza/190-rebuild-rules`), not Linear's long branch name: `git worktree add ../studio_sante_active-eng-NNN -b paullanza/NNN-<slug> origin/main`. That sets the branch's upstream to `origin/main`: run `git branch --unset-upstream`, and push later with `git push -u origin <branch>`.
+
+### Worktree databases
+
+Each worktree gets its own development and test databases before any `db:` task. `config/database.yml` hardcodes the names, but dotenv-rails loads per-environment files, so no code change is needed. All `.env*` files are gitignored.
+
+1. `cp ../studio_sante_active/.env .env` (the Fliip and Mapbox keys).
+2. `.env.development.local`: `DATABASE_URL=postgres:///studio_sante_active_engNNN_development`
+3. `.env.test.local`: `DATABASE_URL=postgres:///studio_sante_active_engNNN_test`
+4. Development database, as a copy of the main dev data: `createdb -T studio_sante_active_development studio_sante_active_engNNN_development`. It fails while anything is connected to the main dev database; then use `bin/rails db:prepare` instead.
+5. Test database: `RAILS_ENV=test bin/rails db:prepare`
+6. Check which database each environment hits before running anything: `bin/rails runner 'puts ActiveRecord::Base.connection_db_config.database'`, and again with `RAILS_ENV=test`.
 
 ## How a rebuilt page ships
 
