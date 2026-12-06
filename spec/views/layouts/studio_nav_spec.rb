@@ -11,7 +11,7 @@ RSpec.describe "layouts/_studio_nav", type: :view do
   end
 
   def plus_items(html)
-    html.css(".nav-more__item").map { |item| item["value"] || item.text.strip }
+    html.css(".nav-more__item").map { |item| item.text.strip.presence || item["value"] }
   end
 
   it "shows the five tabs" do
@@ -28,26 +28,34 @@ RSpec.describe "layouts/_studio_nav", type: :view do
   end
 
   it "gives an employee only their profile and sign out" do
-    expect(plus_items(render_nav_for(create(:user)))).to eq([ "Mon profil", "Se déconnecter" ])
+    expect(plus_items(render_nav_for(create(:user)))).to eq([ "Mon profil", "Mode clair", "Mode sombre", "Se déconnecter" ])
   end
 
   it "adds Personnel, Consultations, consultation linking, Échéances and Séances récentes for a manager" do
     expect(plus_items(render_nav_for(create(:user, :manager))))
-      .to eq([ "Mon profil", "Personnel", "Consultations", "Lier les consultations", "Échéances", "Séances récentes", "Se déconnecter" ])
+      .to eq([ "Mon profil", "Personnel", "Consultations", "Lier les consultations", "Échéances", "Séances récentes", "Mode clair", "Mode sombre", "Se déconnecter" ])
   end
 
   it "adds the admin pages for an admin and the super admin" do
     expected = [ "Mon profil", "Confirmations",
-                 "Personnel", "Consultations", "Lier les consultations", "Échéances", "Séances récentes", "Allocations", "Tâches", "Se déconnecter" ]
+                 "Personnel", "Consultations", "Lier les consultations", "Échéances", "Séances récentes", "Allocations", "Tâches", "Mode clair", "Mode sombre", "Se déconnecter" ]
 
     expect(plus_items(render_nav_for(create(:user, :admin)))).to eq(expected)
     expect(plus_items(render_nav_for(create(:user, :super_admin)))).to eq(expected)
   end
 
   it "signs out with a DELETE form" do
-    form = render_nav_for(create(:user)).at_css("form.nav-more__form")
+    form = render_nav_for(create(:user)).at_css("form.nav-more__form:has(.nav-more__item--signout)")
 
     expect(form.at_css("input[name=_method]")["value"]).to eq("delete")
+  end
+
+  it "switches light or dark with a full-reload PATCH form" do
+    form = render_nav_for(create(:user)).at_css("form.nav-more__form:has(.theme-switch)")
+
+    expect(form["action"]).to eq(theme_path)
+    expect(form["data-turbo"]).to eq("false")
+    expect(form.css("button.theme-switch").map { |b| b["value"] }).to eq(%w[light dark])
   end
 
   it "marks the declared section's tab active" do

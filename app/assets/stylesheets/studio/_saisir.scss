@@ -142,7 +142,7 @@
 }
 
 .suggestion:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 1px;
 }
 
@@ -227,7 +227,7 @@
 
 .service-option:has(.service-option__input:checked) {
   background: var(--surface-2);
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent-text);
 }
 
 .service-option:has(.service-option__input:focus-visible) {
@@ -248,7 +248,7 @@
 }
 
 .service-option__input:checked {
-  border: 7px solid var(--accent);
+  border: 7px solid var(--accent-text);
 }
 
 .service-option__mark {
@@ -351,7 +351,7 @@
 }
 
 .dialog::backdrop {
-  background: rgb(0 0 0 / 60%);
+  background: var(--backdrop);
 }
 
 .dialog__title {

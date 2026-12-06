@@ -164,6 +164,7 @@ RSpec.describe "Role-based access", type: :request do
         "P2 GET /profil"                     => [ALL, -> { get profile_path }],
         "P2 PATCH /profil"                   => [ALL, -> { patch profile_path, params: { user: { phone: "514-555-0000" } } }],
         "P3 PATCH /profil/password"          => [ALL, -> { patch password_profile_path, params: { user: { current_password: "password123", password: "nouveau-mdp-123", password_confirmation: "nouveau-mdp-123" } } }],
+        "T1 PATCH /theme"                    => [ALL, -> { patch theme_path, params: { theme: "light" } }],
         "X5 GET service_usage_adjustments/:id/edit" => [ADMINS, -> { get edit_fliip_service_service_usage_adjustment_path(service, adjustment) }],
         "X7 GET service_usage_adjustments/:id"      => [MANAGEMENT, -> { get fliip_service_service_usage_adjustment_path(service, adjustment) }]
       }

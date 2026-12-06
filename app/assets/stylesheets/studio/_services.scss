@@ -297,11 +297,10 @@
 }
 
 .seance-edit__rows .field__label {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .seance-edit__rows .field__input {
-  color-scheme: dark; // native date and time icons for a dark page
 }
 
 // Présence and durée: the same tile, the pills under the label.

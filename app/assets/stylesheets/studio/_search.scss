@@ -1,5 +1,7 @@
 // Search pages (Clients): the search bar, the client cards and the
 // « Précédent / Suivant » pager.
+@use "theme";
+
 .search-form {
   display: flex;
   flex-direction: column;
@@ -12,6 +14,11 @@
 
 .search-form .field__input::-webkit-search-cancel-button {
   filter: invert(1);
+
+  // The browser's own dark × already reads on a light page.
+  @include theme.when-light {
+    filter: none;
+  }
 }
 
 @media (min-width: 768px) {
@@ -229,7 +236,7 @@ a.pager__item:hover {
 
 .pager__item.is-current {
   background: var(--surface-2);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .pager__item.is-disabled {
@@ -276,7 +283,7 @@ a.pager__item:hover {
 }
 
 .pager__jump-input:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   outline: none;
 }
 

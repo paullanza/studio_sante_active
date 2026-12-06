@@ -38,6 +38,12 @@
         <% if policy(:admin).jobs? %>
           <%= link_to "Tâches", mission_control_jobs_path, class: "nav-more__item", data: { turbo: false } %>
         <% end %>
+        <%# Light or dark: CSS shows the button that flips the current mode
+            (studio/_nav.scss). A full reload, since Turbo keeps <html> as is. %>
+        <%= form_with url: theme_path, method: :patch, class: "nav-more__form", data: { turbo: false } do %>
+          <button type="submit" name="theme" value="light" class="nav-more__item theme-switch theme-switch--light">Mode clair</button>
+          <button type="submit" name="theme" value="dark" class="nav-more__item theme-switch theme-switch--dark">Mode sombre</button>
+        <% end %>
         <%= button_to "Se déconnecter", destroy_user_session_path, method: :delete,
               class: "nav-more__item nav-more__item--signout", form_class: "nav-more__form" %>
       </div>

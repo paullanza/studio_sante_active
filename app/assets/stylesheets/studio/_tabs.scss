@@ -26,6 +26,6 @@
 
 .tabs__tab.is-active,
 .tabs__tab[aria-current="page"] {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
+  border-bottom-color: var(--accent-text);
+  color: var(--accent-text);
 }

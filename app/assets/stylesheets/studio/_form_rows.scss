@@ -25,7 +25,7 @@
   }
 
   .field__box:focus-within {
-    box-shadow: inset 3px 0 0 var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent-text);
   }
 
   .field__icon {
@@ -57,7 +57,7 @@
   }
 
   .field__box:focus-within .field__label {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   // The label covers the row and focuses its input; the input sits above.
@@ -80,7 +80,6 @@
     padding: 2px 0;
     font-weight: 700;
     text-align: right;
-    color-scheme: dark; // native date and time icons for a dark page
   }
 
   .field__input::placeholder {
@@ -98,7 +97,7 @@
   }
 
   .field__box > input.field__input:focus {
-    box-shadow: inset 0 -1px 0 var(--accent);
+    box-shadow: inset 0 -1px 0 var(--accent-text);
   }
 
   select.field__input {
@@ -274,7 +273,7 @@
   }
 
   .form-grid .field__box:focus-within {
-    box-shadow: inset 3px 0 0 var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent-text);
   }
 
   @media (min-width: 768px) {
@@ -373,7 +372,7 @@
 }
 
 .switch__input:focus-visible + .switch__text {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
   border-radius: var(--radius-pill);
 }
