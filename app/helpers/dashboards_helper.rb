@@ -45,6 +45,26 @@ module DashboardsHelper
     end
   end
 
+  # A staff member's services as one stacked bar: behind, ending, quiet, on
+  # time (ServiceWatch#health_of). Sized by the SVG's own attributes.
+  def health_bar(health)
+    total = health.values.sum
+    return tag.span("Aucun service actif", class: "text-muted text-small") if total.zero?
+
+    x = 0.0
+    rects = health.filter_map do |part, n|
+      next if n.zero?
+
+      width = (n * 100.0 / total).round(2)
+      rect = tag.rect(x: x.round(2), y: 0, width: width, height: 8, class: "health__#{part}")
+      x += width
+      rect
+    end
+    tag.svg(safe_join(rects), class: "health", viewBox: "0 0 100 8", preserveAspectRatio: "none", role: "img",
+                              aria: { label: "#{health[:behind]} en retard, #{health[:ending]} se terminent, " \
+                                             "#{health[:quiet]} sans séance, #{health[:ok]} à l'heure" })
+  end
+
   # « fin 12/12/2026 · dans 6 j », « fin 01/12/2026 · il y a 5 j ».
   def watch_end_label(line, today = Date.current)
     date = line.service.expire_date

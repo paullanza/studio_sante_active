@@ -313,6 +313,9 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 - A service line (`dashboards/_line`, `.watch-line`): a card on a phone, four columns from 1024 px (client and service, pace bar, end date and séances left, flags).
 - Pace bar (`pace_bar(line)`, `.pace`): séances used as an inline SVG in `ProgressHelper`'s colours, with a gold tick (`.pace__time`) at the time elapsed. Its label is in `aria-label` and in the text under it.
 - Flags (`watch_flag(flag)`): `.flag` pills, always with their label (GLOSSARY.md « Flag »). `.flag--planned` and `.flag--neutral` join Personnel's `.flag--danger` and `.flag--warning`.
+- Scope: managers and above get « Toute l'équipe » / « Mes services » `.tabs` (`?vue=moi`); a trainer card narrows the page to one trainer (`?entraineur=`, a `back_link_to` returns). Tiles and pages keep `entraineur` and `vue`; the tiles count the whole scope, the list shows 50 a page (`shared/pager`).
+- Trainer cards (`dashboards/_trainer_card`, `.trainer-cards`, `.trainer-card`): the whole card is a link. One column on a phone, two from 768 px, three from 1280 px. `health_bar(health)` (`.health`) stacks the trainer's services as en retard, se terminent, sans séance, à l'heure; `.health-legend` explains the colours once above the cards.
+- Client names are preloaded for the page's lines only (`ServiceWatch.preload_clients`), not for the whole scope.
 
 ### Progress bars
 

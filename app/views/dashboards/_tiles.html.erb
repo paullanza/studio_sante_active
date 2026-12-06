@@ -1,8 +1,9 @@
 <%# The count tiles. Each one filters the services list below; the chosen one
-    is outlined in gold. Locals: watch (ServiceWatch), filter (the key, or nil). %>
+    is outlined in gold. They count the whole scope, not the page.
+    Locals: watch (ServiceWatch), filter (the key, or nil), scope_params (kept in the links). %>
 <nav class="count-tiles" aria-label="Filtrer les services">
   <% DashboardsHelper::TILES.each do |key, (label, tone)| %>
-    <%= link_to dashboard_path(filtre: key, anchor: "dashboard-services"),
+    <%= link_to dashboard_path(scope_params.merge(filtre: key, anchor: "dashboard-services")),
           class: "count-tile count-tile--#{tone}", aria: { current: (filter == key ? "true" : nil) } do %>
       <span class="count-tile__value numeric"><%= watch.count(key) %></span>
       <span class="count-tile__label"><%= label %></span>

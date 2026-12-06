@@ -35,6 +35,45 @@ RSpec.describe ServiceWatch do
     end
   end
 
+  describe ".for_team" do
+    it "watches every service any staff member works on, with who works on it" do
+      other = create(:user)
+      shared = service(used: 1)
+      session_on(shared, 2, user: other)
+      create(:fliip_service) # nobody's
+
+      lines = described_class.for_team(today: today).lines
+
+      expect(lines.map(&:service)).to eq([ shared ])
+      expect(lines.first.trainer_ids).to contain_exactly(trainer.id, other.id)
+    end
+  end
+
+  describe ".unattended_count" do
+    it "counts active services allowing séances with none in 30 days, studio-wide" do
+      session_on(service, 31)
+      session_on(service, 30)
+      service(service_definition: create(:service_definition, paid_sessions: 0))
+
+      expect(described_class.unattended_count(today: today)).to eq(1)
+    end
+  end
+
+  describe "#counts_by_trainer and #health_of" do
+    it "counts each staff member's services, and splits them by the first flag that applies" do
+      other = create(:user)
+      session_on(service(started: 50, ends_in: 50, used: 1), 1) # behind
+      session_on(service(started: 50, ends_in: 10, used: 8), 1) # ending
+      session_on(service(started: 50, ends_in: 50, used: 5), 20) # quiet
+      session_on(service(started: 50, ends_in: 50, used: 5), 1)  # on time
+      watch = described_class.for_team(today: today)
+
+      expect(watch.counts_by_trainer[trainer.id]).to eq(services: 4, behind: 1, ending: 1, quiet: 1)
+      expect(watch.health_of(trainer.id)).to eq(behind: 1, ending: 1, quiet: 1, ok: 1)
+      expect(watch.health_of(other.id)).to eq(behind: 0, ending: 0, quiet: 0, ok: 0)
+    end
+  end
+
   describe "#lines" do
     it "puts the soonest end date first, so services past their end come first" do
       later = service(ends_in: 90, used: 3)
@@ -117,6 +156,17 @@ RSpec.describe ServiceWatch do
 
       expect(watched.flags).not_to include(:behind, :low, :used_up)
       expect(watched.remaining).to be_nil
+    end
+  end
+
+  describe ".preload_clients" do
+    it "loads the clients of the given lines only" do
+      service(used: 1)
+      lines = described_class.new(FliipService.all, today: today).lines
+
+      expect(lines.first.service.association(:fliip_user)).not_to be_loaded
+      described_class.preload_clients(lines)
+      expect(lines.first.service.association(:fliip_user)).to be_loaded
     end
   end
 

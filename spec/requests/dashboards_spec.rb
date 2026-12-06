@@ -67,4 +67,73 @@ RSpec.describe "Dashboard", type: :request do
       expect(response.body).to include("Retard Test", "Alheure Test")
     end
   end
+
+  context "with the team (managers and above)" do
+    let(:manager) { create(:user, :manager, first_name: "Gérante", last_name: "Test") }
+    let(:trainer) { create(:user, first_name: "Entraîneur", last_name: "Test") }
+
+    before do
+      service_for(manager, client_name: "Mienne")
+      service_for(trainer, client_name: "Sienne")
+      sign_in manager
+    end
+
+    it "shows every trainer's services and a card per staff member" do
+      get dashboard_path
+
+      expect(response.body).to include("Mienne Test", "Sienne Test", "L'équipe")
+      expect(response.body).to include(dashboard_path(entraineur: trainer.id))
+    end
+
+    it "narrows to one trainer" do
+      get dashboard_path(entraineur: trainer.id)
+
+      expect(response.body).to include("Sienne Test")
+      expect(response.body).not_to include("Mienne Test")
+    end
+
+    it "shows only the viewer's own services with ?vue=moi" do
+      get dashboard_path(vue: "moi")
+
+      expect(response.body).to include("Mienne Test")
+      expect(response.body).not_to include("Sienne Test")
+    end
+
+    it "keeps the trainer in the tiles' links" do
+      get dashboard_path(entraineur: trainer.id)
+
+      hrefs = Nokogiri::HTML(response.body).css("a.count-tile").pluck("href")
+      expect(hrefs).to include(dashboard_path(entraineur: trainer.id, filtre: "retard", anchor: "dashboard-services"))
+    end
+
+    it "ignores a trainer the viewer can't see" do
+      get dashboard_path(entraineur: create(:user, :super_admin).id)
+
+      expect(response.body).to include("Mienne Test", "Sienne Test")
+    end
+  end
+
+  it "keeps an employee to their own services, whatever the params" do
+    service_for(employee, client_name: "Mienne")
+    other = create(:user)
+    service_for(other, client_name: "Sienne")
+    sign_in employee
+
+    get dashboard_path(entraineur: other.id)
+
+    expect(response.body).to include("Mienne Test")
+    expect(response.body).not_to include("Sienne Test", "L'équipe")
+  end
+
+  it "lists 50 services a page, while the tiles count them all" do
+    stub_const("DashboardsController::PER_PAGE", 2)
+    3.times { |i| service_for(employee, client_name: "Client#{i}") }
+    sign_in employee
+
+    get dashboard_path(page: 2)
+
+    expect(response.body).to include("Client2 Test")
+    expect(response.body).not_to include("Client0 Test")
+    expect(Nokogiri::HTML(response.body).at_css(".count-tile .count-tile__value").text).to eq("3")
+  end
 end

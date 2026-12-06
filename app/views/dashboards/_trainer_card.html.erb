@@ -1,0 +1,25 @@
+<%# A staff member on the team's dashboard. The whole card narrows the page
+    to their services (?entraineur=).
+    Locals: row (StaffOverview::Row, last 4 weeks), watch (the team's ServiceWatch). %>
+<% user = row.user %>
+<% counts = watch.counts_by_trainer.fetch(user.id, { services: 0, behind: 0, ending: 0, quiet: 0 }) %>
+<li>
+  <%= link_to dashboard_path(entraineur: user.id), class: "card trainer-card" do %>
+    <div class="trainer-card__head">
+      <span class="trainer-card__name"><%= user.full_name.presence || user.email %></span>
+      <span class="text-muted text-small"><%= user.translated_role %></span>
+      <% if row.falling? %><span class="flag flag--danger">En baisse</span><% end %>
+      <% if row.inactive? %><span class="flag flag--danger">Inactif·ve</span><% end %>
+    </div>
+    <%= health_bar(watch.health_of(user.id)) %>
+    <dl class="trainer-card__figures numeric">
+      <div><dt>Séances 4 sem.</dt><dd><%= row.sessions %></dd></div>
+      <div><dt>Abs. · -24h</dt><dd><%= row.absences %> · <%= row.moins24 %></dd></div>
+      <div><dt>Services</dt><dd><%= counts[:services] %></dd></div>
+      <div><dt>En retard</dt><dd><%= counts[:behind] %></dd></div>
+      <div><dt>Se terminent</dt><dd><%= counts[:ending] %></dd></div>
+      <div><dt>Sans séance</dt><dd><%= counts[:quiet] %></dd></div>
+    </dl>
+    <%= trend_sparkline(row.trend) %>
+  <% end %>
+</li>

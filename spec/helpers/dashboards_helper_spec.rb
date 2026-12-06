@@ -4,7 +4,7 @@ RSpec.describe DashboardsHelper, type: :helper do
   let(:today) { Date.new(2026, 12, 6) }
 
   def line(used_percent: 30, time_percent: 50, expire_date: today + 6)
-    ServiceWatch::Line.new(service: build(:fliip_service, expire_date: expire_date), time_percent: time_percent,
+    ServiceWatch::Line.new(service: build(:fliip_service, expire_date: expire_date), trainer_ids: [], time_percent: time_percent,
                            used_percent: used_percent, remaining: 4.0, days_left: 6, last_session_at: nil, flags: [])
   end
 
@@ -24,6 +24,21 @@ RSpec.describe DashboardsHelper, type: :helper do
       expect(svg.at_css("rect.pace__used")["class"]).to include("pace__used--warning") # 20 points behind
       expect(svg.at_css("rect.pace__time")["x"]).to eq("49.25")
       expect(svg["aria-label"]).to eq("Séances utilisées 30 %, temps écoulé 50 %")
+    end
+  end
+
+  describe "#health_bar" do
+    it "stacks a staff member's services by part, adding up to all of them" do
+      svg = Nokogiri::HTML.fragment(helper.health_bar(behind: 1, ending: 0, quiet: 1, ok: 2)).at_css("svg.health")
+
+      expect(svg.css("rect").map { |r| [ r["class"], r["x"], r["width"] ] }).to eq([
+        [ "health__behind", "0.0", "25.0" ], [ "health__quiet", "25.0", "25.0" ], [ "health__ok", "50.0", "50.0" ]
+      ])
+      expect(svg["aria-label"]).to eq("1 en retard, 0 se terminent, 1 sans séance, 2 à l'heure")
+    end
+
+    it "says so when there's no active service" do
+      expect(helper.health_bar(behind: 0, ending: 0, quiet: 0, ok: 0)).to include("Aucun service actif")
     end
   end
 

@@ -1,11 +1,14 @@
 <%# One service on the dashboard: who and what, séances used against time
     elapsed, the end date, séances left, and its flags.
-    Local: line (ServiceWatch::Line). %>
+    Locals: line (ServiceWatch::Line), trainer_names ({ user id => name }, team scope only, else nil). %>
 <% service = line.service %>
 <li class="card watch-line">
   <div class="watch-line__who">
     <%= link_to service.fliip_user&.full_name.presence || "Client", fliip_service_path(service), class: "watch-line__client" %>
     <span class="text-muted text-small"><%= service.service_name.presence || "Service" %></span>
+    <% if trainer_names %>
+      <span class="text-small">Entraîneur·e·s : <%= line.trainer_ids.filter_map { |id| trainer_names[id] }.join(", ").presence || "—" %></span>
+    <% end %>
   </div>
 
   <div class="watch-line__pace">
