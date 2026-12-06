@@ -41,11 +41,17 @@ class UserPolicy < ApplicationPolicy
   end
 
   def activate?
-    active_status_change?
+    manages_account?
   end
 
   def deactivate?
-    active_status_change?
+    manages_account?
+  end
+
+  # A new password, shown once (« Mot de passe oublié? » points here). Your
+  # own goes through « Mon profil ».
+  def reset_password?
+    manages_account?
   end
 
   # The email only on your own profile: nobody changes someone else's, admins
@@ -74,8 +80,10 @@ class UserPolicy < ApplicationPolicy
     user.present? && user == record
   end
 
-  # Nobody changes their own active status.
-  def active_status_change?
+  # Who manages whose account (active status, password): managers manage
+  # employees, admins employees and managers, the super admin everyone else.
+  # Nobody manages their own.
+  def manages_account?
     return false if self?
 
     super_admin? ||

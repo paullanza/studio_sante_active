@@ -334,6 +334,12 @@
   color: var(--badge-moins24-fg);
 }
 
+.alert--warning {
+  border-color: var(--badge-warning-fg);
+  background: var(--badge-warning-bg);
+  color: var(--badge-warning-fg);
+}
+
 // A native <dialog> asking to confirm (confirm_dialog_controller.js).
 .dialog {
   width: min(440px, calc(100vw - 32px));

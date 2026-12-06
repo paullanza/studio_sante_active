@@ -157,7 +157,7 @@ A service's status badge comes from `service_status_badge(svc)` (`ServiceBadgesH
 </div>
 ```
 
-A warning that can't be missed, full width in a status's badge colours (`.alert--moins24`: the -24h colours as background and border), with an icon and bold text. `role="alert"` makes screen readers announce it when it appears; toggle it with `hidden`. For errors use the flash (`.flash--alert`) instead.
+A warning that can't be missed, full width in a status's badge colours (`.alert--moins24`: the -24h colours as background and border), with an icon and bold text. `role="alert"` makes screen readers announce it when it appears; toggle it with `hidden`. For errors use the flash (`.flash--alert`) instead. `.alert--warning` uses the warning badge colours for a caution that isn't an error (« Donnez-le en personne », on a reset password).
 
 ### Confirm dialog
 
@@ -187,7 +187,9 @@ A native `<dialog class="dialog">` (`.dialog__title`, `.dialog__body`, `.dialog_
 </section>
 ```
 
-`clipboard_controller.js` copies the source's text; the button reads « Copié » for two seconds. `.signup-code` sets a code in `--font-mono` (Codes d'inscription).
+`clipboard_controller.js` copies the source's text; the button reads « Copié » for two seconds. `.signup-code` sets a code in `--font-mono` (Codes d'inscription); `.password-reveal__value` does the same for a reset password, smaller so twelve characters fit at 375 px.
+
+A secret shown once (a reset password) is rendered from the POST, not redirected to: the form opts out of Turbo (`data-turbo="false"`, asking through `confirm_controller.js` since `data-turbo-confirm` needs Turbo), the response sends `Cache-Control: no-store`, and the view calls `turbo_exempts_page_from_cache` (the studio layout yields `:head`).
 
 ### Tabs
 
