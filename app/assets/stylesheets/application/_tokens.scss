@@ -81,7 +81,7 @@
   --page-wide-max-width: 1680px;
 }
 
-// Light mode (see studio/_theme.scss for when it applies). Only colours
+// Light mode (see application/_theme.scss for when it applies). Only colours
 // change. Text pairs meet WCAG AA (4.5:1) on --surface and --bg. Gold text
 // is darker than the gold fill, which keeps its dark --on-accent text.
 @mixin light-tokens {

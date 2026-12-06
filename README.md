@@ -11,7 +11,7 @@ Internal staff app for Studio Santé Active. It mirrors clients, contracts and s
 
 ## Stack
 
-Rails 8.1, Ruby (version in `.ruby-version`), PostgreSQL, Devise, Hotwire (Turbo and Stimulus through importmap, so there is no Node or npm build step), Bootstrap 5 compiled by `dartsass-rails` and served by Propshaft, simple_form, pg_search and Pagy.
+Rails 8.1, Ruby (version in `.ruby-version`), PostgreSQL, Devise, Hotwire (Turbo and Stimulus through importmap, so there is no Node or npm build step), Sass compiled by `dartsass-rails` and served by Propshaft, pg_search and Pagy. The front end is documented in `docs/ui.md`.
 
 ## Getting started
 
@@ -53,7 +53,7 @@ Then start the app:
 bin/dev              # Rails server on :3000 plus the Sass watcher (Procfile.dev)
 ```
 
-Use `bin/dev` rather than `bin/rails server`: the stylesheet is compiled by `dartsass-rails` into `app/assets/builds/` (gitignored), and only `bin/dev` recompiles it when you edit a `.scss` file. Sign in at `http://localhost:3000`, then import clients with the import button on the admin dashboard (or `bin/rails fliip:sync`).
+Use `bin/dev` rather than `bin/rails server`: the stylesheet is compiled by `dartsass-rails` into `app/assets/builds/` (gitignored), and only `bin/dev` recompiles it when you edit a `.scss` file. Sign in at `http://localhost:3000`, then import clients from « Synchronisation Fliip » in the « Plus » menu as an admin (or `bin/rails fliip:sync`).
 
 ## Fliip sync
 

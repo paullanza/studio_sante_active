@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Internal staff app for Studio Santé Active, a fitness/health studio. Employees log training sessions ("séances") and consultations against client services that are mirrored from the **Fliip** gym-management API. Admins confirm sessions and consultations for payroll and adjust service usage. UI copy and validation messages are in **French**. App time zone is `Eastern Time (US & Canada)`.
 
-Stack: Rails 8.1, Ruby 3.4.13, PostgreSQL (needs the `unaccent` extension), Devise, Pundit, Hotwire (Turbo + Stimulus via importmap, so there is no Node build step), Bootstrap 5 compiled by `dartsass-rails` and served by Propshaft, simple_form, pg_search, Pagy, Solid Queue (running inside Puma) with Mission Control at `/jobs`. Deployed on Render with its native Ruby runtime, configured in the Render dashboard (there is no `render.yaml`): `bin/render-build.sh` runs migrations and seeds on every build. There is no separate worker or cron service.
+Stack: Rails 8.1, Ruby 3.4.13, PostgreSQL (needs the `unaccent` extension), Devise, Pundit, Hotwire (Turbo + Stimulus via importmap, so there is no Node build step), Sass compiled by `dartsass-rails` and served by Propshaft, pg_search, Pagy, Solid Queue (running inside Puma) with Mission Control at `/jobs`. Deployed on Render with its native Ruby runtime, configured in the Render dashboard (there is no `render.yaml`): `bin/render-build.sh` runs migrations and seeds on every build. There is no separate worker or cron service.
 
 Solo lead dev (Paul) owns all architecture and maintenance decisions. The app is in production, so production safety matters. Work happens in bursts after long quiet periods, so a snapshot of the code may be stale: read the current file before changing it.
 
@@ -84,11 +84,11 @@ Pundit handles authorization, with one policy per model or area in `app/policies
 - Admin list filters go through each model's `apply_filters(params)`, which chains scopes. Search uses accent-insensitive `pg_search_scope`s.
 
 ### Frontend
-Interactivity uses Stimulus controllers in `app/javascript/controllers/` together with server-rendered partials. Inline table editing fetches member `row` routes (for example `GET /sessions/:id/row`) to swap rows. JS packages are vendored into `vendor/javascript` and pinned in `config/importmap.rb` (`./bin/importmap pin <pkg>` downloads them; there are no CDN pins). Address autocomplete is the `<mapbox-search-box>` web component from `@mapbox/search-js-web`, created by `address_autocomplete_controller.js`; it writes the chosen address into the hidden `address` input. Clean up event listeners in `disconnect()` for Turbo compatibility.
+`docs/ui.md` is the reference for every page: the layout, the tokens (dark and light, from the device setting or the « Plus » menu switch), the components and the forms. There is one layout, `layouts/application`, with the top nav in `layouts/_nav` and the flash in `shared/_flash`; controllers don't declare one. Forms use `StudioFormBuilder` (no simple_form, no Bootstrap). UI copy is French; the default locale is `:fr`, with English as a fallback for Rails keys `fr.yml` doesn't cover.
 
-Two layouts during the rebuild: rebuilt pages use `layout "studio"` (dark or light, from the device setting or the « Plus » menu switch; no Bootstrap; French), documented in `docs/ui.md` with `StudioFormBuilder`; the rest stay on the old Bootstrap `layouts/application` until their issue. The default locale is `:fr`, with English as a fallback.
+Pages are server-rendered partials with Turbo Frames and Streams, plus Stimulus controllers in `app/javascript/controllers/`. A record edited in place sits in its own frame (`dom_id(record)`): « Modifier » loads the edit card into it, the member `row` route (`GET /sessions/:id/row`) gives the card back on « Annuler », and `update`/`destroy` answer with Turbo Streams that replace the card and refresh the counts around it. JS packages are vendored into `vendor/javascript` and pinned in `config/importmap.rb` (`./bin/importmap pin <pkg>` downloads them; there are no CDN pins). Address autocomplete is the `<mapbox-search-box>` web component from `@mapbox/search-js-web`, created by `address_autocomplete_controller.js`; it writes the chosen address into the hidden `address` input. Clean up event listeners in `disconnect()` for Turbo compatibility.
 
-Styles: Sass partials live in `app/assets/stylesheets/components/` and each must be listed with `@use` in `components/index.scss`. `dartsass-rails` compiles `application.scss` into `app/assets/builds/` (gitignored) and Propshaft serves it; the raw `.scss` files are excluded from publishing in `config/initializers/assets.rb`. The `bootstrap`, `@popperjs/core`, Turbo and Stimulus pins resolve from gem assets, not from `vendor/javascript`.
+Styles: Sass partials live in `app/assets/stylesheets/application/` and each must be listed with `@use` in `application.scss`. `dartsass-rails` compiles it into `app/assets/builds/` (gitignored) and Propshaft serves it; the raw `.scss` files are excluded from publishing in `config/initializers/assets.rb`. The Turbo and Stimulus pins resolve from gem assets, not from `vendor/javascript`.
 
 ---
 
@@ -107,7 +107,7 @@ Styles: Sass partials live in `app/assets/stylesheets/components/` and each must
 
 Work is sequenced in phases. Bugs and stability come first, so don't start a later phase early without checking with Paul:
 
-1. Codebase audit and stabilization: section by section, from the Fliip sync up to the dashboards, with a front-end rebuild (dark and light, mobile-first, no Bootstrap)
+1. Codebase audit and stabilization: section by section, from the Fliip sync up to the dashboards. The front-end rebuild (dark and light, mobile-first, no Bootstrap) is done.
 2. Timesheet
 3. Analytics and client map
 

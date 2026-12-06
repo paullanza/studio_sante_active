@@ -3,7 +3,6 @@
 # then ended ones, most recent first.
 class MyServicesController < ApplicationController
   before_action :authenticate_user!
-  layout "studio"
 
   # Active, planned and suspended by default; the toggles add inactive and cancelled.
   DEFAULT_STATUSES = %w[A P S].freeze

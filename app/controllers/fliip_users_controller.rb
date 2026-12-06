@@ -1,6 +1,5 @@
 class FliipUsersController < ApplicationController
   before_action :authenticate_user!
-  layout "studio"
 
   CLIENT_TABS = %w[services contracts consultations].freeze
   # Client page order: active, planned, suspended, inactive, cancelled.
@@ -69,10 +68,6 @@ class FliipUsersController < ApplicationController
                .select(:id, :user_firstname, :user_lastname, :remote_id, :user_email, :user_phone1)
                .order(:user_lastname).limit(20)
 
-    if params[:list_only].present?
-      render partial: "fliip_users/suggest_list", layout: false
-    else
-      render :suggest, layout: false
-    end
+    render :suggest, layout: false
   end
 end

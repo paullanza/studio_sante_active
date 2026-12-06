@@ -24,7 +24,7 @@ class SessionsController < ApplicationController
       @session.errors.add(:base, OWNER_REQUIRED_MESSAGE) if @session.user.nil?
 
       prepare_booking_page(client_id: @session.fliip_user_id, tab: "session")
-      render "bookings/new", layout: "studio", status: :unprocessable_content
+      render "bookings/new", status: :unprocessable_content
     end
   end
 
@@ -76,7 +76,6 @@ class SessionsController < ApplicationController
     @session.destroy
     respond_to do |format|
       format.turbo_stream { render turbo_stream: removed_row_streams || refreshed_lists }
-      format.json { head :no_content }
       format.html { redirect_back fallback_location: session_confirmations_path, notice: "Séance supprimée." }
     end
   end
@@ -247,17 +246,5 @@ class SessionsController < ApplicationController
     rescue ArgumentError
       nil
     end
-  end
-
-  def session_payload(s)
-    {
-      id: s.id,
-      date: s.occurred_at&.to_date&.strftime("%Y-%m-%d"),
-      time: s.occurred_at&.strftime("%H:%M"),
-      present: s.present?,
-      note: s.note.to_s,
-      duration: s.duration.to_f,
-      session_type: s.session_type
-    }
   end
 end

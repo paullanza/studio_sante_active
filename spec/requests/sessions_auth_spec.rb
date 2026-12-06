@@ -6,12 +6,10 @@ RSpec.describe "Sign in and sign out", type: :request do
     post user_session_path, params: { user: { email: email, password: password } }
   end
 
-  it "shows the sign-in page on the new layout" do
+  it "shows the sign-in page" do
     get new_user_session_path
 
     expect(response).to have_http_status(:ok)
-    # The layout's stylesheet is the only sign of which layout rendered.
-    expect(response.body).to include("/assets/studio-")
   end
 
   it "puts « Mot de passe oublié? » after « Se connecter », so Tab reaches it last" do

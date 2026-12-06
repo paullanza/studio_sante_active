@@ -8,12 +8,6 @@ gem "geocoder"
 # PGSearch gem for advanced search capabilities
 gem "pg_search"
 
-# Simple form gem for simplified form building
-gem "simple_form"
-
-# Bootstrap gem to enable Bootstrap styles and components
-gem "bootstrap", "~> 5.3.3"
-
 # Dart Sass for CSS preprocessing
 gem "dartsass-rails"
 

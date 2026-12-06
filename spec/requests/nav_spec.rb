@@ -1,7 +1,7 @@
 require "rails_helper"
 
-# The rebuilt pages' layout (layouts/studio): who is signed in.
-RSpec.describe "Studio nav", type: :request do
+# The layout (layouts/application): who is signed in.
+RSpec.describe "Nav", type: :request do
   def signed_in_name
     Nokogiri::HTML(response.body).at_css(".brand-bar .signed-in-as__name")&.text
   end

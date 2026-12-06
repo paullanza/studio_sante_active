@@ -133,7 +133,7 @@ class Session < ApplicationRecord
   }
 
   scope :date_between, ->(from_date, to_date) {
-    # from/to are expected as YYYY-MM-DD (Flatpickr submits ISO via hidden fields)
+    # from/to are expected as YYYY-MM-DD.
     rel = all
     rel = rel.where("occurred_at::date >= ?", from_date) if from_date.present?
     rel = rel.where("occurred_at::date <= ?", to_date)   if to_date.present?

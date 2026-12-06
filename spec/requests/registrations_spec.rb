@@ -23,11 +23,10 @@ RSpec.describe "Sign up", type: :request do
     post user_registration_path, params: { user: user_params(**overrides) }
   end
 
-  it "shows the sign-up page on the new layout" do
+  it "shows the sign-up page" do
     get new_user_registration_path
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("/assets/studio-")
   end
 
   context "with a usable code and valid fields" do

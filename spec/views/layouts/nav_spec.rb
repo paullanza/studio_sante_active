@@ -1,12 +1,12 @@
 require "rails_helper"
 
-RSpec.describe "layouts/_studio_nav", type: :view do
+RSpec.describe "layouts/_nav", type: :view do
   def render_nav_for(user)
     without_partial_double_verification do
       allow(view).to receive(:current_user).and_return(user)
       allow(view).to receive(:policy) { |record| Pundit.policy!(user, record) }
     end
-    render partial: "layouts/studio_nav"
+    render partial: "layouts/nav"
     Nokogiri::HTML.fragment(rendered)
   end
 

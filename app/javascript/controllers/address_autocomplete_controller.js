@@ -39,17 +39,15 @@ export default class extends Controller {
     this.searchBox?.remove()
   }
 
-  // On the new layout the box sits inside a field tile (.field__box in
-  // studio/_fields.scss) and the tile draws the focus and error underlines.
+  // The box sits inside a field tile (.field__box in
+  // application/_fields.scss) and the tile draws the focus and error underlines.
   // Mapbox's variables style both the box and its dropdown, so they are set
   // for the dropdown (a raised card with padded rows) and `cssText` strips
   // the box back to bare text on the tile. Mapbox also hard-codes a dark
-  // input text colour that no variable reaches. The old Bootstrap layout has
-  // no tokens and keeps Mapbox's light defaults.
+  // input text colour that no variable reaches.
   theme() {
     const styles = getComputedStyle(document.documentElement)
     const token = (name) => styles.getPropertyValue(name).trim()
-    if (!token("--surface-2")) return { variables: { fontFamily: "inherit", borderRadius: "0.5rem" } }
 
     return {
       variables: {

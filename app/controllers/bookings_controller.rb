@@ -2,7 +2,6 @@
 class BookingsController < ApplicationController
   include BookingPage
 
-  layout "studio"
 
   before_action :authenticate_user!
 

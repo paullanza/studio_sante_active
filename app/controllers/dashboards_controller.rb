@@ -8,7 +8,6 @@
 # also get the administration section.
 class DashboardsController < ApplicationController
   before_action :authenticate_user!
-  layout "studio"
 
   WINDOW_DAYS = 28
   PER_PAGE = 50

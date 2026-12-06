@@ -5,7 +5,6 @@ class ConsultationsController < ApplicationController
   before_action :authenticate_user!
   before_action :set_consultation, only: [:edit, :update, :destroy, :row, :association, :associate, :disassociate,
                                                     :no_purchase, :undo_no_purchase]
-  layout "studio", only: [:index, :associations]
   before_action :load_staff,       only: [:create, :edit, :update]
 
   OWNER_REQUIRED_MESSAGE = "Veuillez choisir un·e employé·e.".freeze
@@ -49,31 +48,23 @@ class ConsultationsController < ApplicationController
       @consultation.errors.add(:base, OWNER_REQUIRED_MESSAGE) if @consultation.user.nil?
 
       prepare_booking_page(client_id: nil, tab: "consultation")
-      render "bookings/new", layout: "studio", status: :unprocessable_content
+      render "bookings/new", status: :unprocessable_content
     end
   end
 
   def edit
     authorize @consultation
-    return render_edit_card if turbo_frame_request?
-
-    render partial: "consultations/shared/consultation_edit_row",
-           locals:  { consultation: @consultation, show_bulk_checkbox: params[:show_bulk].present? },
-           layout:  false
+    render_edit_card
   end
 
-  # The consultation's card (« Annuler » in the edit card), or the old table row.
+  # The consultation's card (« Annuler » in the edit card).
   def row
     authorize @consultation
-    return render partial: "consultations/card", locals: { consultation: @consultation, context: params[:context] } if turbo_frame_request?
-
-    render partial: "consultations/shared/consultation_row",
-           locals:  { consultation: @consultation, show_bulk_checkbox: params[:show_bulk].present? },
-           layout:  false
+    render partial: "consultations/card", locals: { consultation: @consultation, context: params[:context] }
   end
 
-  # The new pages (Saisir, Client, Service) answer with Turbo Streams; the old
-  # admin tables still get their row partials.
+  # The pages answer with Turbo Streams; a plain HTML request is sent back
+  # where it came from.
   def update
     authorize @consultation
 
@@ -100,14 +91,9 @@ class ConsultationsController < ApplicationController
       totals = personnel_context? ? activity_totals_stream(listed_under, @consultation.occurred_at_before_last_save || @consultation.occurred_at) : []
       render turbo_stream: [ card, *totals ]
     elsif saved
-      render partial: "consultations/shared/consultation_row",
-             locals:  { consultation: @consultation, show_bulk_checkbox: params[:show_bulk].present? },
-             layout:  false
+      redirect_back fallback_location: new_seance_path(tab: "consultation"), notice: "Consultation modifiée."
     else
-      render partial: "consultations/shared/consultation_edit_row",
-             locals:  { consultation: @consultation, show_bulk_checkbox: params[:show_bulk].present? },
-             status:  :unprocessable_content,
-             layout:  false
+      redirect_back fallback_location: new_seance_path(tab: "consultation"), alert: @consultation.errors.full_messages.to_sentence
     end
   end
 
@@ -144,18 +130,12 @@ class ConsultationsController < ApplicationController
 
     @consultation.update(fliip_service_id: nil, fliip_user_id: nil)
 
-    if request.xhr?
-      render partial: "consultations/shared/consultation_row",
-             locals:  { consultation: @consultation, show_bulk_checkbox: params[:show_bulk].present? },
-             layout:  false
-    else
-      respond_to do |format|
-        format.turbo_stream do
-          render turbo_stream: turbo_stream.replace(helpers.dom_id(@consultation), partial: "consultations/card",
-                                                                                   locals: { consultation: @consultation, context: params[:context] })
-        end
-        format.html { redirect_back fallback_location: associations_consultations_path, notice: "Liaison retirée." }
+    respond_to do |format|
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.replace(helpers.dom_id(@consultation), partial: "consultations/card",
+                                                                                 locals: { consultation: @consultation, context: params[:context] })
       end
+      format.html { redirect_back fallback_location: associations_consultations_path, notice: "Liaison retirée." }
     end
   end
 
@@ -188,7 +168,6 @@ class ConsultationsController < ApplicationController
     @consultation.destroy
     respond_to do |format|
       format.turbo_stream { render turbo_stream: removed_card_streams }
-      format.json { head :no_content }
       format.html { redirect_back fallback_location: new_seance_path(tab: "consultation"), notice: "Consultation supprimée." }
     end
   end

@@ -1,7 +1,6 @@
 # Pages managers and above use to follow up on clients and staff.
 class OversightController < ApplicationController
   before_action :authenticate_user!
-  layout "studio"
 
   ECHEANCES_TABS = %w[bientot recents].freeze
 

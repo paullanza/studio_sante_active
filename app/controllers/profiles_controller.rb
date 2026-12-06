@@ -5,8 +5,6 @@
 # The page has two forms, each on its own copy of the user, so one form's
 # errors and unsaved values never show in the other.
 class ProfilesController < ApplicationController
-  layout "studio"
-
   before_action :authenticate_user!
   before_action :load_forms
 

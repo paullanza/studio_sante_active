@@ -1,6 +1,6 @@
-// Progress bars. ProgressHelper#bar_with_label emits Bootstrap-style class
-// names; they are styled here under the same names so the helper works on
-// both layouts. Colours and rules are unchanged (see ProgressHelper).
+// Progress bars. ProgressHelper#bar_with_label emits these class names
+// (named after Bootstrap's, which the app used to load). Colours and rules
+// are in ProgressHelper.
 .progress {
   position: relative;
   display: flex;
