@@ -419,7 +419,10 @@
 .consultation-card > .seance-card__main { grid-area: main; }
 .consultation-card > .seance-card__people { grid-area: people; }
 .consultation-card > .seance-card__note { grid-area: note; }
-.consultation-card > .seance-card__actions { grid-area: act; justify-content: flex-start; gap: 20px; }
+// Up to five buttons (Lier, Aucun achat, Modifier, Supprimer, Délier): on a
+// phone they wrap as whole buttons rather than breaking a label.
+.consultation-card > .seance-card__actions { grid-area: act; justify-content: flex-start; flex-wrap: wrap; gap: 4px 20px; }
+.consultation-card > .seance-card__actions .btn { white-space: nowrap; }
 
 .consultation-card .seance-card__note:empty {
   display: none;

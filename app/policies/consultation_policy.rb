@@ -44,6 +44,15 @@ class ConsultationPolicy < ApplicationPolicy
     admin_or_above?
   end
 
+  # « Aucun achat »: only on a consultation without a service.
+  def no_purchase?
+    manager_or_above? && record.fliip_service_id.nil?
+  end
+
+  def undo_no_purchase?
+    admin_or_above?
+  end
+
   # Choosing or changing the employee (user_id).
   def change_owner?
     admin_or_above?

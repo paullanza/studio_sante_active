@@ -148,7 +148,8 @@ Rails.application.routes.draw do
   # an old table row back. `index` lists the recent consultations (managers
   # and above). « Lier les consultations » (`associations`) lists
   # those without a service; `association` opens the link form in a card,
-  # `associate` saves the link and `disassociate` clears it.
+  # `associate` saves the link and `disassociate` clears it. `no_purchase`
+  # marks it « Aucun achat » and `undo_no_purchase` clears the mark.
   # =====================================================================
   resources :consultations, only: [:index, :create, :destroy, :edit, :update] do
     member do
@@ -156,6 +157,8 @@ Rails.application.routes.draw do
       get  :association
       patch :associate
       patch :disassociate
+      patch :no_purchase
+      patch :undo_no_purchase
     end
 
     collection do

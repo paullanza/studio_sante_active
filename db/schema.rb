@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_200306) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_191944) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
@@ -32,10 +32,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_200306) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "confirmed_by_id"
+    t.datetime "no_purchase_at"
+    t.bigint "no_purchase_by_id"
     t.index ["confirmed_by_id"], name: "index_consultations_on_confirmed_by_id"
     t.index ["created_by_id"], name: "index_consultations_on_created_by_id"
     t.index ["fliip_service_id"], name: "index_consultations_on_fliip_service_id"
     t.index ["fliip_user_id"], name: "index_consultations_on_fliip_user_id"
+    t.index ["no_purchase_by_id"], name: "index_consultations_on_no_purchase_by_id"
     t.index ["user_id"], name: "index_consultations_on_user_id"
   end
 
@@ -328,6 +331,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_200306) do
   add_foreign_key "consultations", "users"
   add_foreign_key "consultations", "users", column: "confirmed_by_id"
   add_foreign_key "consultations", "users", column: "created_by_id"
+  add_foreign_key "consultations", "users", column: "no_purchase_by_id"
   add_foreign_key "fliip_contracts", "fliip_users"
   add_foreign_key "fliip_services", "fliip_users"
   add_foreign_key "service_usage_adjustments", "fliip_services"
