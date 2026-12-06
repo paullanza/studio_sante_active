@@ -1,5 +1,5 @@
 <%# Admins only: what waits on them across the studio, each a link to the page
-    that deals with it, and the Fliip import.
+    that deals with it, and the way to the Fliip sync page.
     Locals: counts (DashboardsController#load_administration), period (this PayPeriod). %>
 <section class="stack" aria-labelledby="dashboard-administration">
   <div class="list-toolbar">
@@ -24,8 +24,7 @@
       <span class="count-tile__label">Consultations à lier</span>
     <% end %>
   </nav>
-  <%= button_to import_clients_path, class: "btn btn--secondary", form_class: "dashboard__import",
-        form: { data: { turbo_confirm: "Lancer la synchronisation complète avec Fliip?" } } do %>
-    <%= safe_join([ "Importer depuis Fliip", button_arrow ]) %>
+  <%= link_to sync_path, class: "btn btn--secondary dashboard__sync" do %>
+    <%= safe_join([ "Synchronisation Fliip", button_arrow ]) %>
   <% end %>
 </section>

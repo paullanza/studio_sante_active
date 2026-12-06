@@ -38,7 +38,7 @@ RSpec.describe "layouts/_studio_nav", type: :view do
 
   it "adds the admin pages for an admin and the super admin" do
     expected = [ "Mon profil", "Confirmations",
-                 "Personnel", "Consultations", "Lier les consultations", "Échéances", "Séances récentes", "Allocations", "Tâches", "Mode clair", "Mode sombre", "Se déconnecter" ]
+                 "Personnel", "Consultations", "Lier les consultations", "Échéances", "Séances récentes", "Allocations", "Synchronisation Fliip", "Mode clair", "Mode sombre", "Se déconnecter" ]
 
     expect(plus_items(render_nav_for(create(:user, :admin)))).to eq(expected)
     expect(plus_items(render_nav_for(create(:user, :super_admin)))).to eq(expected)

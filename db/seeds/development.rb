@@ -56,3 +56,39 @@ else
   Session.insert_all!(rows) if rows.any?
   puts "Dashboard seed: #{rows.size} séances for #{trainers.size} dev accounts"
 end
+
+# Synchronisation Fliip (ENG-215): development runs jobs with the async
+# adapter, so Solid Queue's tables stay empty and the page would have nothing
+# to show. One hourly sync that finished and one nightly sync that failed.
+# Inserted without callbacks, finished or failed only: a ready row would make
+# the Solid Queue worker inside Puma run a real Fliip sync. Remove with:
+#   SolidQueue::Job.where(active_job_id: SYNC_SEED_IDS.values).destroy_all
+SYNC_SEED_IDS = { FliipRecentSyncJob => "seed-sync-recent", FliipFullSyncJob => "seed-sync-full" }.freeze
+
+if SolidQueue::Job.exists?(active_job_id: SYNC_SEED_IDS.values)
+  puts "Sync seed: already there"
+else
+  seed_job = lambda do |job_class, created_at, finished_at|
+    active_job = job_class.new
+    active_job.job_id = SYNC_SEED_IDS.fetch(job_class)
+    payload = active_job.serialize.merge("enqueued_at" => created_at.iso8601(9))
+    SolidQueue::Job.insert!({ queue_name: active_job.queue_name, class_name: job_class.name,
+                              arguments: payload, active_job_id: active_job.job_id,
+                              concurrency_key: "fliip_sync", scheduled_at: created_at,
+                              finished_at: finished_at, created_at: created_at, updated_at: finished_at || created_at },
+                            returning: :id).first["id"]
+  end
+
+  hour = Time.current.beginning_of_hour
+  seed_job.call(FliipRecentSyncJob, hour + 5.minutes - 1.hour, hour + 7.minutes - 1.hour)
+
+  night = Time.current.beginning_of_day
+  failed_id = seed_job.call(FliipFullSyncJob, night, nil)
+  SolidQueue::FailedExecution.insert!({
+    job_id: failed_id, created_at: night + 38.minutes,
+    error: { exception_class: "FliipApi::PartialSync",
+             message: "#<struct created=0, updated=12, unchanged=2140, flagged=3, failed=2>: 4821: FliipApi::Unavailable; 5102: FliipApi::Unavailable",
+             backtrace: [] }
+  })
+  puts "Sync seed: a finished hourly sync and a failed nightly sync"
+end

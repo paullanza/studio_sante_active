@@ -1,17 +1,8 @@
 # frozen_string_literal: true
 
-# Headless policy for AdminController (authorize :admin). One method per
-# action, all admin and super admin only.
+# Headless policy for the admin-only Confirmations pages (authorize :admin).
+# One method per action, all admin and super admin only.
 class AdminPolicy < ApplicationPolicy
-  # Mission Control at /jobs.
-  def jobs?
-    admin_or_above?
-  end
-
-  def import_clients?
-    admin_or_above?
-  end
-
   # Confirmations, séances tab (ConfirmationsController).
   def session_confirmations?
     admin_or_above?

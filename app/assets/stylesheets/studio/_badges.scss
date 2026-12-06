@@ -46,6 +46,12 @@
   color: var(--badge-retire-fg);
 }
 
+// A failure that isn't a séance outcome (Synchronisation Fliip).
+.badge--danger {
+  background: var(--badge-retire-bg);
+  color: var(--badge-retire-fg);
+}
+
 .badge--neutral {
   border: 1px solid var(--border);
   background: var(--surface-2);

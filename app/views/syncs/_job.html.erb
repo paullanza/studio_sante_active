@@ -1,0 +1,42 @@
+<%# One Fliip sync job's card. Local: entry (SyncStatus::Entry). %>
+<% copy = {
+     "FliipRecentSyncJob" => [ "Synchronisation récente",
+                               "Toutes les heures : les nouveaux clients, et ceux dont un service ou un abonnement s'est terminé dans les 30 derniers jours." ],
+     "FliipFullSyncJob" => [ "Synchronisation complète",
+                             "Chaque nuit à minuit, et à la demande : tous les clients et le personnel de Fliip." ]
+   }.fetch(entry.job_class) %>
+<li class="card sync-job" id="<%= entry.job_class.underscore.dasherize %>">
+  <div class="sync-job__head">
+    <h2 class="sync-job__title"><%= copy.first %></h2>
+    <div class="sync-job__badges">
+      <% if entry.state == :running %>
+        <span class="badge badge--planned">En cours</span>
+      <% elsif entry.state == :waiting %>
+        <span class="badge badge--neutral">En attente</span>
+      <% end %>
+      <% if entry.failing? %>
+        <span class="badge badge--danger">En échec</span>
+      <% elsif entry.last_finished_at %>
+        <span class="badge badge--chargee">Réussie</span>
+      <% end %>
+    </div>
+  </div>
+  <p class="text-muted text-small"><%= copy.last %></p>
+
+  <dl class="facts">
+    <div>
+      <dt>Dernière réussite</dt>
+      <dd><%= entry.last_finished_at ? seance_datetime(entry.last_finished_at) : "Aucune dans les dernières 24 h" %></dd>
+    </div>
+    <div>
+      <dt>Dernier échec</dt>
+      <dd><%= entry.last_failure ? seance_datetime(entry.last_failure.at) : "Aucun" %></dd>
+    </div>
+    <% if entry.last_failure&.message.present? %>
+      <div class="facts__wide">
+        <dt>Erreur</dt>
+        <dd class="sync-job__error"><%= entry.last_failure.message %></dd>
+      </div>
+    <% end %>
+  </dl>
+</li>

@@ -318,8 +318,12 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 - Flags (`watch_flag(flag)`): `.flag` pills, always with their label (GLOSSARY.md « Flag »). `.flag--planned` and `.flag--neutral` join Personnel's `.flag--danger` and `.flag--warning`.
 - Scope: managers and above get « Toute l'équipe » / « Mes services » `.tabs` (`?vue=moi`); a trainer card narrows the page to one trainer (`?entraineur=`, a `back_link_to` returns). Tiles and pages keep `entraineur` and `vue`; the tiles count the whole scope, the list shows 50 a page (`shared/pager`).
 - Trainer cards (`dashboards/_trainer_card`, `.trainer-cards`, `.trainer-card`): the whole card is a link. One column on a phone, two from 768 px, three from 1280 px. `health_bar(health)` (`.health`) stacks the trainer's services as en retard, se terminent, sans séance, à l'heure; `.health-legend` explains the colours once above the cards.
-- Administration (`dashboards/_administration`, admins, not on one trainer's page): above the tabs, four `.count-tile` links (`.count-tiles--admin`): this pay period's séances and consultations to confirm, allocations « à définir », consultations to link; then « Importer depuis Fliip » as a secondary button with a confirm.
+- Administration (`dashboards/_administration`, admins, not on one trainer's page): above the tabs, four `.count-tile` links (`.count-tiles--admin`): this pay period's séances and consultations to confirm, allocations « à définir », consultations to link; then « Synchronisation Fliip » as a secondary link to that page.
 - Client names are preloaded for the page's lines only (`ServiceWatch.preload_clients`), not for the whole scope.
+
+### Synchronisation Fliip
+
+`syncs/show` (`studio/_syncs.scss`), from `SyncStatus`: one `.sync-job` card per sync job (`syncs/_job`), side by side from 768 px, with the job's badges (« En cours » `--planned`, « En attente » `--neutral`, « En échec » `.badge--danger`, « Réussie » `--chargee`), its schedule, and `.facts` for the last success, the last failure and its error's first line. Then `.sync-actions`: the gold « Lancer une synchronisation complète » (with `turbo_confirm`) and the link to Tâches (`/jobs`, `data-turbo="false"`). `.badge--danger` is a failure that isn't a séance outcome, in the « Retiré de Fliip » red.
 
 ### Progress bars
 

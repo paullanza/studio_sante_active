@@ -1,0 +1,24 @@
+<% content_for :nav_section, "plus" %>
+<% content_for :title, "Synchronisation Fliip" %>
+
+<div class="stack">
+  <div class="page-header">
+    <h1>Synchronisation Fliip</h1>
+    <p class="text-muted">Les clients, services et abonnements viennent de Fliip. Deux tâches les tiennent à jour.</p>
+  </div>
+
+  <ul class="list sync-jobs">
+    <%= render partial: "syncs/job", collection: @entries, as: :entry %>
+  </ul>
+
+  <div class="sync-actions">
+    <%= button_to sync_path, class: "btn btn--primary",
+          form: { data: { turbo_confirm: "Lancer une synchronisation complète maintenant? Elle peut prendre plusieurs minutes." } } do %>
+      <%= safe_join([ "Lancer une synchronisation complète", button_arrow ]) %>
+    <% end %>
+    <p class="text-muted text-small">Elle tourne en arrière-plan. Si une synchronisation est déjà en cours, la nouvelle attend son tour.</p>
+    <%= link_to mission_control_jobs_path, class: "btn btn--secondary", data: { turbo: false } do %>
+      <%= safe_join([ "Voir le détail dans Tâches", button_arrow ]) %>
+    <% end %>
+  </div>
+</div>

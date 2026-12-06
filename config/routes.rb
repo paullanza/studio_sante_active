@@ -173,14 +173,15 @@ Rails.application.routes.draw do
   # Mes services: the services the signed-in staff member works on.
   get "mes-services", to: "my_services#index", as: :my_services
 
-  # =====================================================================
-  # ASYNC HELPERS — BOOKING/IMPORT FLOWS
-  # ---------------------------------------------------------------------
-  # - refresh_clients: refresh client list for the booking form
-  # - import_clients: one-off import invoked from admin
-  # =====================================================================
+  # Refreshes the client list for the booking form.
   post "refresh_clients", to: "sessions#refresh_clients", as: :refresh_clients
-  post "import_clients",  to: "admin#import_clients",     as: :import_clients
+
+  # =====================================================================
+  # SYNCHRONISATION FLIIP (admins, « Plus » menu)
+  # ---------------------------------------------------------------------
+  # The hourly and nightly sync jobs' state; POST starts a full sync.
+  # =====================================================================
+  resource :sync, only: [:show, :create], path: "synchronisation", controller: "syncs"
 
   # =====================================================================
   # FLIIP SERVICES — DETAIL VIEW & AD-HOC ADJUSTMENTS

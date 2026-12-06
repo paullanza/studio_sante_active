@@ -1,60 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Admin", type: :request do
-  let(:session_record) { create(:session) }
-  let(:consultation) { create(:consultation) }
-
-  # Every admin route with a request that should succeed for admins.
-  def admin_requests
-    {
-      "import_clients"            => -> { post import_clients_path }
-    }
-  end
-
-  context "when signed out" do
-    it "redirects every admin route to sign-in" do
-      admin_requests.each do |name, request|
-        request.call
-        expect(response).to redirect_to(new_user_session_path), name
-      end
-    end
-  end
-
-  %i[employee manager].each do |role|
-    context "as #{role == :employee ? 'an employee' : 'a manager'}" do
-      it "refuses every admin route with the existing redirect and message" do
-        sign_in(role == :employee ? create(:user) : create(:user, role))
-
-        admin_requests.each do |name, request|
-          request.call
-          expect(response).to redirect_to(authenticated_root_path), name
-          expect(flash[:alert]).to eq("Not authorized"), name
-        end
-      end
-    end
-  end
-
-  %i[admin super_admin].each do |role|
-    context "as #{role == :admin ? 'an admin' : 'the super admin'}" do
-      before { sign_in create(:user, role) }
-
-      it "reaches every admin route" do
-        admin_requests.each do |name, request|
-          request.call
-          expect(response.status).to be < 400, name
-          expect(flash[:alert]).not_to eq("Not authorized"), name
-        end
-      end
-
-      it "enqueues the full Fliip sync instead of running it in the request" do
-        expect { post import_clients_path }.to have_enqueued_job(FliipFullSyncJob)
-
-        expect(response).to redirect_to(dashboard_path)
-        expect(flash[:notice]).to start_with("Synchronisation Fliip lancée en arrière-plan.")
-      end
-    end
-  end
-
   describe "who admins can see" do
     let!(:employee)    { create(:user) }
     let!(:super_admin) { create(:user, :super_admin) }

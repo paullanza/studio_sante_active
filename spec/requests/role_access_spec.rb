@@ -143,6 +143,8 @@ RSpec.describe "Role-based access", type: :request do
         "L2 GET /allocations/:id"            => [ADMINS, -> { get allocation_path(service.service_definition) }],
         "L3 PATCH /allocations"              => [ADMINS, -> { patch bulk_update_allocations_path, params: { allocations: { service.service_definition.id => { paid_sessions: 8, free_sessions: 1 } } } }],
         "J1 GET /jobs (Mission Control)"     => [ADMINS, -> { get "/jobs" }],
+        "J2 GET /synchronisation"            => [ADMINS, -> { get sync_path }],
+        "J3 POST /synchronisation"           => [ADMINS, -> { post sync_path }],
         "S1 GET /codes-inscription"          => [MANAGEMENT, -> { get signup_codes_path }],
         "S2 POST /codes-inscription"         => [MANAGEMENT, -> { post signup_codes_path }],
         "S3 PATCH deactivate"                => [MANAGEMENT, -> { patch deactivate_signup_code_path(create(:signup_code)) }],
