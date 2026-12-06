@@ -87,43 +87,43 @@
 @mixin light-tokens {
   color-scheme: light;
 
-  --bg: #F3F5F1;
+  --bg: #E6EBE6;
   --surface: #FFFFFF;
-  --surface-2: #E8EDE8;
-  --border: #D2DBD4;
-  --border-strong: #3E7A55;
+  --surface-2: #DCE4DE;
+  --border: #9AAB9F;
+  --border-strong: #2F6B47;
   --status-bar: var(--brand); // the status bar's text stays white
-  --shadow-menu: rgb(22 32 26 / 0.18);
-  --backdrop: rgb(22 32 26 / 0.45);
+  --shadow-menu: rgb(11 19 14 / 0.22);
+  --backdrop: rgb(11 19 14 / 0.5);
 
-  --brand-light: #2A6A44;
-  --accent-text: #8A6410;
+  --brand-light: #1F5A37;
+  --accent-text: #6E4D05;
 
-  --text: #16201A;
-  --text-muted: #56645B;
+  --text: #0B130E;
+  --text-muted: #3F4C43;
 
-  --danger: #B3261E;
-  --danger-border: #E3A5A1;
-  --field-invalid-border: #C0392B;
+  --danger: #9A1C15;
+  --danger-border: #D98C86;
+  --field-invalid-border: #A8281F;
 
   // Pale backgrounds with dark text. The outcome hues stay the same:
   // Présent·e green, Absence yellow, -24h red.
-  --badge-chargee-bg: #DCEFE2;
-  --badge-chargee-fg: #1D6B3D;
-  --badge-absence-bg: #F7F2B0;
-  --badge-absence-fg: #6E6400;
-  --badge-moins24-bg: #FCE1DF;
-  --badge-moins24-fg: #B3261E;
-  --badge-planned-bg: #E3E8F8;
-  --badge-planned-fg: #3447A3;
-  --badge-warning-bg: #FBE8D0;
-  --badge-warning-fg: #94560A;
-  --badge-unconfirmed-bg: #F3EBCB;
-  --badge-unconfirmed-fg: #73601A;
-  --badge-retire-bg: #F8E0E2;
-  --badge-retire-fg: #A32A33;
+  --badge-chargee-bg: #CFE9D7;
+  --badge-chargee-fg: #155A30;
+  --badge-absence-bg: #F2EA8E;
+  --badge-absence-fg: #5A5100;
+  --badge-moins24-bg: #F9D3D0;
+  --badge-moins24-fg: #9A1C15;
+  --badge-planned-bg: #D6DEF6;
+  --badge-planned-fg: #283B8F;
+  --badge-warning-bg: #F7DDBB;
+  --badge-warning-fg: #7A4505;
+  --badge-unconfirmed-bg: #EDE1B6;
+  --badge-unconfirmed-fg: #5E4E12;
+  --badge-retire-bg: #F4D2D6;
+  --badge-retire-fg: #8A2029;
 
-  --progress-track: #DDE4DE;
+  --progress-track: #CDD6CF;
 }
 
 // Chosen with the « Plus » menu's switch.

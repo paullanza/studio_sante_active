@@ -70,34 +70,34 @@ CSS custom properties on `:root` (`studio/_tokens.scss`). Use `var(--name)`. Dar
 
 | Token | Dark | Light | Use |
 | -- | -- | -- | -- |
-| `--bg` | #0E1411 | #F3F5F1 | page, input background |
+| `--bg` | #0E1411 | #E6EBE6 | page, input background |
 | `--surface` | #16201A | #FFFFFF | cards, nav, menus |
-| `--surface-2` | #1E2B23 | #E8EDE8 | stat tiles, secondary buttons, hovers |
-| `--border` | #2C3B31 | #D2DBD4 | separators, input borders |
-| `--border-strong` | #3E7A55 | #3E7A55 | top card, focused input, secondary button |
+| `--surface-2` | #1E2B23 | #DCE4DE | stat tiles, secondary buttons, hovers |
+| `--border` | #2C3B31 | #9AAB9F | separators, input borders |
+| `--border-strong` | #3E7A55 | #2F6B47 | top card, focused input, secondary button |
 | `--status-bar` | `--surface` | `--brand` | behind the installed app's status bar, whose text is always white |
-| `--shadow-menu`, `--backdrop` | black 45 %, 60 % | green-black 18 %, 45 % | the « Plus » menu's shadow, a dialog's backdrop |
+| `--shadow-menu`, `--backdrop` | black 45 %, 60 % | green-black 22 %, 50 % | the « Plus » menu's shadow, a dialog's backdrop |
 | `--brand` | #2F6B47 | #2F6B47 | checked segmented option |
 | `--on-brand` | #FFFFFF | #FFFFFF | text on brand |
-| `--brand-light` | #6FBF8E | #2A6A44 | links, section labels |
+| `--brand-light` | #6FBF8E | #1F5A37 | links, section labels |
 | `--accent` | #D4A537 | #D4A537 | gold fills with `--on-accent` text: the main action, a checked pill |
-| `--accent-text` | #D4A537 | #8A6410 | gold text, lines and focus rings: active tab, field labels, the brand name |
+| `--accent-text` | #D4A537 | #6E4D05 | gold text, lines and focus rings: active tab, field labels, the brand name |
 | `--accent-hover` | #E6BE5C | #E6BE5C | gold hover |
 | `--accent-shadow` | #8C6B1F | #8C6B1F | the gold button's hard shadow |
 | `--on-accent` | #14110A | #14110A | text on gold |
-| `--text` | #ECEFEA | #16201A | text |
-| `--text-muted` | #A3B0A7 | #56645B | secondary text |
-| `--danger` | #F08A8A | #B3261E | errors, destructive text |
-| `--danger-border` | #8C3A3A | #E3A5A1 | danger button border, alert border |
-| `--field-invalid-border` | #C65B5B | #C0392B | invalid input border |
-| `--badge-chargee-bg` / `-fg` | #1F3A2A / #8FD6A9 | #DCEFE2 / #1D6B3D | Présent·e |
-| `--badge-absence-bg` / `-fg` | #36341A / #F2EC62 | #F7F2B0 / #6E6400 | Absence (yellow), wherever an outcome shows |
-| `--badge-moins24-bg` / `-fg` | #451616 / #FF6259 | #FCE1DF / #B3261E | -24h (red), wherever an outcome shows |
-| `--badge-planned-bg` / `-fg` | #2A2E3D / #A9B8F0 | #E3E8F8 / #3447A3 | Planifié |
-| `--badge-warning-bg` / `-fg` | #3D2E1A / #F2B66D | #FBE8D0 / #94560A | Suspendu, overrun, Mode correction |
-| `--badge-unconfirmed-bg` / `-fg` | #33301A / #E6CC6A | #F3EBCB / #73601A | Non confirmée |
-| `--badge-retire-bg` / `-fg` | #3A1F22 / #F08A8A | #F8E0E2 / #A32A33 | Retiré de Fliip |
-| `--progress-*` | #0D6EFD, #6C757D, #FFC107, #FD7E14, #DC3545 | same; track #DDE4DE | progress bars (unchanged) |
+| `--text` | #ECEFEA | #0B130E | text |
+| `--text-muted` | #A3B0A7 | #3F4C43 | secondary text |
+| `--danger` | #F08A8A | #9A1C15 | errors, destructive text |
+| `--danger-border` | #8C3A3A | #D98C86 | danger button border, alert border |
+| `--field-invalid-border` | #C65B5B | #A8281F | invalid input border |
+| `--badge-chargee-bg` / `-fg` | #1F3A2A / #8FD6A9 | #CFE9D7 / #155A30 | Présent·e |
+| `--badge-absence-bg` / `-fg` | #36341A / #F2EC62 | #F2EA8E / #5A5100 | Absence (yellow), wherever an outcome shows |
+| `--badge-moins24-bg` / `-fg` | #451616 / #FF6259 | #F9D3D0 / #9A1C15 | -24h (red), wherever an outcome shows |
+| `--badge-planned-bg` / `-fg` | #2A2E3D / #A9B8F0 | #D6DEF6 / #283B8F | Planifié |
+| `--badge-warning-bg` / `-fg` | #3D2E1A / #F2B66D | #F7DDBB / #7A4505 | Suspendu, overrun, Mode correction |
+| `--badge-unconfirmed-bg` / `-fg` | #33301A / #E6CC6A | #EDE1B6 / #5E4E12 | Non confirmée |
+| `--badge-retire-bg` / `-fg` | #3A1F22 / #F08A8A | #F4D2D6 / #8A2029 | Retiré de Fliip |
+| `--progress-*` | #0D6EFD, #6C757D, #FFC107, #FD7E14, #DC3545 | same; track #CDD6CF | progress bars (unchanged) |
 
 Type: `--font-heading` (Barlow) for headings and buttons, `--font-body` (Lato) for everything else. Sizes: page title 26, section 20, card title 16, label 12 uppercase (`.eyebrow`), body 15, secondary 13, inputs 16. Only these fonts and weights exist: Barlow 500, 600, 700 and Lato 400, 700. Never set another family (use the two tokens) or another weight: a Lato 600 or a Barlow 400 is faked by the browser.
 
