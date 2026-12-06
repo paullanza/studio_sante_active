@@ -5,7 +5,6 @@
 class ConfirmationsController < ApplicationController
   before_action :authenticate_user!
   before_action :load_period_and_filters, only: [ :sessions, :consultations ]
-  layout "studio"
 
   def sessions
     authorize :admin, :session_confirmations?

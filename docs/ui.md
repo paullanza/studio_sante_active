@@ -1,6 +1,6 @@
-# UI reference: the new layout
+# UI reference
 
-How to build a page on the new layout. Every Total Restructure issue builds from this file; `docs/agents/rebuild.md` has the rules for shipping a page. The approved mockups are in `docs/design/`.
+How to build a page. Every Total Restructure issue builds from this file; `docs/agents/rebuild.md` has the rules for shipping a page. The approved mockups are in `docs/design/`.
 
 ## Rules
 
@@ -17,28 +17,20 @@ How to build a page on the new layout. Every Total Restructure issue builds from
 
 | What | Where |
 | -- | -- |
-| Layout | `app/views/layouts/studio.html.erb` |
-| Top nav | `app/views/layouts/_studio_nav.html.erb` |
-| Flash | `app/views/shared/_studio_flash.html.erb`, `flash_controller.js` |
+| Layout | `app/views/layouts/application.html.erb` |
+| Top nav | `app/views/layouts/_nav.html.erb` |
+| Flash | `app/views/shared/_flash.html.erb`, `flash_controller.js` |
 | Helpers | `app/helpers/layout_helper.rb` |
 | Form builder | `app/helpers/studio_form_builder.rb` |
-| Styles | `app/assets/stylesheets/studio.scss`, partials in `studio/` (each listed with `@use` in `studio.scss`) |
-| JS entry | `app/javascript/studio.js` (Turbo and Stimulus, no Bootstrap) |
+| Styles | `app/assets/stylesheets/application.scss`, partials in `application/` (each listed with `@use` in `application.scss`) |
+| JS entry | `app/javascript/application.js` (Turbo and the Stimulus controllers) |
 | Fonts | `app/assets/fonts/` (Barlow 500/600/700, Lato 400/700, OFL licence in `OFL.txt`) |
 
-`bin/dev` builds both stylesheets (`application.css` for the old layout, `studio.css` for this one).
+`bin/dev` compiles `application.scss` into `app/assets/builds/application.css` and recompiles it on change.
 
-## Putting a page on the layout
+## A page on the layout
 
-```ruby
-class FliipUsersController < ApplicationController
-  layout "studio"
-end
-```
-
-Devise pages are on it already (`ApplicationController#layout_for_request`). The old `layouts/application` stays until ENG-216. Moving between the two layouts makes Turbo do a full reload; that is expected.
-
-In the view, declare the nav section, the page title, and a back link instead of a header band:
+Every page, Devise's included, uses `layouts/application`; a controller declares nothing. In the view, declare the nav section, the page title, and a back link instead of a header band:
 
 ```erb
 <% content_for :nav_section, "clients" %>
@@ -57,7 +49,7 @@ GEKO can be added to a phone's home screen and opens full screen:
 
 - `public/manifest.json`: name, `display: standalone`, colours, icons. The icons (`public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon.ico`) are placeholders, a gold « G » on the brand green, until there is a logo.
 - The layout's `<head>` has the theme colour and the Apple web app tags, with a translucent status bar and `viewport-fit=cover`.
-- Content stays clear of the notch and home indicator through the safe-area variables in `studio/_layout.scss`: `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left`, and the gutters `--gutter-left` / `--gutter-right`. Anything fixed or sticky to a screen edge must add the matching inset (the nav sticks at `top: var(--safe-top)`).
+- Content stays clear of the notch and home indicator through the safe-area variables in `application/_layout.scss`: `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left`, and the gutters `--gutter-left` / `--gutter-right`. Anything fixed or sticky to a screen edge must add the matching inset (the nav sticks at `top: var(--safe-top)`).
 - An installed app has no browser back button: every page needs a way back (the nav, or `back_link_to`).
 
 ## Top nav
@@ -66,7 +58,7 @@ Five tabs on every width, icon above label: Dashboard, Clients, Saisir, Mes serv
 
 ## Tokens
 
-CSS custom properties on `:root` (`studio/_tokens.scss`). Use `var(--name)`. Dark is the default. The page is light when the « Mode clair » switch in the « Plus » menu is on (`ThemesController` saves it in a `theme` cookie for that device, and the layout writes `<html data-theme="light">`), or when the device is set to light and the switch hasn't been set to « Mode sombre ». The light values at the end of `_tokens.scss` then replace the dark ones, so components rarely need their own light rules. A colour that differs between modes is a token. When a rule truly differs (a filter, a visibility), wrap it in `@include theme.when-light { … }` from `studio/_theme.scss` (`@use "theme";`), never in a bare `prefers-color-scheme` media query, which would ignore the switch. Text pairs in both modes meet WCAG AA (4.5:1).
+CSS custom properties on `:root` (`application/_tokens.scss`). Use `var(--name)`. Dark is the default. The page is light when the « Mode clair » switch in the « Plus » menu is on (`ThemesController` saves it in a `theme` cookie for that device, and the layout writes `<html data-theme="light">`), or when the device is set to light and the switch hasn't been set to « Mode sombre ». The light values at the end of `_tokens.scss` then replace the dark ones, so components rarely need their own light rules. A colour that differs between modes is a token. When a rule truly differs (a filter, a visibility), wrap it in `@include theme.when-light { … }` from `application/_theme.scss` (`@use "theme";`), never in a bare `prefers-color-scheme` media query, which would ignore the switch. Text pairs in both modes meet WCAG AA (4.5:1).
 
 | Token | Dark | Light | Use |
 | -- | -- | -- | -- |
@@ -192,7 +184,7 @@ A native `<dialog class="dialog">` (`.dialog__title`, `.dialog__body`, `.dialog_
 
 `clipboard_controller.js` copies the source's text; the button reads « Copié » for two seconds. `.signup-code` sets a code in `--font-mono` (Codes d'inscription); `.password-reveal__value` does the same for a reset password, smaller so twelve characters fit at 375 px.
 
-A secret shown once (a reset password) is rendered from the POST, not redirected to: the form opts out of Turbo (`data-turbo="false"`, asking through `confirm_controller.js` since `data-turbo-confirm` needs Turbo), the response sends `Cache-Control: no-store`, and the view calls `turbo_exempts_page_from_cache` (the studio layout yields `:head`).
+A secret shown once (a reset password) is rendered from the POST, not redirected to: the form opts out of Turbo (`data-turbo="false"`, asking through `confirm_controller.js` since `data-turbo-confirm` needs Turbo), the response sends `Cache-Control: no-store`, and the view calls `turbo_exempts_page_from_cache` (the layout yields `:head`).
 
 ### Tabs
 
@@ -220,7 +212,7 @@ Server-rendered links with a `?tab=` param:
 
 `.until-tablet` shows only below 768 px and `.from-tablet` only from 768 px: when a page needs both, render the cards with one and the table with the other.
 
-Counts edited in bulk (Allocations) use `.cell-input`: a compact 64 px number box with a green border, gold when focused or changed (`.is-changed`), red with `.cell-input--invalid`. A `.suggest` pill next to it is a hint the user clicks to fill the box. See `allocations/_count_input` and `studio/_allocations.scss`.
+Counts edited in bulk (Allocations) use `.cell-input`: a compact 64 px number box with a green border, gold when focused or changed (`.is-changed`), red with `.cell-input--invalid`. A `.suggest` pill next to it is a hint the user clicks to fill the box. See `allocations/_count_input` and `application/_allocations.scss`.
 
 ### Search pages and client cards
 
@@ -272,7 +264,7 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 - `fliip_services/_bars`: the two thin bars, Temps and Séances, each with its label and percentage above.
 - `service_bar(label, percent, colour_class, aside: nil)` (`FliipServicesHelper`) renders one of those bars. With `aside`, the label row reads « Séances · 17 % » on the left and the aside (« 2 / 12 · 10 restantes ») on the right; `.service-bars--detail` makes them thicker (the Service page).
 - The Service page: `.service-page__side` holds the top card (`.service-top__*`) and the gold « Saisir une séance » button, or `.service-page__blocked` with `booking_block_reason`, in the `.client-page` left column.
-- `sessions/_seance` (locals `session:`, `context:`, `number:`, `trainer_id:`): a séance on every rebuilt page, in its own Turbo frame (`dom_id(session)`, `.seance-frame`). `context` is nil (the Service page), « saisir », « confirmations » or « recentes »; `SessionsHelper::SEANCE_CARD_PARTS` says what each shows (checkbox, client and service, usage bars, trainer, status). The parts keep one order: checkbox, « Séance #N » (`number`, from `FliipService#numbered_sessions` or `Session.numbers_for(list)`, one query for a list) over the presence badge, client and service, the duration pill, the date block (`seance_datetime`, « créée », `confirmation_status`), the trainer and « Saisie par », the usage (`fliip_services/_bars` and counts; call `FliipService.preload_usage` for a list), the note, then `sessions/_card_actions` stacked. The frame's width picks the layout (`studio/_seance_row.scss`, container queries): narrow, Saisir's card for every context but the Service page (`.seance-row--compact`: client, service and date · duration on the left, the badge over the bars on the right, buttons under the left column, the note last), and the Service page's own card; wide, the Service page's row (from 720 px of frame on the Service page, 1000 px on Confirmations, 1080 px on Séances récentes), each context with its own column template so a list's rows line up without a subgrid. `sessions/_seance_head` names the columns over Confirmations and Séances récentes, in a frame of its own so it follows the same query. An Absence or a -24h séance gets the stripe and tint (`.seance-card--absence`, `.seance-card--moins24`).
+- `sessions/_seance` (locals `session:`, `context:`, `number:`, `trainer_id:`): a séance on every rebuilt page, in its own Turbo frame (`dom_id(session)`, `.seance-frame`). `context` is nil (the Service page), « saisir », « confirmations » or « recentes »; `SessionsHelper::SEANCE_CARD_PARTS` says what each shows (checkbox, client and service, usage bars, trainer, status). The parts keep one order: checkbox, « Séance #N » (`number`, from `FliipService#numbered_sessions` or `Session.numbers_for(list)`, one query for a list) over the presence badge, client and service, the duration pill, the date block (`seance_datetime`, « créée », `confirmation_status`), the trainer and « Saisie par », the usage (`fliip_services/_bars` and counts; call `FliipService.preload_usage` for a list), the note, then `sessions/_card_actions` stacked. The frame's width picks the layout (`application/_seance_row.scss`, container queries): narrow, Saisir's card for every context but the Service page (`.seance-row--compact`: client, service and date · duration on the left, the badge over the bars on the right, buttons under the left column, the note last), and the Service page's own card; wide, the Service page's row (from 720 px of frame on the Service page, 1000 px on Confirmations, 1080 px on Séances récentes), each context with its own column template so a list's rows line up without a subgrid. `sessions/_seance_head` names the columns over Confirmations and Séances récentes, in a frame of its own so it follows the same query. An Absence or a -24h séance gets the stripe and tint (`.seance-card--absence`, `.seance-card--moins24`).
 - Editing a séance in place: every `sessions/_seance` sits in its own Turbo frame. `sessions/_card_actions` shows « Modifier » (`.btn--secondary.btn--small`) and « Supprimer » (`.btn--danger.btn--small`, with `turbo_confirm`) when `policy(session).update?` / `destroy?` allow; pass the card's `context` (and `trainer_id:` from Saisir). « Modifier » swaps in `sessions/_edit_card` (`.seance-card.seance-edit`), as tiles with a small gold label above a left-aligned value, like the Confirmations filters (no `.form-rows`, no icons): date, heure, présence and durée (pills) on one line, then the trainer (admins) and the note side by side, by container queries on the card so it fits the Service page and Saisir's side column alike. « Absent·e » takes the Absence colours. Then the same outcome preview as Saisir (`seance_outcome_controller.js` with this séance's usage given back as values) and the same « Confirmer l'absence » dialog (`sessions/_confirm_dialog`) when the edit makes a present séance absent. « Enregistrer » is secondary: the page's gold button stays its main action. `SessionsController` answers saves and deletes with Turbo Streams that replace the Service page's top column (`fliip_services/_summary`, `dom_id(service, :summary)`), its séance list (`fliip_services/_sessions`, `dom_id(service, :sessions)`) and the tab count, or Saisir's `recent_sessions` frame (`bookings/_recent_sessions`); on Confirmations and Séances récentes they replace the séance's own row, numbered by `Session.numbers_for`, and a delete removes `dom_id(session, :item)` (on Confirmations the trainer's count drops too, or the group goes with its last séance).
 - `consultations/_card` (locals `consultation:`, `context:` « saisir », « client » or « service »): a consultation on every rebuilt page, in its own Turbo frame (`dom_id(consultation)`, `.seance-frame`), laid out like a séance row. Stacked in a narrow frame (Saisir's side column): the prospect's name with the Présent·e / Absent·e badge, their phone (`format_phone`) and email, the date (`seance_datetime`) with the created date and `confirmation_status`, the trainer, « Saisie par » when someone else entered it and « liée à <service> » (not on the Service page), the note when there is one, then « Modifier » and « Supprimer » (with `turbo_confirm`) when the policy allows. A row from 860 px of frame (Client and Service pages), in the séance row's columns: « Consultation » over the badge, the prospect and contact, the date block, the people, the note, the buttons stacked. An absent prospect gets the Absence stripe. Each list item has the id `dom_id(consultation, :item)`, so a delete removes it; on the Client and Service pages the tab count (`dom_id(owner, :consultations_count)`) is refreshed too. « Modifier » swaps in `consultations/_edit_card`, in the séance edit card's tiles: prénom, nom, courriel and téléphone (`.seance-edit__who`), then date, heure and présence, then the trainer (admins) and the note, with « Téléphone ou courriel requis » on the buttons' line. `ConsultationsController` answers with Turbo Streams.
 - `fliip_contracts/_card` (abonnement).
@@ -305,7 +297,7 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 
 ### Dashboard
 
-`dashboards/show` (`studio/_dashboard.scss`), built from `ServiceWatch`:
+`dashboards/show` (`application/_dashboard.scss`), built from `ServiceWatch`:
 
 ```erb
 <%= render "dashboards/tiles", watch: @watch, filter: @filter %>
@@ -323,11 +315,11 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 
 ### Synchronisation Fliip
 
-`syncs/show` (`studio/_syncs.scss`), from `SyncStatus`: one `.sync-job` card per sync job (`syncs/_job`), side by side from 768 px, with the job's badges (« En cours » `--planned`, « En attente » `--neutral`, « En échec » `.badge--danger`, « Réussie » `--chargee`), its schedule, and `.facts` for the last success, the last failure and its error's first line. Then the link to Tâches (`/jobs`, `data-turbo="false"`), and last the `.sync-manual` card: the full sync is kept hard to hit by accident, so it has no gold button. A small text button (« Lancer maintenant… », off while a full sync runs or waits, and `SyncsController#create` refuses then too) opens a `.dialog` through `dialog_controller.js` (open, close; Escape closes it), where « Annuler » has the focus and « Lancer » submits. `.badge--danger` is a failure that isn't a séance outcome, in the « Retiré de Fliip » red.
+`syncs/show` (`application/_syncs.scss`), from `SyncStatus`: one `.sync-job` card per sync job (`syncs/_job`), side by side from 768 px, with the job's badges (« En cours » `--planned`, « En attente » `--neutral`, « En échec » `.badge--danger`, « Réussie » `--chargee`), its schedule, and `.facts` for the last success, the last failure and its error's first line. Then the link to Tâches (`/jobs`, `data-turbo="false"`), and last the `.sync-manual` card: the full sync is kept hard to hit by accident, so it has no gold button. A small text button (« Lancer maintenant… », off while a full sync runs or waits, and `SyncsController#create` refuses then too) opens a `.dialog` through `dialog_controller.js` (open, close; Escape closes it), where « Annuler » has the focus and « Lancer » submits. `.badge--danger` is a failure that isn't a séance outcome, in the « Retiré de Fliip » red.
 
 ### Progress bars
 
-`bar_with_label(percent:, label:, bg_class:)` and the colour helpers in `ProgressHelper` work unchanged; `studio/_progress.scss` styles their class names (`progress`, `progress-bar`, `bg-primary`, `bg-secondary`, `bg-warning`, `bg-orange`, `bg-danger`, `label-dark`, `label-light`).
+`bar_with_label(percent:, label:, bg_class:)` and the colour helpers in `ProgressHelper` work unchanged; `application/_progress.scss` styles their class names (`progress`, `progress-bar`, `bg-primary`, `bg-secondary`, `bg-warning`, `bg-orange`, `bg-danger`, `label-dark`, `label-light`).
 
 ### Flash
 
@@ -399,7 +391,7 @@ An edit card replaces a list card in place (séances, consultations, adjustments
 
 ### Rows: the Saisir variant
 
-Saisir (`bookings/new`) reads its fields as settings-style rows. Put the page in a `.form-rows` wrapper; the builder's markup is the same, and `studio/_form_rows.scss` restyles it only inside that wrapper. No other form uses it.
+Saisir (`bookings/new`) reads its fields as settings-style rows. Put the page in a `.form-rows` wrapper; the builder's markup is the same, and `application/_form_rows.scss` restyles it only inside that wrapper. No other form uses it.
 
 - A field is a row: an optional icon (`icon:` on `field`, `select_field` and `segmented`, an SVG path from `LayoutHelper`, such as `CALENDAR_ICON`, `CLOCK_ICON` or `DURATION_ICON`), the label on the left, and the value on the right in bold over a faint rule. The whole row is the click target. A textarea takes the whole row with its label above it.
 - A `.form-grid` is the group's card, with a line between rows and a small-caps group title. `.form-grid--single` keeps one column. `.form-grid--when` puts Date, Heure and Durée on one row from 768 px and stacks them on a phone.
@@ -409,6 +401,6 @@ Saisir (`bookings/new`) reads its fields as settings-style rows. Put the page in
 
 ### Signed-out pages: auth split
 
-Sign in and sign up use `<div class="auth-split">`: a welcome panel (`.auth-split__panel`: `.eyebrow`, `.auth-split__title` as the page's `h1`, `.auth-split__lead`) and the form (`.auth-split__form`). On a phone they stack; from 1024 px the panel is a sticky card in a 300 px column beside the form. The way to the other page is an `.auth-switch` card (a line of context and a `.btn--secondary` link with `button_arrow`) inside `.form-actions`, after the gold button: under it on a phone, on its left from 768 px. A quiet link that belongs to the button (« Mot de passe oublié? » on sign in) goes with it in `.auth-submit`, after it in the HTML so Tab reaches it after the button. A sectioned form can list its parts in the panel with `.form-parts`; the part holding focus lights up gold through `:has` (see `.signup` in `studio/_layout.scss`).
+Sign in and sign up use `<div class="auth-split">`: a welcome panel (`.auth-split__panel`: `.eyebrow`, `.auth-split__title` as the page's `h1`, `.auth-split__lead`) and the form (`.auth-split__form`). On a phone they stack; from 1024 px the panel is a sticky card in a 300 px column beside the form. The way to the other page is an `.auth-switch` card (a line of context and a `.btn--secondary` link with `button_arrow`) inside `.form-actions`, after the gold button: under it on a phone, on its left from 768 px. A quiet link that belongs to the button (« Mot de passe oublié? » on sign in) goes with it in `.auth-submit`, after it in the HTML so Tab reaches it after the button. A sectioned form can list its parts in the panel with `.form-parts`; the part holding focus lights up gold through `:has` (see `.signup` in `application/_layout.scss`).
 
 Validation messages are French (`config/locales/fr.yml`); field names come from `activerecord.attributes`. Add a model's attribute names there when its errors show with `full_messages`.

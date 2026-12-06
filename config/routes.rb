@@ -127,8 +127,7 @@ Rails.application.routes.draw do
   # SESSIONS — BOOKING / CREATION FLOW
   # ---------------------------------------------------------------------
   # Create/Destroy/Edit/Update for session records (the form lives on the
-  # booking page, seances/new). Member `row` renders a partial for dynamic
-  # table updates.
+  # booking page, seances/new). Member `row` renders the séance's card.
   # =====================================================================
   resources :sessions, only: [:create, :destroy, :edit, :update] do
     member do
@@ -140,8 +139,7 @@ Rails.application.routes.draw do
   # CONSULTATIONS — CREATION & LINKING
   # ---------------------------------------------------------------------
   # Create/Destroy/Edit/Update for consultation records (the form lives on
-  # the booking page, seances/new?tab=consultation). `row` gives a card or
-  # an old table row back. `index` lists the recent consultations (managers
+  # the booking page, seances/new?tab=consultation). `row` gives the card back. `index` lists the recent consultations (managers
   # and above). « Lier les consultations » (`associations`) lists
   # those without a service; `association` opens the link form in a card,
   # `associate` saves the link and `disassociate` clears it. `no_purchase`

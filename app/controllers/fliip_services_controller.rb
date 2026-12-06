@@ -1,6 +1,5 @@
 class FliipServicesController < ApplicationController
   before_action :authenticate_user!
-  layout "studio"
 
   SERVICE_TABS = %w[sessions consultations adjustments].freeze
 

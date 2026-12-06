@@ -4,7 +4,6 @@
 # family, and change only in « Mode correction » (?corriger=1).
 class AllocationsController < ApplicationController
   before_action :authenticate_user!
-  layout "studio"
 
   def index
     authorize ServiceDefinition

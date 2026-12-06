@@ -1,17 +1,27 @@
-@use "bootstrap";
-@use "components";
-
-table {
-  font-size: 0.75rem;
-}
-
-.bg-orange {
-  background-color: #fd7e14 !important;
-}
-
-$brand: #49c5c1;
-
-.brand-panel {
-  background: $brand;
-}
-
+// Entry point for layouts/application.
+// Components are documented in docs/ui.md.
+@use "application/tokens";
+@use "application/fonts";
+@use "application/base";
+@use "application/layout";
+@use "application/nav";
+@use "application/flash";
+@use "application/buttons";
+@use "application/badges";
+@use "application/fields";
+@use "application/cards";
+@use "application/tabs";
+@use "application/progress";
+@use "application/search";
+@use "application/services";
+@use "application/client";
+@use "application/form_rows";
+@use "application/saisir";
+@use "application/allocations";
+@use "application/recent_seances";
+@use "application/confirmations";
+@use "application/seance_row";
+@use "application/personnel";
+@use "application/signup_codes";
+@use "application/dashboard";
+@use "application/syncs";

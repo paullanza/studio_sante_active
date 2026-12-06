@@ -192,7 +192,7 @@ RSpec.describe "Consultations", type: :request do
       super_admin = create(:user, :super_admin)
       sign_in create(:user, :admin)
 
-      patch consultation_path(own), params: update_params(user_id: super_admin.id)
+      patch consultation_path(own), params: update_params(user_id: super_admin.id), headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(own.reload.user).to eq(employee)
@@ -291,18 +291,6 @@ RSpec.describe "Consultations", type: :request do
 
       expect { delete consultation_path(other), params: { context: "client" }, headers: stream }.to change(Consultation, :count).by(-1)
       expect(response).to have_http_status(:ok)
-    end
-
-    it "still answers the old pages with their rows" do
-      sign_in employee
-
-      get edit_consultation_path(own)
-      expect(response).to have_http_status(:ok)
-      get row_consultation_path(own)
-      expect(response).to have_http_status(:ok)
-      patch consultation_path(own), params: update_params
-      expect(response).to have_http_status(:ok)
-      expect(response.media_type).to eq("text/html")
     end
   end
 

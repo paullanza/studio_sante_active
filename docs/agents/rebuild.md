@@ -23,9 +23,9 @@ Each worktree gets its own development and test databases before any `db:` task.
 ## How a rebuilt page ships
 
 - One issue, one branch, one PR. The PR body starts with `Closes ENG-NNN`.
-- The new page replaces the old one in the same PR: the controller switches to `layout "studio"`, and the old view, partials, Stimulus controllers, helpers and Sass that only that page used are deleted. Grep before deleting; something still in use stays.
-- Keep routes and route helper names unless the issue says to change them, so links from pages not yet rebuilt keep working.
-- No Bootstrap classes, no simple_form, no inline styles and no raw hex on a rebuilt page. If `docs/ui.md` is missing a component the page needs, add it to the `studio/` stylesheets and to `docs/ui.md` in the same PR.
+- The new page replaces the old one in the same PR: the old view, partials, Stimulus controllers, helpers and Sass that only that page used are deleted. Grep before deleting; something still in use stays.
+- Keep routes and route helper names unless the issue says to change them, so links from other pages keep working.
+- No Bootstrap classes, no simple_form, no inline styles and no raw hex on a rebuilt page. If `docs/ui.md` is missing a component the page needs, add it to the `application/` stylesheets and to `docs/ui.md` in the same PR.
 - UI copy is French. Dates show as `dd/mm/yyyy`, times as `HH:MM`.
 - Mobile first: build for 375 px, then check 768 px and desktop.
 

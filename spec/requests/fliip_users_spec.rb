@@ -223,12 +223,4 @@ RSpec.describe "Fliip users", type: :request do
     link = Nokogiri::HTML(response.body).at_css("a.suggestion")
     expect(link["href"]).to eq(new_seance_path(fliip_user_id: client.id))
   end
-
-  it "serves the suggestion list on its own" do
-    sign_in create(:user)
-
-    get suggest_fliip_users_path(query: client.user_lastname, list_only: "1")
-
-    expect(response).to have_http_status(:ok)
-  end
 end

@@ -30,8 +30,8 @@ module StudioSanteActive
     #
     config.time_zone = 'Eastern Time (US & Canada)'
 
-    # The app is in French. English stays as a fallback for keys the old
-    # pages and simple_form still read from the *.en.yml files.
+    # The app is in French. English stays as a fallback for the Rails and gem
+    # keys fr.yml doesn't cover (number formats, helpers.submit, Faker in specs).
     config.i18n.default_locale = :fr
     config.i18n.available_locales = [ :fr, :en ]
     config.i18n.fallbacks = [ :en ]

@@ -1,7 +1,0 @@
-// <mapbox-search-box> renders and styles its own input and dropdown (see the
-// `theme` set in address_autocomplete_controller.js); it only needs to fill
-// the width of its wrapper.
-[data-controller="address-autocomplete"] mapbox-search-box {
-  display: block;
-  width: 100%;
-}

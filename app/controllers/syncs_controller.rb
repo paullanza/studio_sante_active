@@ -2,7 +2,6 @@
 # sync jobs, and a guarded button that starts a full sync now.
 class SyncsController < ApplicationController
   before_action :authenticate_user!
-  layout "studio"
 
   def show
     authorize :sync, :show?

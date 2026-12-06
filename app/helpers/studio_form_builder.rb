@@ -12,7 +12,7 @@
 #   end
 #
 # Inside a .form-rows wrapper (Saisir only) the same markup reads as
-# settings-style rows; see docs/ui.md « Forms » and studio/_form_rows.scss.
+# settings-style rows; see docs/ui.md « Forms » and application/_form_rows.scss.
 class StudioFormBuilder < ActionView::Helpers::FormBuilder
   INPUTS = {
     text: :text_field,

@@ -160,20 +160,4 @@ module SessionsHelper
   def sessions_modal_after_end_body
     "La date choisie est après la date de fin du service. Veux-tu vraiment continuer?"
   end
-
-  def sessions_modal_delete_title(session)
-    "Supprimer la séance"
-  end
-
-  def sessions_modal_delete_body(session)
-    "Es-tu sûr·e de vouloir supprimer cette séance ? Cette action est irréversible."
-  end
-
-  def sessions_modal_delete_primary_label
-    "Supprimer"
-  end
-
-  def sessions_modal_delete_secondary_label
-    "Annuler"
-  end
 end

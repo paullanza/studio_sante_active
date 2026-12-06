@@ -2,7 +2,6 @@
 # first. A new code shows on top, ready to copy.
 class SignupCodesController < ApplicationController
   before_action :authenticate_user!
-  layout "studio"
 
   LIMIT = 50
 

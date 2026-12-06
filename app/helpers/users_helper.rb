@@ -1,6 +1,6 @@
 # Drawings and labels for « Personnel » (StaffOverview): the period's séances
 # split by outcome, and the séances-per-week trend. Inline SVG, sized by attributes and
-# coloured by class (studio/_personnel.scss), so the page carries no inline style.
+# coloured by class (application/_personnel.scss), so the page carries no inline style.
 module UsersHelper
   OUTCOME_SEGMENTS = [ [ :chargees, "chargee" ], [ :absences, "absence" ], [ :moins24, "moins24" ] ].freeze
 

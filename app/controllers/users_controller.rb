@@ -6,7 +6,6 @@
 class UsersController < ApplicationController
   before_action :authenticate_user!
   before_action :set_user, only: [:show, :edit, :update, :role, :activate, :deactivate, :reset_password]
-  layout "studio", only: [:index, :show, :edit, :update, :reset_password]
 
   STATUSES = %w[actifs inactifs tous].freeze
   TABS = %w[activite services].freeze
