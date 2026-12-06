@@ -96,11 +96,16 @@ RSpec.describe UserPolicy, type: :policy do
   end
 
   describe "#permitted_attributes" do
-    it "adds the email only on your own profile and never the password or role" do
-      expect(policy(admin, admin)).to permit_attributes(:first_name, :last_name, :phone, :address, :birthday, :email)
-      expect(policy(admin, employee)).to permit_attributes(:first_name, :last_name, :phone, :address, :birthday)
-      expect(policy(admin, employee)).to forbid_attributes(:email, :password, :role, :active)
-      expect(policy(employee, employee)).to forbid_attributes(:password, :role, :active)
+    it "adds the email on your own profile and for admins, and never the password, role or status" do
+      details = %i[first_name last_name phone address birthday email]
+      expect(policy(admin, admin)).to permit_attributes(*details)
+      expect(policy(admin, employee)).to permit_attributes(*details)
+      expect(policy(super_admin, admin)).to permit_attributes(*details)
+      expect(policy(employee, employee)).to permit_attributes(*details)
+      expect(policy(manager, employee)).to forbid_attributes(:email)
+      [ policy(admin, employee), policy(super_admin, admin), policy(employee, employee) ].each do |p|
+        expect(p).to forbid_attributes(:password, :role, :active)
+      end
     end
   end
 

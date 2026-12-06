@@ -199,8 +199,10 @@ RSpec.describe "Users", type: :request do
         sign_in everyone[editor]
 
         everyone.each do |name, user|
-          get edit_user_path(user)
-          expect(response.status == 200).to eq(editable.include?(name)), "#{editor} editing #{name}"
+          unless name == editor
+            get edit_user_path(user)
+            expect(response.status == 200).to eq(editable.include?(name)), "#{editor} editing #{name}"
+          end
 
           patch user_path(user), params: profile_params
           expect(user.reload.first_name == "Nouveau").to eq(editable.include?(name)), "#{editor} updating #{name}"
@@ -209,14 +211,29 @@ RSpec.describe "Users", type: :request do
       end
     end
 
-    it "changes the email only on your own profile" do
+    it "lets admins change someone else's email, and says so in French" do
       sign_in admin
 
       patch user_path(employee), params: profile_params(email: "autre@example.com")
-      expect(employee.reload.email).not_to eq("autre@example.com")
 
-      patch user_path(admin), params: profile_params(email: "moi@example.com")
-      expect(admin.reload.email).to eq("moi@example.com")
+      expect(employee.reload.email).to eq("autre@example.com")
+      expect(response).to redirect_to(user_path(employee))
+      expect(flash[:notice]).to eq("Profil mis à jour.")
+    end
+
+    it "keeps the super admin's email from admins, and employees' from managers and colleagues" do
+      [ [ admin, super_admin ], [ manager, employee ], [ colleague, employee ] ].each do |editor, user|
+        sign_in editor
+        patch user_path(user), params: profile_params(email: "refuse@example.com")
+        expect(user.reload.email).not_to eq("refuse@example.com"), "#{editor.role} on #{user.role}"
+      end
+    end
+
+    it "sends your own edit page to « Mon profil »" do
+      sign_in admin
+      get edit_user_path(admin)
+
+      expect(response).to redirect_to(profile_path)
     end
 
     it "never changes the password, role or active flag" do
@@ -243,6 +260,14 @@ RSpec.describe "Users", type: :request do
       patch user_path(employee), params: { user: { first_name: "" } }
 
       expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "re-renders the edit page when an admin enters an invalid email" do
+      sign_in admin
+      patch user_path(employee), params: { user: { email: "pas-un-courriel" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(employee.reload.email).not_to eq("pas-un-courriel")
     end
   end
 
