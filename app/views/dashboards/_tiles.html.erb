@@ -1,10 +1,11 @@
-<%# The count tiles. Each one filters the services list below; the chosen one
-    is outlined in gold. They count the whole scope, not the page.
+<%# The count tiles. Each one filters the services list below, in place (a
+    Turbo refresh keeps the scroll; see dashboards/show); the chosen one is
+    outlined in gold. They count the whole scope, not the page.
     Locals: watch (ServiceWatch), filter (the key, or nil), scope_params (kept in the links). %>
 <nav class="count-tiles" aria-label="Filtrer les services">
   <% DashboardsHelper::TILES.each do |key, (label, tone)| %>
-    <%= link_to dashboard_path(scope_params.merge(filtre: key, anchor: "dashboard-services")),
-          class: "count-tile count-tile--#{tone}", aria: { current: (filter == key ? "true" : nil) } do %>
+    <%= link_to dashboard_path(scope_params.merge(filtre: key)), class: "count-tile count-tile--#{tone}",
+          data: { turbo_action: "replace" }, aria: { current: (filter == key ? "true" : nil) } do %>
       <span class="count-tile__value numeric"><%= watch.count(key) %></span>
       <span class="count-tile__label"><%= label %></span>
     <% end %>
