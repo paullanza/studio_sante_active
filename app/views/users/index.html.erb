@@ -1,25 +1,42 @@
 <%# « Personnel » (managers and above): the staff the viewer may see
-    (UserPolicy::Scope) and how each is doing in a pay period, in two views of
-    the same figures (StaffOverview): « Tableau » (the renewals to follow up,
-    then one row each, with the 8-week trend) and « Fiches » (a card each).
-    The filters keep the view. %>
+    (UserPolicy::Scope) and how each is doing in a month, in two views of
+    the same figures (StaffOverview): « Tableau » (a row each) and
+    « Fiches » (a card each). The month goes back as far as wanted and
+    forward to next month only. The filters keep the view and the month. %>
 <% content_for :nav_section, "plus" %>
 <% content_for :title, "Personnel" %>
 <% content_for :page_wide, true %>
 <% role_choices = %w[employee manager admin].map { |role| [ User::ROLE_LABELS_FR[role], role ] } %>
-<% filters = { periode: @period.to_param, statut: @status, role: @role }.compact %>
+<% filters = { mois: @month.to_param, statut: @status, role: @role }.compact %>
 <% totals = @overview.totals %>
+<% latest = @month == CalendarMonth.latest %>
 
 <div class="stack personnel">
   <div class="page-header">
     <h1>Personnel</h1>
     <p class="text-muted text-small numeric">
-      <%= pluralize(@overview.rows.size, "membre") %> · cette période : <%= totals[:sessions] %> séance(s), <%= format_count(totals[:hours]) %> h, <%= totals[:consultations] %> consultation(s)
+      <%= pluralize(@overview.rows.size, "membre") %> · ce mois : <%= totals[:sessions] %> séance(s), <%= format_count(totals[:hours]) %> h, <%= totals[:consultations] %> consultation(s)
     </p>
     <% if policy(SignupCode).index? %>
       <p class="text-small"><%= link_to "Codes d'inscription", signup_codes_path %></p>
     <% end %>
   </div>
+
+  <nav class="month-nav" aria-label="Mois">
+    <%= link_to users_path(filters.merge(vue: @view, mois: @month.previous.to_param)), class: "pager__item pager__step", rel: "prev",
+          aria: { label: "Mois précédent" } do %>
+      <%= icon_svg(LayoutHelper::BACK_ICON, size: 18, stroke_width: 2.2) %>
+    <% end %>
+    <h2 class="month-nav__label"><%= @month.label.upcase_first %></h2>
+    <% if latest %>
+      <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::NEXT_ICON, size: 18, stroke_width: 2.2) %></span>
+    <% else %>
+      <%= link_to users_path(filters.merge(vue: @view, mois: @month.next.to_param)), class: "pager__item pager__step", rel: "next",
+            aria: { label: "Mois suivant" } do %>
+        <%= icon_svg(LayoutHelper::NEXT_ICON, size: 18, stroke_width: 2.2) %>
+      <% end %>
+    <% end %>
+  </nav>
 
   <div class="personnel__bar">
     <nav class="tabs" aria-label="Vues">
@@ -31,13 +48,7 @@
     <%= form_with url: users_path, method: :get, class: "personnel-filters",
           data: { controller: "autosubmit", action: "change->autosubmit#submit", turbo_action: "replace" } do %>
       <%= hidden_field_tag :vue, @view, id: nil %>
-      <div class="field field--compact">
-        <label class="field__box" for="periode">
-          <span class="field__label">Période</span>
-          <%= select_tag :periode, options_for_select(@periods.map { |p| [ p.label, p.to_param ] }, @period.to_param),
-                id: "periode", class: "field__input" %>
-        </label>
-      </div>
+      <%= hidden_field_tag :mois, @month.to_param, id: nil %>
       <div class="field field--compact">
         <label class="field__box" for="statut">
           <span class="field__label">Statut</span>

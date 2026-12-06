@@ -7,15 +7,15 @@ module ProgressHelper
   end
 
   # Discrepancy colors for "sessions used" vs "time progress":
-  # If sessions is 15–24% lower → yellow
+  # If sessions is 15–24% lower → yellow (FliipService::BEHIND_PACE_POINTS)
   # 25–39% lower → orange
   # 40%+ lower   → red
   def progress_discrepancy_color(sessions_pct, time_pct)
     diff = time_pct.to_i - sessions_pct.to_i
-    return nil if diff < 15
+    return nil if diff < FliipService::BEHIND_PACE_POINTS
 
     case diff
-    when 15..24 then 'bg-warning'
+    when FliipService::BEHIND_PACE_POINTS..24 then 'bg-warning'
     when 25..39 then 'bg-orange'
     else             'bg-danger'
     end

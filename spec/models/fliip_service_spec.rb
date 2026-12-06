@@ -185,6 +185,37 @@ RSpec.describe FliipService, type: :model do
     end
   end
 
+  describe "#behind_pace?" do
+    # Half the time gone: 50 % of the way through, with 50 séances allowed.
+    let(:halfway) do
+      create(:fliip_service, start_date: 50.days.ago.to_date, expire_date: 50.days.from_now.to_date,
+                             service_definition: create(:service_definition, paid_sessions: 50))
+    end
+
+    def used(service, amount)
+      create(:service_usage_adjustment, :paid_used, fliip_service: service, amount: amount)
+      service.reload
+    end
+
+    it "is behind from 15 points under the time gone, when the bar turns yellow" do
+      expect(used(halfway, 17.5)).to be_behind_pace # 35 % used: 15 points behind
+    end
+
+    it "is not behind at 14 points" do
+      expect(used(halfway, 18)).not_to be_behind_pace # 36 % used
+    end
+
+    it "is never behind while the allocation is to define or allows no séance" do
+      to_define = create(:fliip_service, start_date: 50.days.ago.to_date, expire_date: 50.days.from_now.to_date,
+                                         service_definition: create(:service_definition, paid_sessions: nil))
+      none = create(:fliip_service, start_date: 50.days.ago.to_date, expire_date: 50.days.from_now.to_date,
+                                    service_definition: create(:service_definition, paid_sessions: 0))
+
+      expect(to_define).not_to be_behind_pace
+      expect(none).not_to be_behind_pace
+    end
+  end
+
   describe ".worked_on_by" do
     it "lists services with a séance or an adjustment by the staff member, not others' séances" do
       me = create(:user)

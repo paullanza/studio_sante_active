@@ -1,34 +1,17 @@
-<%# « Tableau »: the renewals to follow up, then one row per staff member with
-    the period's figures, the 8-week trend and their flags in place. Scrolls
-    sideways on a phone. Local: overview (StaffOverview). %>
-<% renewals = overview.renewals %>
-<section class="follow-up__card follow-up__card--warning<%= " is-empty" if renewals.empty? %>" aria-labelledby="renouvellements">
-  <h2 id="renouvellements" class="follow-up__head">
-    <span class="follow-up__count numeric"><%= renewals.sum(&:renewals) %></span> renouvellement(s) à suivre d'ici <%= StaffOverview::RENEWAL_WINDOW.in_days.to_i %> jours
-  </h2>
-  <% if renewals.any? %>
-    <ul class="follow-up__people follow-up__people--columns">
-      <% renewals.each do |row| %>
-        <li><%= link_to row.user.full_name, user_path(row.user) %><span class="text-muted numeric"><%= row.renewals %> service(s)</span></li>
-      <% end %>
-    </ul>
-  <% else %>
-    <p class="text-muted text-small">Aucun service de leurs clients ne se termine bientôt.</p>
-  <% end %>
-</section>
-
+<%# « Tableau »: one row per staff member with the month's figures, and their
+    services suspended or behind pace today. Scrolls sideways on a phone.
+    Local: overview (StaffOverview). %>
 <div class="table-scroll">
   <table class="table personnel-table">
     <thead>
       <tr>
         <th>Nom</th>
-        <th>Séances (période)</th>
-        <th class="numeric">Heures</th>
-        <th><%= StaffOverview::TREND_WEEKS %> dernières semaines</th>
-        <th>Consultations</th>
-        <th class="numeric">Clients actifs</th>
-        <th class="numeric">Fin ≤ 30 j</th>
-        <th>Dernière séance</th>
+        <th>Séances</th>
+        <th class="numeric">Suspendus</th>
+        <th class="numeric">En retard</th>
+        <th class="numeric">-24h</th>
+        <th class="numeric">Renouvellements</th>
+        <th class="numeric">Consultations</th>
       </tr>
     </thead>
     <tbody>
@@ -39,15 +22,19 @@
             <span class="numeric"><strong><%= row.sessions %></strong> <span class="text-muted text-small"><%= row.chargees %> prés. · <%= row.absences %> abs. · <%= row.moins24 %> -24h</span></span>
             <%= outcome_bar(row) %>
           </td>
-          <td class="numeric"><%= format_count(row.hours) %> h</td>
-          <td><%= trend_sparkline(row.trend) %><% if row.falling? %><span class="flag flag--danger">En baisse</span><% end %></td>
-          <td class="numeric"><%= row.consultations %><span class="personnel-table__sub"><%= sales_label(row) %></span></td>
-          <td class="numeric"><%= row.clients %></td>
-          <td class="numeric"><span class="<%= "flag flag--warning" if row.renewals.positive? %>"><%= row.renewals %></span></td>
-          <td><span class="<%= "flag flag--danger" if row.inactive? %>"><%= last_session_label(row) %></span></td>
+          <td class="numeric"><span class="<%= "flag flag--warning" if row.suspended.positive? %>"><%= row.suspended %></span></td>
+          <td class="numeric"><span class="<%= "flag flag--danger" if row.behind.positive? %>"><%= row.behind %></span></td>
+          <td class="numeric"><%= moins24_label(row) %></td>
+          <td class="numeric"><%= renewals_label(row) %></td>
+          <td class="numeric"><%= row.sales %> / <%= row.consultations %></td>
         </tr>
       <% end %>
     </tbody>
   </table>
 </div>
-<p class="text-muted text-small">Tendance : séances par semaine, la dernière en or. « Fin ≤ 30 j » : les services actifs de leurs clients qui se terminent bientôt.</p>
+<p class="text-muted text-small">
+  Suspendus et En retard : leurs services aujourd'hui, en retard dès <%= FliipService::BEHIND_PACE_POINTS %> points de séances derrière le temps écoulé.
+  Renouvellements : renouvelés / services qui se terminent ce mois-ci, renouvelés quand le client a un autre service qui commence de
+  <%= StaffOverview::RENEWAL_BEFORE.in_days.to_i %> jours avant à <%= StaffOverview::RENEWAL_AFTER.in_days.to_i %> jours après la fin.
+  Consultations : vendues / total.
+</p>

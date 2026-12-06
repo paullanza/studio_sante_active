@@ -117,3 +117,7 @@
 # end
 
 # puts "✅ Consultations seeded successfully."
+
+# Sample data for the dev accounts. Render runs this file on every deploy, so
+# anything that isn't for production stays behind this guard.
+load Rails.root.join("db/seeds/personnel.rb") if Rails.env.development?

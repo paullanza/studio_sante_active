@@ -1,4 +1,4 @@
-// « Personnel »: the staff list in its three views (users/index, users/_view_*)
+// « Personnel »: the staff list in its two views (users/index, users/_view_*)
 // and a staff member's page (users/show).
 
 .personnel__bar {
@@ -13,10 +13,6 @@
   gap: 8px;
 }
 
-.personnel-filters > .field:first-of-type {
-  grid-column: 1 / -1;
-}
-
 @media (min-width: 1024px) {
   .personnel__bar {
     flex-direction: row;
@@ -25,12 +21,24 @@
   }
 
   .personnel-filters {
-    grid-template-columns: 240px 160px 160px;
+    grid-template-columns: 160px 160px;
   }
+}
 
-  .personnel-filters > .field:first-of-type {
-    grid-column: auto;
-  }
+// The month shown, between its arrows (‹ Décembre 2026 ›); next month is the last.
+.month-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.month-nav__label {
+  min-width: 170px;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
 }
 
 .section-label {
@@ -79,34 +87,7 @@
 .flag--danger { background: var(--badge-moins24-bg); color: var(--badge-moins24-fg); }
 .flag--unconfirmed { background: var(--badge-unconfirmed-bg); color: var(--badge-unconfirmed-fg); }
 
-// A follow-up card: renewals above « Tableau », and on a staff member's page.
-.follow-up__card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.follow-up__head {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.follow-up__count {
-  font-family: var(--font-heading);
-  font-size: 26px;
-}
-
-.follow-up__card--warning .follow-up__head { color: var(--badge-warning-fg); }
-.follow-up__card--danger .follow-up__head { color: var(--badge-moins24-fg); }
-.follow-up__card--unconfirmed .follow-up__head { color: var(--badge-unconfirmed-fg); }
-.follow-up__card.is-empty .follow-up__head { color: var(--text-muted); }
-
+// The services of a staff member's clients ending soon (users/_follow_up).
 .follow-up__people {
   margin: 0;
   padding: 0;
@@ -122,31 +103,13 @@
   font-size: 13px;
 }
 
-// The renewals card lists people in columns from tablet up.
-@media (min-width: 768px) {
-  .follow-up__people--columns {
-    columns: 2;
-    column-gap: 32px;
-  }
-
-  .follow-up__people--columns li {
-    break-inside: avoid;
-  }
-}
-
-@media (min-width: 1280px) {
-  .follow-up__people--columns {
-    columns: 3;
-  }
-}
-
 // « Tableau »: sideways scroll on a narrow screen.
 .table-scroll {
   overflow-x: auto;
 }
 
 .personnel-table {
-  min-width: 1000px;
+  min-width: 900px;
 }
 
 .personnel-table td {
