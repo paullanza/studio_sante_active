@@ -16,14 +16,7 @@ class ApplicationController < ActionController::Base
   def after_sign_in_path_for(resource)
     return super unless resource.is_a?(User)
 
-    case resource.role.to_s
-    when "super_admin", "admin"
-      admin_dashboard_path
-    when "manager"
-      manager_dashboard_path
-    else
-      user_path(resource) # employees → profile only
-    end
+    dashboard_path # every role lands on the dashboard
   end
 
   protected

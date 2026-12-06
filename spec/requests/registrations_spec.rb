@@ -38,7 +38,7 @@ RSpec.describe "Sign up", type: :request do
       expect(user).to be_employee
       expect(code.reload).to be_used
       expect(code.used_by).to eq(user)
-      expect(response).to redirect_to(user_path(user))
+      expect(response).to redirect_to(dashboard_path)
 
       follow_redirect!
       expect(response).to have_http_status(:ok)

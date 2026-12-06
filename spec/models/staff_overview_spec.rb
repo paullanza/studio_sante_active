@@ -192,4 +192,13 @@ RSpec.describe StaffOverview do
       expect(trend_row([ 1, 1, 1, 1, 1, 1, 0, 0 ])).not_to be_falling
     end
   end
+
+  describe StaffOverview::Window do
+    it "covers the last N days up to today, and the same number just before" do
+      window = described_class.last(28, today: Date.new(2026, 12, 6))
+
+      expect([ window.starts_on, window.ends_on ]).to eq([ Date.new(2026, 11, 9), Date.new(2026, 12, 6) ])
+      expect([ window.previous.starts_on, window.previous.ends_on ]).to eq([ Date.new(2026, 10, 12), Date.new(2026, 11, 8) ])
+    end
+  end
 end

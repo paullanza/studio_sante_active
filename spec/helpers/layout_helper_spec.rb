@@ -8,11 +8,10 @@ RSpec.describe LayoutHelper, type: :helper do
       expect(helper.home_path).to eq(new_user_session_path)
     end
 
-    it "goes to the user's landing page when signed in" do
-      admin = create(:user, :admin)
-      without_partial_double_verification { allow(helper).to receive_messages(user_signed_in?: true, current_user: admin) }
+    it "goes to the dashboard when signed in" do
+      without_partial_double_verification { allow(helper).to receive(:user_signed_in?).and_return(true) }
 
-      expect(helper.home_path).to eq(admin_dashboard_path)
+      expect(helper.home_path).to eq(dashboard_path)
     end
   end
 

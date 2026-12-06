@@ -66,6 +66,20 @@ class StaffOverview
     end
   end
 
+  # A rolling run of days ending today (the dashboard's last 4 weeks). It
+  # stands in for a PayPeriod: StaffOverview only needs starts_on and ends_on.
+  Window = Data.define(:starts_on, :ends_on) do
+    def self.last(days, today: Date.current)
+      new(starts_on: today - (days - 1), ends_on: today)
+    end
+
+    # The same number of days just before.
+    def previous
+      length = (ends_on - starts_on).to_i + 1
+      self.class.new(starts_on: starts_on - length, ends_on: starts_on - 1)
+    end
+  end
+
   attr_reader :period, :today
 
   def initialize(users, period, today: Date.current)

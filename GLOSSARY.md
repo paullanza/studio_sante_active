@@ -77,6 +77,15 @@ _Avoid_: Expired, finished (those are about dates)
 A manual change to one service's counts: séances or absences granted beyond the allocation, or usage recorded without logging séances one by one.
 _Avoid_: Correction, bonus, override
 
+**Flag** (« signal »):
+Why a service needs following up on the dashboard. A service can carry several (`ServiceWatch` in code):
+- **Terminé, encore actif**: the end date has passed but Fliip still says the service is active.
+- **Se termine bientôt**: it ends within 30 days.
+- **En retard**: the share of séances used trails the share of time elapsed by 15 points or more, the progress bars' yellow.
+- **Sans séance récente**: no séance by anyone for more than 14 days, counted from the start date while there is none yet.
+- **Presque épuisé** / **Séances épuisées**: 2 séances or fewer left, or none left while the service is still active.
+_Avoid_: Alert, warning, reason
+
 ## Consultations
 
 **Prospect** (« prospect »):

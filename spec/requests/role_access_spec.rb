@@ -11,19 +11,12 @@ RSpec.describe "Role-based access", type: :request do
       post user_session_path, params: { user: { email: user.email, password: "password123" } }
     end
 
-    it "sends admins to the admin dashboard" do
-      sign_in_with_form(admin)
-      expect(response).to redirect_to(admin_dashboard_path)
-    end
-
-    it "sends managers to the manager dashboard" do
-      sign_in_with_form(manager)
-      expect(response).to redirect_to(manager_dashboard_path)
-    end
-
-    it "sends employees to their profile" do
-      sign_in_with_form(employee)
-      expect(response).to redirect_to(user_path(employee))
+    it "sends every role to the dashboard" do
+      [ employee, manager, admin, super_admin ].each do |user|
+        reset!
+        sign_in_with_form(user)
+        expect(response).to redirect_to(dashboard_path), user.role
+      end
     end
 
     it "refuses deactivated users" do
@@ -36,17 +29,19 @@ RSpec.describe "Role-based access", type: :request do
     end
   end
 
-  describe "root redirect" do
-    it "routes each role to its home page" do
-      { admin => admin_dashboard_path, manager => manager_dashboard_path }.each do |user, path|
+  describe "the site root" do
+    it "shows the dashboard to every role" do
+      [ employee, manager, admin, super_admin ].each do |user|
         sign_in user
         get authenticated_root_path
-        expect(response).to redirect_to(path)
+        expect(response).to have_http_status(:ok), user.role
       end
+    end
 
-      sign_in employee
-      get authenticated_root_path
-      expect(response).to redirect_to(user_path(employee))
+    it "shows sign-in when signed out" do
+      get "/"
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(user_session_path)
     end
   end
 
@@ -67,10 +62,10 @@ RSpec.describe "Role-based access", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    it "sends a signed-in user to their home page" do
+    it "sends a signed-in user to the dashboard" do
       sign_in employee
       get new_user_registration_path
-      expect(response).to redirect_to(user_path(employee))
+      expect(response).to redirect_to(dashboard_path)
     end
   end
 
@@ -139,7 +134,7 @@ RSpec.describe "Role-based access", type: :request do
         "U7 POST reset_password (employee)"  => [MANAGEMENT, -> { post reset_password_user_path(create(:user)) }],
         "U7 POST reset_password (manager)"   => [ADMINS, -> { post reset_password_user_path(create(:user, :manager)) }],
         "U7 POST reset_password (admin)"     => [%i[super_admin], -> { post reset_password_user_path(create(:user, :admin)) }],
-        "A1 GET admin/dashboard"             => [ADMINS, -> { get admin_dashboard_path }],
+        "D1 GET /dashboard"                  => [ALL, -> { get dashboard_path }],
         "A9 GET confirmations/seances"       => [ADMINS, -> { get session_confirmations_path }],
         "A10 PATCH confirmations/seances"    => [ADMINS, -> { patch confirm_session_confirmations_path, params: { session_ids: [session_record.id] } }],
         "A11 GET confirmations/consultations"   => [ADMINS, -> { get consultation_confirmations_path }],
@@ -148,7 +143,6 @@ RSpec.describe "Role-based access", type: :request do
         "L2 GET /allocations/:id"            => [ADMINS, -> { get allocation_path(service.service_definition) }],
         "L3 PATCH /allocations"              => [ADMINS, -> { patch bulk_update_allocations_path, params: { allocations: { service.service_definition.id => { paid_sessions: 8, free_sessions: 1 } } } }],
         "J1 GET /jobs (Mission Control)"     => [ADMINS, -> { get "/jobs" }],
-        "M1 GET manager/dashboard"           => [%i[manager], -> { get manager_dashboard_path }],
         "S1 GET /codes-inscription"          => [MANAGEMENT, -> { get signup_codes_path }],
         "S2 POST /codes-inscription"         => [MANAGEMENT, -> { post signup_codes_path }],
         "S3 PATCH deactivate"                => [MANAGEMENT, -> { patch deactivate_signup_code_path(create(:signup_code)) }],
