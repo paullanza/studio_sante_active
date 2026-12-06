@@ -1,6 +1,6 @@
-<%# « Fiches »: a card per staff member: the period's séances, consultations
-    and active clients, the outcome bar, and their flags as chips.
-    Local: overview (StaffOverview). %>
+<%# « Fiches »: a card per staff member with the month's séances (and -24h),
+    consultations and renewals, the outcome bar, and their services suspended
+    or behind pace today as chips. Local: overview (StaffOverview). %>
 <ul class="list staff-cards">
   <% overview.rows.each do |row| %>
     <li>
@@ -9,21 +9,21 @@
           <span class="staff-card__initials" aria-hidden="true"><%= [ row.user.first_name, row.user.last_name ].compact_blank.map { |n| n[0] }.join.upcase %></span>
           <span class="staff-card__who">
             <strong><%= row.user.full_name.presence || row.user.email %></strong>
-            <span class="text-muted text-small"><%= row.user.translated_role %> · dernière séance <%= last_session_label(row) %></span>
+            <span class="text-muted text-small"><%= row.user.translated_role %><%= " · inactif·ve" unless row.user.active? %></span>
           </span>
         </span>
         <span class="stats staff-card__stats">
-          <span class="stat"><span class="stat__value numeric"><%= row.sessions %></span><span class="stat__label">séances · <%= format_count(row.hours) %> h</span></span>
+          <span class="stat"><span class="stat__value numeric"><%= row.sessions %></span><span class="stat__label">séances · -24h : <%= moins24_label(row) %></span></span>
           <span class="stat"><span class="stat__value numeric"><%= row.consultations %></span><span class="stat__label">consult. · <%= sales_label(row) %></span></span>
-          <span class="stat"><span class="stat__value numeric"><%= row.clients %></span><span class="stat__label">clients actifs</span></span>
+          <span class="stat"><span class="stat__value numeric"><%= renewals_label(row) %></span><span class="stat__label">renouvelés</span></span>
         </span>
         <%= outcome_bar(row) %>
-        <span class="staff-card__flags">
-          <% if row.renewals.positive? %><span class="flag flag--warning"><%= row.renewals %> renouvellement(s)</span><% end %>
-          <% if row.inactive? %><span class="flag flag--danger">Dernière séance <%= last_session_label(row) %></span><% end %>
-          <% if row.falling? %><span class="flag flag--danger">Séances en baisse</span><% end %>
-          <% if row.unconfirmed.positive? %><span class="flag flag--unconfirmed"><%= row.unconfirmed %> non confirmée(s)</span><% end %>
-        </span>
+        <% if row.suspended.positive? || row.behind.positive? %>
+          <span class="staff-card__flags">
+            <% if row.suspended.positive? %><span class="flag flag--warning"><%= row.suspended %> suspendu(s)</span><% end %>
+            <% if row.behind.positive? %><span class="flag flag--danger"><%= row.behind %> en retard</span><% end %>
+          </span>
+        <% end %>
       <% end %>
     </li>
   <% end %>

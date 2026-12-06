@@ -61,6 +61,14 @@ Whether the client or prospect showed up. It is always logged, on séances and c
 The number of days a service's end date runs past its planned end: the start date plus the planned length in months, from Fliip's duration (« 12 Mois ») or, when Fliip says « Indéfini », from « N mois » in the service name. Up to 2 days past is how the calendar falls and isn't an overrun.
 _Avoid_: Extension, overtime
 
+**Behind pace** (« en retard »):
+A service whose share of séances used trails the share of its time gone by 15 points or more. Its Séances bar turns yellow, then orange from 25 and red from 40. Never while the allocation is to define.
+_Avoid_: Late, overdue
+
+**Renewal** (« renouvellement »):
+A service ending is renewed when the same client has another service that starts between 30 days before and 60 days after its end date, whoever works the new one. « Personnel » counts, for each staff member, their services ending in the month and how many are renewed.
+_Avoid_: Re-purchase, rebuy
+
 **Complete service** (« Toutes les séances utilisées »):
 A service with no séances left. It can't be booked, even if it still has absences, because an absence can never stand in for a séance.
 _Avoid_: Expired, finished (those are about dates)

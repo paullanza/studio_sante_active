@@ -1,4 +1,4 @@
-# « Personnel » (managers and above): the staff list, and a page per staff
+# « Personnel » (managers and above): the staff list by month, and a page per staff
 # member with their details, their activity per pay period and the services
 # they work on. Every role reaches their own page, whose « Accès » section
 # changes the role and the active status, and resets the password. Admins edit other staff members'
@@ -13,8 +13,8 @@ class UsersController < ApplicationController
   # Services tab: active, planned and suspended by default, as on Mes services.
   DEFAULT_SERVICE_STATUSES = %w[A P S].freeze
 
-  # Two views of the same figures: « Tableau » (the renewals to follow up,
-  # then one row each, with the trend) and « Fiches » (a card each).
+  # Two views of the same month's figures: « Tableau » (a row each) and
+  # « Fiches » (a card each).
   VIEWS = %w[tableau fiches].freeze
 
   def index
@@ -23,14 +23,12 @@ class UsersController < ApplicationController
     @view = VIEWS.include?(params[:vue]) ? params[:vue] : "tableau"
     @status = STATUSES.include?(params[:statut]) ? params[:statut] : "actifs"
     @role = User.roles.key?(params[:role]) ? params[:role] : nil
-    @period = PayPeriod.from_param(params[:periode])
-    @periods = PayPeriod.recent
-    @periods << @period unless @periods.include?(@period)
+    @month = CalendarMonth.from_param(params[:mois])
 
     users = policy_scope(User)
     users = users.where(active: @status == "actifs") unless @status == "tous"
     users = users.where(role: @role) if @role
-    @overview = StaffOverview.new(users.order(role: :desc, last_name: :asc, first_name: :asc), @period)
+    @overview = StaffOverview.new(users.order(role: :desc, last_name: :asc, first_name: :asc), @month)
   end
 
   def show

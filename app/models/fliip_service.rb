@@ -232,6 +232,22 @@ class FliipService < ApplicationRecord
     pct.round
   end
 
+  # Behind pace (« en retard »): the share of séances used trails the share of
+  # time gone by this many points or more. The Séances bar turns yellow here
+  # (ProgressHelper#progress_discrepancy_color).
+  BEHIND_PACE_POINTS = 15
+
+  # The service's Séances bar is coloured. Never while the allocation is to
+  # define (the bar isn't shown) or allows no séance (nothing to be behind on).
+  def behind_pace?(today: Date.current)
+    return false if allocation_to_define?
+
+    paid_pct = paid_progress_percent
+    return false if paid_pct.nil?
+
+    (time_progress_percent(today: today) || 0) - paid_pct >= BEHIND_PACE_POINTS
+  end
+
   # Overrun (GLOSSARY.md): the days the end date runs past the planned end,
   # start date + the planned length in months. Up to 2 days past is how the
   # calendar falls, not an overrun.

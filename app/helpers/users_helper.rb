@@ -1,5 +1,5 @@
-# Drawings for « Personnel » (StaffOverview): the period's séances split by
-# outcome, and the séances-per-week trend. Inline SVG, sized by attributes and
+# Drawings and labels for « Personnel » (StaffOverview): the period's séances
+# split by outcome, and the séances-per-week trend. Inline SVG, sized by attributes and
 # coloured by class (studio/_personnel.scss), so the page carries no inline style.
 module UsersHelper
   OUTCOME_SEGMENTS = [ [ :chargees, "chargee" ], [ :absences, "absence" ], [ :moins24, "moins24" ] ].freeze
@@ -43,6 +43,21 @@ module UsersHelper
     when 1 then "hier"
     else "il y a #{days} j"
     end
+  end
+
+  # « 3 · 8 % »: the -24h séances and their share of the period's séances;
+  # « 0 » when none.
+  def moins24_label(row)
+    return "0" if row.moins24.zero?
+
+    "#{row.moins24} · #{row.moins24_percent} %"
+  end
+
+  # « 1 / 3 »: renewed / services ending in the period; « — » when none ends.
+  def renewals_label(row)
+    return "—" if row.renewals_due.zero?
+
+    "#{row.renewed} / #{row.renewals_due}"
   end
 
   # « 2 vendues », « 1 vendue », « — » with no consultation.

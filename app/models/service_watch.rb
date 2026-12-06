@@ -11,7 +11,7 @@
 class ServiceWatch
   ENDING_WITHIN_DAYS = 30
   # Séances used trailing time elapsed by this many points: ProgressHelper's yellow.
-  BEHIND_POINTS = 15
+  BEHIND_POINTS = FliipService::BEHIND_PACE_POINTS
   QUIET_AFTER_DAYS = 14
   LOW_REMAINING = 2
   # The studio-wide count under the team cards.

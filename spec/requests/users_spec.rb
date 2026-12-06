@@ -93,15 +93,50 @@ RSpec.describe "Users", type: :request do
       expect(listed_ids).to contain_exactly(user_path(manager), user_path(other_manager))
     end
 
-    it "lists who has renewals coming up above « Tableau », its default view" do
-      service = create(:fliip_service, purchase_status: "A", expire_date: 10.days.from_now.to_date)
-      create(:service_usage_adjustment, fliip_service: service, user: employee)
-      sign_in admin
+    context "with a month" do
+      before { travel_to Time.zone.local(2026, 12, 6, 12, 0) }
 
-      get users_path
+      def month_heading
+        Nokogiri::HTML(response.body).at_css(".month-nav h2").text.strip
+      end
 
-      card = Nokogiri::HTML(response.body).at_css("section[aria-labelledby=renouvellements]")
-      expect(card.css("a").map { |a| a["href"] }).to eq([ user_path(employee) ])
+      def next_link
+        Nokogiri::HTML(response.body).at_css(".month-nav a[rel=next]")
+      end
+
+      it "shows the current month by default, with a way forward to next month" do
+        sign_in admin
+        get users_path
+
+        expect(month_heading).to eq("Décembre 2026")
+        expect(next_link["href"]).to include("mois=2027-01")
+      end
+
+      it "goes forward to next month, and no further" do
+        sign_in admin
+
+        get users_path(mois: "2027-01")
+        expect(month_heading).to eq("Janvier 2027")
+        expect(next_link).to be_nil
+
+        get users_path(mois: "2027-02")
+        expect(month_heading).to eq("Janvier 2027")
+      end
+
+      it "fills the columns with the month's figures and today's services" do
+        client = create(:fliip_user)
+        ended = create(:fliip_service, fliip_user: client, start_date: Date.new(2026, 9, 1), expire_date: Date.new(2026, 12, 15))
+        create(:fliip_service, fliip_user: client, start_date: Date.new(2026, 12, 10), expire_date: Date.new(2027, 6, 10))
+        suspended = create(:fliip_service, purchase_status: "S")
+        [ ended, suspended ].each { |service| create(:service_usage_adjustment, :free_bonus, fliip_service: service, user: employee) }
+        sign_in admin
+
+        get users_path(vue: "tableau", statut: "tous", role: "employee")
+
+        row = Nokogiri::HTML(response.body).css("table.personnel-table tbody tr").find { |tr| tr.at_css("a")["href"] == user_path(employee) }
+        cells = row.css("td").map { |td| td.text.squish }
+        expect(cells[2..5]).to eq([ "1", "1", "0", "1 / 1" ]) # the ending service is behind too
+      end
     end
   end
 
