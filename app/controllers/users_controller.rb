@@ -1,12 +1,12 @@
 # « Personnel » (managers and above): the staff list, and a page per staff
 # member with their details, their activity per pay period and the services
 # they work on. Every role reaches their own page, whose « Accès » section
-# changes the role and the active status. The profile edit keeps its old
-# page until rebuilt.
+# changes the role and the active status. Admins edit other staff members'
+# details here; your own go through « Mon profil » (ProfilesController).
 class UsersController < ApplicationController
   before_action :authenticate_user!
   before_action :set_user, only: [:show, :edit, :update, :role, :activate, :deactivate]
-  layout "studio", only: [:index, :show]
+  layout "studio", only: [:index, :show, :edit, :update]
 
   STATUSES = %w[actifs inactifs tous].freeze
   TABS = %w[activite services].freeze
@@ -59,6 +59,7 @@ class UsersController < ApplicationController
 
   def edit
     authorize @user
+    redirect_to profile_path if @user == current_user
   end
 
   # PATCH /users/:id
@@ -66,9 +67,8 @@ class UsersController < ApplicationController
     authorize @user
 
     if @user.update(permitted_attributes(@user))
-      redirect_to user_path(@user), notice: "User updated."
+      redirect_to user_path(@user), notice: "Profil mis à jour."
     else
-      flash.now[:alert] = @user.errors.full_messages.to_sentence
       render :edit, status: :unprocessable_content
     end
   end

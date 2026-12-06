@@ -1,0 +1,24 @@
+<%# A staff member's details (« Informations »): Mon profil for yourself,
+    users/edit for an admin editing someone else. The email shows only on
+    your own profile (UserPolicy#permitted_attributes). Locals: user, url. %>
+<%= form_with model: user, url: url, method: :patch, scope: :user,
+      builder: StudioFormBuilder, class: "form" do |f| %>
+  <%= f.base_errors %>
+
+  <section class="form-section" aria-labelledby="partie-informations">
+    <header class="form-section__head"><h2 id="partie-informations">Informations</h2></header>
+    <div class="form-grid">
+      <%= f.field :first_name, label: "Prénom", autocomplete: "given-name", required: true %>
+      <%= f.field :last_name, label: "Nom", autocomplete: "family-name", required: true %>
+      <%= f.field :phone, label: "Téléphone", as: :tel, autocomplete: "tel", required: true %>
+      <%= f.field :birthday, label: "Date de naissance", as: :date, max: Date.current, required: true %>
+      <%= render "shared/address_field", f: f %>
+      <% if policy(user).permitted_attributes.include?(:email) %>
+        <%= f.field :email, label: "Courriel", as: :email, field_class: "form-grid__wide",
+              autocomplete: "email", autocapitalize: "none", spellcheck: false, required: true %>
+      <% end %>
+    </div>
+  </section>
+
+  <div class="form-actions"><%= f.submit "Enregistrer" %></div>
+<% end %>

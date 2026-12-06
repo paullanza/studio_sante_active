@@ -1,5 +1,6 @@
 <%# A staff member's top card: name, role, status, contact, birthday and
-    address, then the profile edit link the viewer may use (UserPolicy). The
+    address, then « Modifier » when the viewer may edit them (UserPolicy):
+    to « Mon profil » on your own page, to users/edit on someone else's. The
     role and the active status change in users/_access, under the card.
     Local: user. %>
 <% user_policy = policy(user) %>
@@ -33,15 +34,10 @@
     <div class="facts__wide"><dt>Adresse</dt><dd><%= user.address.presence || "—" %></dd></div>
   </dl>
 
-  <%# The profile edit, until its own page replaces it (ENG-210). %>
-  <% actions = capture do %>
-    <% if user == current_user %>
-      <%= link_to "Modifier mon profil", profile_path, class: "btn btn--secondary btn--small" %>
-    <% elsif user_policy.update? %>
-      <%= link_to "Modifier le profil", edit_user_path(user), class: "btn btn--secondary btn--small" %>
-    <% end %>
-  <% end %>
-  <% if actions.present? %>
-    <div class="staff-actions"><%= actions %></div>
+  <% if user_policy.edit? %>
+    <div class="staff-actions">
+      <%= link_to "Modifier", user == current_user ? profile_path : edit_user_path(user),
+            class: "btn btn--secondary btn--small" %>
+    </div>
   <% end %>
 </section>
