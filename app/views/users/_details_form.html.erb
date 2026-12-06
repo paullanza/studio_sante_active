@@ -1,6 +1,6 @@
 <%# A staff member's details (« Informations »): Mon profil for yourself,
-    users/edit for an admin editing someone else. The email shows only when
-    UserPolicy#permitted_attributes allows it. Locals: user, url. %>
+    users/edit for an admin editing someone else. The email shows only on
+    your own profile (UserPolicy#permitted_attributes). Locals: user, url. %>
 <%= form_with model: user, url: url, method: :patch, scope: :user,
       builder: StudioFormBuilder, class: "form" do |f| %>
   <%= f.base_errors %>

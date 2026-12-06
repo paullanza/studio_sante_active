@@ -48,11 +48,10 @@ class UserPolicy < ApplicationPolicy
     active_status_change?
   end
 
-  # The email on your own profile, and on anyone's for admins and above
-  # (update? still decides whose). Passwords, roles and the active status
-  # never go through here.
+  # The email only on your own profile: nobody changes someone else's, admins
+  # included. Passwords, roles and the active status never go through here.
   def permitted_attributes
-    self? || admin_or_above? ? PROFILE_ATTRIBUTES + [:email] : PROFILE_ATTRIBUTES
+    self? ? PROFILE_ATTRIBUTES + [:email] : PROFILE_ATTRIBUTES
   end
 
   class Scope < ApplicationPolicy::Scope

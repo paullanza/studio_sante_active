@@ -211,22 +211,33 @@ RSpec.describe "Users", type: :request do
       end
     end
 
-    it "lets admins change someone else's email, and says so in French" do
+    it "saves an admin's edit of someone else's details, and says so in French" do
       sign_in admin
 
-      patch user_path(employee), params: profile_params(email: "autre@example.com")
+      patch user_path(employee), params: { user: { first_name: "Nouveau" } }
 
-      expect(employee.reload.email).to eq("autre@example.com")
+      expect(employee.reload.first_name).to eq("Nouveau")
       expect(response).to redirect_to(user_path(employee))
       expect(flash[:notice]).to eq("Profil mis à jour.")
     end
 
-    it "keeps the super admin's email from admins, and employees' from managers and colleagues" do
-      [ [ admin, super_admin ], [ manager, employee ], [ colleague, employee ] ].each do |editor, user|
+    it "changes the email only on your own profile, never someone else's" do
+      [ [ super_admin, admin ], [ admin, employee ], [ manager, employee ], [ colleague, employee ] ].each do |editor, user|
         sign_in editor
         patch user_path(user), params: profile_params(email: "refuse@example.com")
         expect(user.reload.email).not_to eq("refuse@example.com"), "#{editor.role} on #{user.role}"
       end
+
+      sign_in admin
+      patch user_path(admin), params: profile_params(email: "moi@example.com")
+      expect(admin.reload.email).to eq("moi@example.com")
+    end
+
+    it "leaves the email field off someone else's edit page" do
+      sign_in admin
+      get edit_user_path(employee)
+
+      expect(response.body).not_to include("user[email]")
     end
 
     it "sends your own edit page to « Mon profil »" do
@@ -262,12 +273,12 @@ RSpec.describe "Users", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    it "re-renders the edit page when an admin enters an invalid email" do
+    it "re-renders the edit page when an admin leaves a field invalid" do
       sign_in admin
-      patch user_path(employee), params: { user: { email: "pas-un-courriel" } }
+      patch user_path(employee), params: { user: { first_name: "" } }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(employee.reload.email).not_to eq("pas-un-courriel")
+      expect(employee.reload.first_name).to be_present
     end
   end
 
