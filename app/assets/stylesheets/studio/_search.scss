@@ -14,6 +14,13 @@
   filter: invert(1);
 }
 
+// The browser's own dark × already reads on a light page.
+@media (prefers-color-scheme: light) {
+  .search-form .field__input::-webkit-search-cancel-button {
+    filter: none;
+  }
+}
+
 @media (min-width: 768px) {
   .search-form {
     flex-direction: row;
@@ -229,7 +236,7 @@ a.pager__item:hover {
 
 .pager__item.is-current {
   background: var(--surface-2);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .pager__item.is-disabled {
@@ -276,7 +283,7 @@ a.pager__item:hover {
 }
 
 .pager__jump-input:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   outline: none;
 }
 

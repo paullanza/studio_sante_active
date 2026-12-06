@@ -3,9 +3,11 @@
   <head>
     <title><%= content_for?(:title) ? "#{yield(:title)} · GEKO" : "GEKO · Studio Santé Active" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <meta name="color-scheme" content="dark">
+    <meta name="color-scheme" content="dark light">
     <%# Full-screen web app: installable from the browser's « Ajouter à l'écran d'accueil ».
-        Meta tags can't read CSS variables, so the theme colour is --surface written out. %>
+        Meta tags can't read CSS variables, so the theme colour is --surface written
+        out (studio/_tokens.scss). The first tag that matches wins, so light comes first. %>
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#16201A">
     <meta name="application-name" content="GEKO">
     <meta name="mobile-web-app-capable" content="yes">

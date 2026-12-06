@@ -36,7 +36,7 @@
 }
 
 .field__box:focus-within {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent-text);
 }
 
 .field__label-row {
@@ -61,7 +61,7 @@
 }
 
 .field__box:focus-within .field__label {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .field__input {
@@ -120,7 +120,7 @@ textarea.field__input {
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
 }
 
 .checkbox__label {
@@ -169,7 +169,7 @@ textarea.field__input {
 }
 
 .segmented__input:focus-visible + .segmented__text {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: -2px;
 }
 
@@ -199,7 +199,7 @@ textarea.field__input {
   font-weight: 600;
   text-align: center;
   text-transform: uppercase;
-  caret-color: var(--accent);
+  caret-color: var(--accent-text);
 }
 
 .code__cell:nth-child(4) {
@@ -207,8 +207,8 @@ textarea.field__input {
 }
 
 .code__cell:focus {
-  border-color: var(--accent);
-  outline: 1px solid var(--accent);
+  border-color: var(--accent-text);
+  outline: 1px solid var(--accent-text);
   outline-offset: 0;
 }
 

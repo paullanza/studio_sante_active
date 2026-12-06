@@ -63,7 +63,7 @@
 
 .trend__bar { fill: var(--border-strong); }
 .trend__bar--empty { fill: var(--border); }
-.trend__bar--now { fill: var(--accent); }
+.trend__bar--now { fill: var(--accent-text); }
 
 // A flag: something to follow up, as a pill.
 .flag {
@@ -341,6 +341,6 @@
   font-size: 28px;
   font-weight: 600;
   letter-spacing: 0.1em;
-  color: var(--accent);
+  color: var(--accent-text);
   overflow-wrap: anywhere;
 }

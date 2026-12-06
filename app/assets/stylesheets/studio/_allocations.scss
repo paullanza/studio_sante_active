@@ -37,13 +37,13 @@
 }
 
 .cell-input:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   outline: none;
 }
 
 .cell-input.is-changed {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
 }
 
 .cell-input--invalid {

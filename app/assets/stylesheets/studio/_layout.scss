@@ -22,7 +22,7 @@ body::before {
   left: 0;
   z-index: 30;
   height: var(--safe-top);
-  background: var(--surface);
+  background: var(--status-bar);
 }
 
 // « GEKO par Studio Santé Active », on every page.
@@ -83,7 +83,7 @@ body:has(.top-nav) .brand-bar {
   font-weight: 700;
   letter-spacing: 0.08em;
   line-height: 1;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .brand__by {
@@ -284,7 +284,7 @@ body:has(.top-nav) .brand-bar {
 .signup:has(section[data-part="code"]:focus-within) .form-parts__part[data-part="code"],
 .signup:has(section[data-part="coordonnees"]:focus-within) .form-parts__part[data-part="coordonnees"],
 .signup:has(section[data-part="connexion"]:focus-within) .form-parts__part[data-part="connexion"] {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   color: var(--text);
 }
 
@@ -292,7 +292,7 @@ body:has(.top-nav) .brand-bar {
 .signup:has(section[data-part="code"]:focus-within) .form-parts__part[data-part="code"]::before,
 .signup:has(section[data-part="coordonnees"]:focus-within) .form-parts__part[data-part="coordonnees"]::before,
 .signup:has(section[data-part="connexion"]:focus-within) .form-parts__part[data-part="connexion"]::before {
-  background: var(--accent);
+  background: var(--accent-text);
 }
 
 // Signed-out pages (no nav): leave room above the form.
