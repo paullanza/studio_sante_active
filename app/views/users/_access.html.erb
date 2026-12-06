@@ -1,10 +1,10 @@
 <%# « Accès », under a staff member's top card: their status, then what the
-    viewer may change (UserPolicy): deactivate or reactivate, and the role
-    among the ones the viewer may give. Nothing shows when they may change
-    nothing. Local: user. %>
+    viewer may change (UserPolicy): deactivate or reactivate, the role
+    among the ones the viewer may give, and a password reset. Nothing shows
+    when they may change nothing. Local: user. %>
 <% user_policy = policy(user) %>
 <% toggle = user.active? ? user_policy.deactivate? : user_policy.activate? %>
-<% if toggle || user_policy.update_role? %>
+<% if toggle || user_policy.update_role? || user_policy.reset_password? %>
   <section class="card staff-access" aria-labelledby="staff-access-title">
     <h2 id="staff-access-title" class="section-label">Accès</h2>
     <p class="staff-access__status">
@@ -33,6 +33,16 @@
           <%= button_to "Réactiver le compte", activate_user_path(user), method: :patch, class: "btn btn--secondary",
                 form: { data: { turbo_confirm: "Réactiver #{user.full_name}? Le compte pourra se connecter de nouveau." } } %>
         <% end %>
+      </div>
+    <% end %>
+
+    <% if user_policy.reset_password? %>
+      <%# Not through Turbo: the response is the new password, rendered once
+          (UsersController#reset_password), not a redirect. %>
+      <div class="staff-access__reset">
+        <%= button_to "Réinitialiser le mot de passe", reset_password_user_path(user), class: "btn btn--secondary",
+              form: { data: { turbo: false, controller: "confirm", action: "submit->confirm#ask",
+                              confirm_message_value: "Réinitialiser le mot de passe de #{user.full_name}? L'ancien ne fonctionnera plus." } } %>
       </div>
     <% end %>
   </section>

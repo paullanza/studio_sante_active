@@ -326,3 +326,21 @@
     align-items: flex-start;
   }
 }
+
+// A staff member's new password (users/reset_password), shown once, with
+// « Copier ». Twelve characters fit a 375 px screen; longer ones wrap.
+.password-reveal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.password-reveal__value {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}

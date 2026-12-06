@@ -88,7 +88,8 @@ RSpec.describe "Role-based access", type: :request do
     REFUSALS = [
       "Non autorisé·e.", "Not authorized", "Not authorized.", "Admins must use the Admin dashboard",
       "Vous ne pouvez pas changer le rôle de ce compte.", "Ce changement de rôle n'est pas permis.",
-      "Vous ne pouvez pas réactiver ce compte.", "Vous ne pouvez pas désactiver ce compte."
+      "Vous ne pouvez pas réactiver ce compte.", "Vous ne pouvez pas désactiver ce compte.",
+      "Vous ne pouvez pas réinitialiser le mot de passe de ce compte."
     ].freeze
 
     let(:actors) { ROLES.index_with { |role| role == :employee ? employee : create(:user, role) } }
@@ -135,6 +136,9 @@ RSpec.describe "Role-based access", type: :request do
         "U6 PATCH deactivate (employee)"     => [MANAGEMENT, -> { patch deactivate_user_path(create(:user)) }],
         "U6 PATCH deactivate (manager)"      => [ADMINS, -> { patch deactivate_user_path(create(:user, :manager)) }],
         "U6 PATCH deactivate (admin)"        => [%i[super_admin], -> { patch deactivate_user_path(create(:user, :admin)) }],
+        "U7 POST reset_password (employee)"  => [MANAGEMENT, -> { post reset_password_user_path(create(:user)) }],
+        "U7 POST reset_password (manager)"   => [ADMINS, -> { post reset_password_user_path(create(:user, :manager)) }],
+        "U7 POST reset_password (admin)"     => [%i[super_admin], -> { post reset_password_user_path(create(:user, :admin)) }],
         "A1 GET admin/dashboard"             => [ADMINS, -> { get admin_dashboard_path }],
         "A9 GET confirmations/seances"       => [ADMINS, -> { get session_confirmations_path }],
         "A10 PATCH confirmations/seances"    => [ADMINS, -> { patch confirm_session_confirmations_path, params: { session_ids: [session_record.id] } }],

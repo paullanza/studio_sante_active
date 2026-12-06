@@ -402,4 +402,75 @@ RSpec.describe "Users", type: :request do
       expect(Nokogiri::HTML(response.body).at_css(".staff-access")).to be_nil
     end
   end
+
+  describe "POST /personnel/:id/reset_password" do
+    # The password only exists in the page, so reading it means reading the markup.
+    def shown_password
+      Nokogiri::HTML(response.body).at_css(".password-reveal__value")&.text&.strip
+    end
+
+    {
+      employee: [],
+      manager: %i[employee colleague],
+      admin: %i[employee colleague manager other_manager],
+      super_admin: %i[employee colleague manager other_manager admin other_admin]
+    }.each do |actor, allowed|
+      it "lets a #{actor} reset only the passwords they may" do
+        sign_in everyone[actor]
+
+        everyone.each do |name, user|
+          post reset_password_user_path(user)
+
+          if allowed.include?(name)
+            expect(response).to have_http_status(:ok), "#{actor} resetting #{name}"
+            expect(shown_password).to match(/\A[#{Regexp.escape(PasswordGenerator::CHARACTERS.join)}]{12}\z/)
+            expect(user.reload.valid_password?(shown_password)).to be(true), "#{actor} resetting #{name}"
+          else
+            expect(response).to be_redirect, "#{actor} resetting #{name}"
+            expect(user.reload.valid_password?("password123")).to be(true), "#{actor} resetting #{name}"
+          end
+        end
+      end
+    end
+
+    it "refuses your own, pointing to the page in French" do
+      sign_in admin
+      post reset_password_user_path(admin)
+
+      expect(response).to redirect_to(user_path(admin))
+      expect(flash[:alert]).to eq("Vous ne pouvez pas réinitialiser le mot de passe de ce compte.")
+      expect(admin.reload.valid_password?("password123")).to be(true)
+    end
+
+    it "is never cached and keeps the password out of the URL and flash" do
+      sign_in manager
+      post reset_password_user_path(employee)
+
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      expect(request.path).to eq(reset_password_user_path(employee))
+      expect(flash).to be_empty
+    end
+
+    it "ends remember-me" do
+      employee.remember_me!
+      sign_in manager
+      post reset_password_user_path(employee)
+
+      expect(employee.reload.remember_created_at).to be_nil
+    end
+
+    it "signs the person out of their other sessions" do
+      sign_in employee
+      get user_path(employee)
+      expect(response).to have_http_status(:ok)
+
+      manager_session = open_session
+      sign_in manager # applies to the next request, made in the manager's session
+      manager_session.post reset_password_user_path(employee)
+      expect(manager_session.response).to have_http_status(:ok)
+
+      get user_path(employee)
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
 end

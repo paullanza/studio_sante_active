@@ -1,12 +1,12 @@
 # « Personnel » (managers and above): the staff list, and a page per staff
 # member with their details, their activity per pay period and the services
 # they work on. Every role reaches their own page, whose « Accès » section
-# changes the role and the active status. Admins edit other staff members'
+# changes the role and the active status, and resets the password. Admins edit other staff members'
 # details here; your own go through « Mon profil » (ProfilesController).
 class UsersController < ApplicationController
   before_action :authenticate_user!
-  before_action :set_user, only: [:show, :edit, :update, :role, :activate, :deactivate]
-  layout "studio", only: [:index, :show, :edit, :update]
+  before_action :set_user, only: [:show, :edit, :update, :role, :activate, :deactivate, :reset_password]
+  layout "studio", only: [:index, :show, :edit, :update, :reset_password]
 
   STATUSES = %w[actifs inactifs tous].freeze
   TABS = %w[activite services].freeze
@@ -101,6 +101,19 @@ class UsersController < ApplicationController
     redirect_to user_path(@user), notice: "Compte désactivé."
   end
 
+  # POST /personnel/:id/reset_password: a new random password, shown once.
+  # Rendered, not redirected, so it is never in a URL or the flash, and
+  # never cached. The new password changes the Devise salt, which signs out
+  # the account's other sessions on their next request; clearing
+  # remember_created_at ends its « remember me » cookies too.
+  def reset_password
+    authorize @user
+
+    @password = PasswordGenerator.call
+    @user.update!(password: @password, password_confirmation: @password, remember_created_at: nil)
+    response.headers["Cache-Control"] = "no-store"
+  end
+
   private
 
   def set_user
@@ -121,6 +134,8 @@ class UsersController < ApplicationController
       redirect_to user_path(@user), alert: "Vous ne pouvez pas réactiver ce compte."
     when "deactivate"
       redirect_to user_path(@user), alert: "Vous ne pouvez pas désactiver ce compte."
+    when "reset_password"
+      redirect_to user_path(@user), alert: "Vous ne pouvez pas réinitialiser le mot de passe de ce compte."
     else
       super
     end

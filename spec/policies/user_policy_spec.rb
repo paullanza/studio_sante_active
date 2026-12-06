@@ -29,15 +29,15 @@ RSpec.describe UserPolicy, type: :policy do
       expect(policy(manager, super_admin)).to permit_only_actions(:index)
     end
 
-    it "activates and deactivates employees only" do
-      expect(policy(manager, employee)).to permit_only_actions(:index, :show, :activate, :deactivate)
+    it "activates, deactivates and resets the password of employees only" do
+      expect(policy(manager, employee)).to permit_only_actions(:index, :show, :activate, :deactivate, :reset_password)
     end
   end
 
   context "for an admin" do
     it "edits and manages employees and managers, but never makes admins" do
-      expect(policy(admin, employee)).to permit_only_actions(:index, :show, :edit, :update, :update_role, :activate, :deactivate)
-      expect(policy(admin, manager)).to permit_only_actions(:index, :show, :edit, :update, :update_role, :activate, :deactivate)
+      expect(policy(admin, employee)).to permit_only_actions(:index, :show, :edit, :update, :update_role, :activate, :deactivate, :reset_password)
+      expect(policy(admin, manager)).to permit_only_actions(:index, :show, :edit, :update, :update_role, :activate, :deactivate, :reset_password)
     end
 
     it "edits admins, themself included, without changing their role or status" do
@@ -52,7 +52,7 @@ RSpec.describe UserPolicy, type: :policy do
 
   context "for the super admin" do
     it "does everything to admins and managers, including role changes" do
-      every_user_action = %i[show edit update update_role activate deactivate]
+      every_user_action = %i[show edit update update_role activate deactivate reset_password]
 
       expect(policy(super_admin, admin)).to permit_only_actions(:index, *every_user_action)
       expect(policy(super_admin, manager)).to permit_only_actions(:index, *every_user_action)
@@ -60,6 +60,23 @@ RSpec.describe UserPolicy, type: :policy do
 
     it "edits themself but never changes their own role or status" do
       expect(policy(super_admin, super_admin)).to permit_only_actions(:index, :show, :edit, :update)
+    end
+  end
+
+  describe "#reset_password?" do
+    # Viewer => the targets whose password they may reset; never their own.
+    {
+      employee: [],
+      manager: %i[employee colleague],
+      admin: %i[employee colleague manager other_manager],
+      super_admin: %i[employee colleague manager other_manager admin other_admin]
+    }.each do |viewer, allowed|
+      it "lets a #{viewer} reset only #{allowed.any? ? allowed.join(', ') : 'nobody'}" do
+        people = { employee:, colleague:, manager:, other_manager:, admin:, other_admin:, super_admin: }
+        people.each do |name, target|
+          expect(policy(people[viewer], target).reset_password?).to eq(allowed.include?(name)), "#{viewer} → #{name}"
+        end
+      end
     end
   end
 
