@@ -7,7 +7,6 @@ RSpec.describe "Admin", type: :request do
   # Every admin route with a request that should succeed for admins.
   def admin_requests
     {
-      "dashboard"                 => -> { get admin_dashboard_path },
       "import_clients"            => -> { post import_clients_path }
     }
   end
@@ -50,7 +49,7 @@ RSpec.describe "Admin", type: :request do
       it "enqueues the full Fliip sync instead of running it in the request" do
         expect { post import_clients_path }.to have_enqueued_job(FliipFullSyncJob)
 
-        expect(response).to redirect_to(admin_dashboard_path)
+        expect(response).to redirect_to(dashboard_path)
         expect(flash[:notice]).to start_with("Synchronisation Fliip lancée en arrière-plan.")
       end
     end
@@ -60,13 +59,9 @@ RSpec.describe "Admin", type: :request do
     let!(:employee)    { create(:user) }
     let!(:super_admin) { create(:user, :super_admin) }
 
-    # Lists and dropdowns are only visible in the markup.
-    it "hides the super admin from an admin's dashboard and staff filters" do
+    # Dropdowns are only visible in the markup.
+    it "hides the super admin from an admin's staff filters" do
       sign_in create(:user, :admin)
-
-      get admin_dashboard_path
-      expect(response.body).to include(user_path(employee))
-      expect(response.body).not_to include(user_path(super_admin))
 
       get session_confirmations_path
       expect(response.body).not_to include(%(value="#{super_admin.id}"))
@@ -74,11 +69,8 @@ RSpec.describe "Admin", type: :request do
       expect(response.body).not_to include(%(value="#{super_admin.id}"))
     end
 
-    it "shows the super admin to themself on the dashboard, but not in employee filters" do
+    it "keeps the super admin out of employee filters, even their own" do
       sign_in super_admin
-
-      get admin_dashboard_path
-      expect(response.body).to include(user_path(super_admin))
 
       get session_confirmations_path
       expect(response.body).to include(%(value="#{employee.id}"))

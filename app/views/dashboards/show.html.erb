@@ -1,0 +1,45 @@
+<%# The dashboard: every role's landing page. Count tiles filter the services
+    list (?filtre=); the list runs soonest end date first. %>
+<% content_for :nav_section, "dashboard" %>
+<% content_for :title, "Dashboard" %>
+<% content_for :page_wide, true %>
+
+<div class="stack dashboard">
+  <div class="dashboard__head">
+    <div class="page-header">
+      <h1>Dashboard</h1>
+      <p class="text-muted text-small numeric">
+        <%= pluralize(@watch.count, "service actif", plural: "services actifs") %> ·
+        <%= pluralize(@activity.sessions, "séance") %> en 4 semaines
+        (<%= activity_delta(@activity.sessions, @previous_activity.sessions) %>) ·
+        <%= pluralize(@activity.absences, "absence") %> · <%= @activity.moins24 %> -24h
+      </p>
+    </div>
+    <%= link_to new_seance_path, class: "btn btn--primary" do %>
+      <%= safe_join([ "Saisir une séance", button_arrow ]) %>
+    <% end %>
+  </div>
+
+  <%= render "dashboards/tiles", watch: @watch, filter: @filter %>
+
+  <section class="stack" aria-labelledby="dashboard-services">
+    <div class="list-toolbar">
+      <h2 id="dashboard-services" class="section-label">Mes services</h2>
+      <p class="text-muted text-small numeric">
+        <%= @lines.size %> sur <%= @watch.count %> · fin la plus proche d'abord
+        <% if @filter %>· <%= link_to "Tout voir", dashboard_path(anchor: "dashboard-services") %><% end %>
+      </p>
+    </div>
+
+    <% if @lines.any? %>
+      <p class="pace-legend text-muted text-small">Barre : séances utilisées · trait or : temps écoulé</p>
+      <ul class="list">
+        <%= render partial: "dashboards/line", collection: @lines %>
+      </ul>
+    <% elsif @filter %>
+      <p class="empty-state">Aucun service ici.</p>
+    <% else %>
+      <p class="empty-state">Aucun service actif pour l'instant. Vos services apparaissent ici dès votre première séance.</p>
+    <% end %>
+  </section>
+</div>

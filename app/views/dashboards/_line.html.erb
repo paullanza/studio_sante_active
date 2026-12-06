@@ -1,0 +1,34 @@
+<%# One service on the dashboard: who and what, séances used against time
+    elapsed, the end date, séances left, and its flags.
+    Local: line (ServiceWatch::Line). %>
+<% service = line.service %>
+<li class="card watch-line">
+  <div class="watch-line__who">
+    <%= link_to service.fliip_user&.full_name.presence || "Client", fliip_service_path(service), class: "watch-line__client" %>
+    <span class="text-muted text-small"><%= service.service_name.presence || "Service" %></span>
+  </div>
+
+  <div class="watch-line__pace">
+    <% if line.used_percent && line.time_percent %>
+      <%= pace_bar(line) %>
+      <span class="text-muted text-small numeric">séances <%= line.used_percent %> % · temps <%= line.time_percent %> %</span>
+    <% else %>
+      <span class="text-muted text-small">Allocation à définir</span>
+    <% end %>
+  </div>
+
+  <div class="watch-line__end text-small numeric">
+    <span><%= watch_end_label(line) %></span>
+    <% if line.remaining %>
+      <span class="text-muted"><%= format_count(line.remaining) %> <%= line.remaining == 1 ? "séance restante" : "séances restantes" %></span>
+    <% end %>
+  </div>
+
+  <div class="watch-line__flags text-small">
+    <% line.flags.each do |flag| %><%= watch_flag(flag) %> <% end %>
+    <% if line.flagged?(:behind) && line.needed_per_week %>
+      <span class="numeric"><%= format_count(line.needed_per_week) %>/sem. pour finir</span>
+    <% end %>
+    <span class="text-muted numeric"><%= line.last_session_at ? "dernière séance #{l(line.last_session_at.to_date)}" : "aucune séance" %></span>
+  </div>
+</li>

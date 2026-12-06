@@ -24,7 +24,7 @@ module LayoutHelper
 
   # Where the GEKO brand links: the user's landing page, or sign in.
   def home_path
-    user_signed_in? ? dashboard_path_for(current_user) : new_user_session_path
+    user_signed_in? ? dashboard_path : new_user_session_path
   end
 
   # The small « ← Label » link at the top of a page.

@@ -22,29 +22,14 @@ RSpec.describe "Sign in and sign out", type: :request do
     expect(order).to eq(%w[button a])
   end
 
-  it "sends admins to the admin dashboard" do
-    sign_in_with_form(email: create(:user, :admin).email)
+  it "sends every role to the dashboard" do
+    %i[employee manager admin super_admin].each do |role|
+      reset!
+      user = role == :employee ? create(:user) : create(:user, role)
+      sign_in_with_form(email: user.email)
 
-    expect(response).to redirect_to(admin_dashboard_path)
-  end
-
-  it "sends the super admin to the admin dashboard" do
-    sign_in_with_form(email: create(:user, :super_admin).email)
-
-    expect(response).to redirect_to(admin_dashboard_path)
-  end
-
-  it "sends managers to the manager dashboard" do
-    sign_in_with_form(email: create(:user, :manager).email)
-
-    expect(response).to redirect_to(manager_dashboard_path)
-  end
-
-  it "sends employees to their profile" do
-    employee = create(:user)
-    sign_in_with_form(email: employee.email)
-
-    expect(response).to redirect_to(user_path(employee))
+      expect(response).to redirect_to(dashboard_path), role
+    end
   end
 
   it "refuses a wrong password with the French message" do

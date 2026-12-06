@@ -1,7 +1,7 @@
 <%# Top nav on every screen size. Each « Plus » item asks its policy; no role checks here. %>
 <nav class="top-nav" aria-label="Navigation principale">
   <div class="top-nav__inner">
-    <%= nav_tab_to "Dashboard", dashboard_path_for(current_user), :dashboard %>
+    <%= nav_tab_to "Dashboard", dashboard_path, :dashboard %>
     <%= nav_tab_to "Clients", fliip_users_path, :clients %>
     <%= nav_tab_to "Saisir", new_seance_path, :saisir %>
     <%= nav_tab_to "Mes services", my_services_path, :mes_services %>

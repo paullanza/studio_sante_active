@@ -300,6 +300,20 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 - Confirmations (`confirmations/sessions`, admins): a GET filter form that submits on change (pay period select from `PayPeriod#label`, trainer, client name), then the period's unconfirmed séances grouped by trainer (`.confirm-group`, oldest first). Each séance is a `sessions/_seance` with `context: "confirmations"` (its `<li>` is `dom_id(session, :item)`), under `sessions/_seance_head`; « Modifier » gets this row back, « Supprimer » removes the row and updates the trainer's count, or the group with its last séance. The checkboxes belong to an empty `#confirm_sessions_form` through their `form` attribute, so a row's edit card never nests forms. `confirm_selection_controller.js` runs the page's « Tout sélectionner » (shown only with several trainers) and each group's checkbox, labelled by the trainer's name, and counts the gold « Confirmer (N) », which sticks to the bottom of the screen (`.confirmations__bar`). `.confirmations__earlier` is the notice about unconfirmed séances in earlier periods.
 - `segmented` can take `"1"`/`"0"` values for a boolean; `base_errors(also: [:occurred_at])` adds the full messages of attributes the form has no field for.
 
+### Dashboard
+
+`dashboards/show` (`studio/_dashboard.scss`), built from `ServiceWatch`:
+
+```erb
+<%= render "dashboards/tiles", watch: @watch, filter: @filter %>
+<ul class="list"><%= render partial: "dashboards/line", collection: @lines %></ul>
+```
+
+- Count tiles (`.count-tiles`, `.count-tile`): a number and its label, one tile per filter in `DashboardsHelper::TILES`, each a link to `?filtre=`. The left edge takes the flag's colour (`.count-tile--danger`, `--warning`, `--planned`, `--neutral`, `--all`); the chosen tile has `aria-current` and a gold outline. Two per row on a phone, three from 768 px, six from 1024 px.
+- A service line (`dashboards/_line`, `.watch-line`): a card on a phone, four columns from 1024 px (client and service, pace bar, end date and séances left, flags).
+- Pace bar (`pace_bar(line)`, `.pace`): séances used as an inline SVG in `ProgressHelper`'s colours, with a gold tick (`.pace__time`) at the time elapsed. Its label is in `aria-label` and in the text under it.
+- Flags (`watch_flag(flag)`): `.flag` pills, always with their label (GLOSSARY.md « Flag »). `.flag--planned` and `.flag--neutral` join Personnel's `.flag--danger` and `.flag--warning`.
+
 ### Progress bars
 
 `bar_with_label(percent:, label:, bg_class:)` and the colour helpers in `ProgressHelper` work unchanged; `studio/_progress.scss` styles their class names (`progress`, `progress-bar`, `bg-primary`, `bg-secondary`, `bg-warning`, `bg-orange`, `bg-danger`, `label-dark`, `label-light`).
