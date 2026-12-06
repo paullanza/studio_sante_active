@@ -16,6 +16,24 @@ RSpec.describe LayoutHelper, type: :helper do
     end
   end
 
+  describe "#theme_preference" do
+    it "follows the device when nothing is chosen" do
+      expect(helper.theme_preference).to be_nil
+    end
+
+    it "returns the mode chosen with the switch" do
+      helper.request.cookies[:theme] = "light"
+
+      expect(helper.theme_preference).to eq("light")
+    end
+
+    it "ignores an unknown cookie value" do
+      helper.request.cookies[:theme] = "rose"
+
+      expect(helper.theme_preference).to be_nil
+    end
+  end
+
   describe "#back_link_to" do
     it "renders a back link with a decorative arrow" do
       html = Nokogiri::HTML.fragment(helper.back_link_to("Clients", "/fliip_users"))

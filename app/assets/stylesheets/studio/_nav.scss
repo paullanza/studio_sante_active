@@ -1,5 +1,7 @@
 // Top nav: five tabs (icon above label) on every screen size. Active tab is
 // gold with a gold underline. « Plus » is a <details> menu, no JS.
+@use "theme";
+
 .top-nav {
   position: sticky;
   top: var(--safe-top);
@@ -115,6 +117,22 @@
 
 .nav-more__item--signout:hover {
   color: var(--danger);
+}
+
+// The light/dark switch shows only the button that flips the current mode:
+// « Mode clair » on a dark page, « Mode sombre » on a light one.
+.theme-switch--dark {
+  display: none;
+
+  @include theme.when-light {
+    display: flex;
+  }
+}
+
+.theme-switch--light {
+  @include theme.when-light {
+    display: none;
+  }
 }
 
 // Below 1024 px the wrapper is transparent to layout, so the nav stays

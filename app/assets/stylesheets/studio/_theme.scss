@@ -1,0 +1,19 @@
+// Light mode (ENG-182). Mixins only: this file outputs no CSS by itself.
+//
+// The page is light when the « Plus » menu's switch says so
+// (<html data-theme="light">), or when the device asks for light and the
+// switch hasn't said dark. Dark is the default otherwise.
+
+// Wraps a rule so it applies only in light mode:
+//   .x { @include theme.when-light { color: red; } }
+@mixin when-light {
+  [data-theme="light"] & {
+    @content;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) & {
+      @content;
+    }
+  }
+}

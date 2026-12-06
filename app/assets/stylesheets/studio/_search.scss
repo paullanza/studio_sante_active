@@ -1,5 +1,7 @@
 // Search pages (Clients): the search bar, the client cards and the
 // « Précédent / Suivant » pager.
+@use "theme";
+
 .search-form {
   display: flex;
   flex-direction: column;
@@ -12,11 +14,9 @@
 
 .search-form .field__input::-webkit-search-cancel-button {
   filter: invert(1);
-}
 
-// The browser's own dark × already reads on a light page.
-@media (prefers-color-scheme: light) {
-  .search-form .field__input::-webkit-search-cancel-button {
+  // The browser's own dark × already reads on a light page.
+  @include theme.when-light {
     filter: none;
   }
 }

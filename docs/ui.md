@@ -4,7 +4,7 @@ How to build a page on the new layout. Every Total Restructure issue builds from
 
 ## Rules
 
-- Dark and light, following the device setting, mobile first: build for 375 px, then check 768 px and desktop, and check both modes.
+- Dark and light (the device setting, or the « Plus » menu switch), mobile first: build for 375 px, then check 768 px and desktop, and check both modes.
 - One gold button (`.btn--primary`) per screen: the page's main action.
 - No Bootstrap classes, no `simple_form`, no inline styles and no raw hex in views or component styles. Colours come from the tokens below.
 - Lists are cards on mobile. Admin lists (Confirmations, Personnel, Allocations) become tables from 768 px.
@@ -66,7 +66,7 @@ Five tabs on every width, icon above label: Dashboard, Clients, Saisir, Mes serv
 
 ## Tokens
 
-CSS custom properties on `:root` (`studio/_tokens.scss`). Use `var(--name)`. Dark is the default. When the device is set to light, `@media (prefers-color-scheme: light)` at the end of `_tokens.scss` swaps the values, so components never need their own light rules. A colour that differs between modes is a token, never a one-off media query in a component. Text pairs in both modes meet WCAG AA (4.5:1).
+CSS custom properties on `:root` (`studio/_tokens.scss`). Use `var(--name)`. Dark is the default. The page is light when the « Mode clair » switch in the « Plus » menu is on (`ThemesController` saves it in a `theme` cookie for that device, and the layout writes `<html data-theme="light">`), or when the device is set to light and the switch hasn't been set to « Mode sombre ». The light values at the end of `_tokens.scss` then replace the dark ones, so components rarely need their own light rules. A colour that differs between modes is a token. When a rule truly differs (a filter, a visibility), wrap it in `@include theme.when-light { … }` from `studio/_theme.scss` (`@use "theme";`), never in a bare `prefers-color-scheme` media query, which would ignore the switch. Text pairs in both modes meet WCAG AA (4.5:1).
 
 | Token | Dark | Light | Use |
 | -- | -- | -- | -- |

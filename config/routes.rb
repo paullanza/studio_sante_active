@@ -113,6 +113,9 @@ Rails.application.routes.draw do
     patch :password, on: :member, action: :update_password
   end
 
+  # « Mode clair / Mode sombre » in the « Plus » menu, saved per device.
+  resource :theme, only: :update
+
   # =====================================================================
   # PERSONNEL — THE STAFF LIST AND A PAGE PER STAFF MEMBER
   # ---------------------------------------------------------------------

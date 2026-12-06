@@ -22,6 +22,12 @@ module LayoutHelper
   WARNING_ICON = "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01".freeze
   MAIL_ICON = "M4 4h16v16H4zM4 6l8 7 8-7".freeze
 
+  # The light or dark mode chosen with the « Plus » menu's switch on this
+  # device, or nil to follow the device's own setting.
+  def theme_preference
+    cookies[:theme].presence_in(ThemesController::THEMES)
+  end
+
   # Where the GEKO brand links: the user's landing page, or sign in.
   def home_path
     user_signed_in? ? dashboard_path_for(current_user) : new_user_session_path
