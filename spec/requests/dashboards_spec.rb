@@ -154,7 +154,7 @@ RSpec.describe "Dashboard", type: :request do
 
       expect(admin_tiles).to include("Séances à confirmer" => 1, "Consultations à confirmer" => 1,
                                      "Allocations à définir" => 1, "Consultations à lier" => 1)
-      expect(response.body).to include(import_clients_path)
+      expect(response.body).to include(sync_path)
     end
 
     it "is left out for managers, and on one trainer's page" do

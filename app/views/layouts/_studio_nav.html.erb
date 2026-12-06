@@ -35,8 +35,8 @@
         <% if policy(ServiceDefinition).index? %>
           <%= link_to "Allocations", allocations_path, class: "nav-more__item" %>
         <% end %>
-        <% if policy(:admin).jobs? %>
-          <%= link_to "Tâches", mission_control_jobs_path, class: "nav-more__item", data: { turbo: false } %>
+        <% if policy(:sync).show? %>
+          <%= link_to "Synchronisation Fliip", sync_path, class: "nav-more__item" %>
         <% end %>
         <%# Light or dark: CSS shows the button that flips the current mode
             (studio/_nav.scss). A full reload, since Turbo keeps <html> as is. %>

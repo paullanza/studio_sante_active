@@ -1,0 +1,41 @@
+<% content_for :nav_section, "plus" %>
+<% content_for :title, "Synchronisation Fliip" %>
+
+<div class="stack">
+  <div class="page-header">
+    <h1>Synchronisation Fliip</h1>
+    <p class="text-muted">Les clients, services et abonnements viennent de Fliip. Deux tâches les tiennent à jour.</p>
+  </div>
+
+  <ul class="list sync-jobs">
+    <%= render partial: "syncs/job", collection: @entries, as: :entry %>
+  </ul>
+
+  <%= link_to mission_control_jobs_path, class: "btn btn--secondary sync-tasks-link", data: { turbo: false } do %>
+    <%= safe_join([ "Voir le détail dans Tâches", button_arrow ]) %>
+  <% end %>
+
+  <%# Kept out of the way on purpose: a text button that opens a dialog, where
+      « Annuler » has the focus. Off while a full sync runs or waits. %>
+  <section class="card sync-manual" aria-labelledby="sync-manual-title" data-controller="dialog">
+    <h2 id="sync-manual-title" class="sync-job__title">Synchronisation manuelle</h2>
+    <% if @full_sync_pending %>
+      <p class="text-muted text-small">Une synchronisation complète est déjà en cours ou en attente. Revenez quand elle sera terminée.</p>
+    <% else %>
+      <p class="text-muted text-small">À faire seulement si un changement dans Fliip doit paraître avant la synchronisation de la nuit. Elle prend plusieurs minutes et tourne en arrière-plan.</p>
+    <% end %>
+    <button type="button" class="btn btn--secondary btn--small sync-manual__open" data-action="dialog#open"
+            <%= "disabled" if @full_sync_pending %>>
+      Lancer maintenant…
+    </button>
+
+    <dialog class="dialog" data-dialog-target="dialog" aria-labelledby="sync-dialog-title">
+      <h2 id="sync-dialog-title" class="dialog__title">Lancer une synchronisation complète?</h2>
+      <p class="dialog__body">Tous les clients et le personnel de Fliip seront relus. Cela peut prendre plusieurs minutes.</p>
+      <div class="dialog__actions">
+        <button type="button" class="btn btn--ghost" data-action="dialog#close" autofocus>Annuler</button>
+        <%= button_to "Lancer", sync_path, class: "btn btn--secondary" %>
+      </div>
+    </dialog>
+  </section>
+</div>

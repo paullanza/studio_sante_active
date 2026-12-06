@@ -1,7 +1,8 @@
-# Nightly (and from the admin "import clients" button): every client and
-# staff member in Fliip. Local users missing from both lists are checked one
-# by one against their details: still there means synced, a 400 means
-# flagged. If either list fails to load, the run stops before writing.
+# Nightly (and from « Lancer une synchronisation complète » on the
+# Synchronisation Fliip page): every client and staff member in Fliip. Local
+# users missing from both lists are checked one by one against their details:
+# still there means synced, a 400 means flagged. If either list fails to
+# load, the run stops before writing.
 class FliipFullSyncJob < FliipSyncJob
   def perform
     rows = client.clients + client.staff
