@@ -323,7 +323,7 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 
 ### Synchronisation Fliip
 
-`syncs/show` (`studio/_syncs.scss`), from `SyncStatus`: one `.sync-job` card per sync job (`syncs/_job`), side by side from 768 px, with the job's badges (« En cours » `--planned`, « En attente » `--neutral`, « En échec » `.badge--danger`, « Réussie » `--chargee`), its schedule, and `.facts` for the last success, the last failure and its error's first line. Then `.sync-actions`: the gold « Lancer une synchronisation complète » (with `turbo_confirm`) and the link to Tâches (`/jobs`, `data-turbo="false"`). `.badge--danger` is a failure that isn't a séance outcome, in the « Retiré de Fliip » red.
+`syncs/show` (`studio/_syncs.scss`), from `SyncStatus`: one `.sync-job` card per sync job (`syncs/_job`), side by side from 768 px, with the job's badges (« En cours » `--planned`, « En attente » `--neutral`, « En échec » `.badge--danger`, « Réussie » `--chargee`), its schedule, and `.facts` for the last success, the last failure and its error's first line. Then the link to Tâches (`/jobs`, `data-turbo="false"`), and last the `.sync-manual` card: the full sync is kept hard to hit by accident, so it has no gold button. A small text button (« Lancer maintenant… », off while a full sync runs or waits, and `SyncsController#create` refuses then too) opens a `.dialog` through `dialog_controller.js` (open, close; Escape closes it), where « Annuler » has the focus and « Lancer » submits. `.badge--danger` is a failure that isn't a séance outcome, in the « Retiré de Fliip » red.
 
 ### Progress bars
 

@@ -39,9 +39,18 @@
   overflow-wrap: anywhere;
 }
 
-.sync-actions {
+.sync-tasks-link {
+  align-self: flex-start;
+}
+
+// The manual full sync: a quiet card at the bottom, its button as text.
+.sync-manual {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
+}
+
+.sync-manual p {
+  margin: 0;
 }
