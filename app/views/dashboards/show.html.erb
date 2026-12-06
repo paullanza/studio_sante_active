@@ -4,6 +4,9 @@
 <% content_for :nav_section, "dashboard" %>
 <% content_for :title, "Dashboard" %>
 <% content_for :page_wide, true %>
+<%# Tiles and tabs reload this page in place (a Turbo refresh: replace visit,
+    morph), so the screen stays where it was instead of jumping. %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <% list_title = { team: "Services de l'équipe", trainer: "Services de #{@trainer&.full_name}", mine: "Mes services" }[@scope] %>
 
 <div class="stack dashboard">
@@ -31,8 +34,10 @@
 
   <% if @team && @scope != :trainer %>
     <nav class="tabs" aria-label="Services affichés">
-      <%= link_to "Toute l'équipe", dashboard_path, class: "tabs__tab", aria: { current: (@scope == :team ? "page" : nil) } %>
-      <%= link_to "Mes services", dashboard_path(vue: "moi"), class: "tabs__tab", aria: { current: (@scope == :mine ? "page" : nil) } %>
+      <%= link_to "Toute l'équipe", dashboard_path, class: "tabs__tab", data: { turbo_action: "replace" },
+            aria: { current: (@scope == :team ? "page" : nil) } %>
+      <%= link_to "Mes services", dashboard_path(vue: "moi"), class: "tabs__tab", data: { turbo_action: "replace" },
+            aria: { current: (@scope == :mine ? "page" : nil) } %>
     </nav>
   <% end %>
 
@@ -59,7 +64,7 @@
       <h2 id="dashboard-services" class="section-label"><%= list_title %></h2>
       <p class="text-muted text-small numeric">
         <%= @pagy.count %> sur <%= @watch.count %> · fin la plus proche d'abord
-        <% if @filter %>· <%= link_to "Tout voir", dashboard_path(@scope_params.merge(anchor: "dashboard-services")) %><% end %>
+        <% if @filter %>· <%= link_to "Tout voir", dashboard_path(@scope_params), data: { turbo_action: "replace" } %><% end %>
       </p>
     </div>
 

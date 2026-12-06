@@ -103,7 +103,18 @@ RSpec.describe "Dashboard", type: :request do
       get dashboard_path(entraineur: trainer.id)
 
       hrefs = Nokogiri::HTML(response.body).css("a.count-tile").pluck("href")
-      expect(hrefs).to include(dashboard_path(entraineur: trainer.id, filtre: "retard", anchor: "dashboard-services"))
+      expect(hrefs).to include(dashboard_path(entraineur: trainer.id, filtre: "retard"))
+    end
+
+    # Turbo keeps the scroll on a replace visit to the same path, when the
+    # page asks for it: the screen stays put instead of jumping.
+    it "refreshes in place from the tiles and tabs" do
+      get dashboard_path
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css('meta[name="turbo-refresh-scroll"]')["content"]).to eq("preserve")
+      expect(page.at_css('meta[name="turbo-refresh-method"]')["content"]).to eq("morph")
+      expect(page.css("a.count-tile, .tabs a.tabs__tab").map { |a| a["data-turbo-action"] }.uniq).to eq([ "replace" ])
     end
 
     it "ignores a trainer the viewer can't see" do
