@@ -3,12 +3,13 @@ class ConsultationsController < ApplicationController
   include StaffActivityStreams
 
   before_action :authenticate_user!
-  before_action :set_consultation, only: [:edit, :update, :destroy, :row, :association, :associate, :disassociate]
+  before_action :set_consultation, only: [:edit, :update, :destroy, :row, :association, :associate, :disassociate,
+                                                    :no_purchase, :undo_no_purchase]
   layout "studio", only: [:index, :associations]
   before_action :load_staff,       only: [:create, :edit, :update]
 
   OWNER_REQUIRED_MESSAGE = "Veuillez choisir un·e employé·e.".freeze
-  STATUSES = %w[to_link linked].freeze
+  STATUSES = %w[to_link linked no_purchase].freeze
 
   # « Consultations » (managers and above): the last 30 days by default, with
   # the totals by status for the other filters.
@@ -27,7 +28,8 @@ class ConsultationsController < ApplicationController
     @staff = User.selectable.or(User.where(id: @filter_params[:employee_id])).order(:first_name, :last_name)
 
     filtered = Consultation.apply_filters(@filter_params)
-    @totals = { all: filtered.count, to_link: filtered.to_link.count, linked: filtered.linked.count }
+    @totals = { all: filtered.count, to_link: filtered.to_link.count, linked: filtered.linked.count,
+                no_purchase: filtered.no_purchase.count }
     @pagy, @consultations = pagy(filtered.by_status(@status).with_associations.order_by_occurred_at_desc, limit: 25)
   end
 
@@ -128,7 +130,7 @@ class ConsultationsController < ApplicationController
 
     if client && @consultation.save
       respond_to do |format|
-        format.turbo_stream { render turbo_stream: linked_card_stream }
+        format.turbo_stream { render turbo_stream: changed_card_stream }
         format.html { redirect_to associations_consultations_path, notice: "Consultation liée." }
       end
     else
@@ -154,6 +156,29 @@ class ConsultationsController < ApplicationController
         end
         format.html { redirect_back fallback_location: associations_consultations_path, notice: "Liaison retirée." }
       end
+    end
+  end
+
+  # Marks it « Aucun achat » (managers and above). On « Lier les
+  # consultations » the card leaves the list.
+  def no_purchase
+    authorize @consultation
+
+    @consultation.mark_no_purchase!(by: current_user)
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: changed_card_stream }
+      format.html { redirect_back fallback_location: associations_consultations_path, notice: "Consultation marquée Aucun achat." }
+    end
+  end
+
+  # Clears the mark (admins).
+  def undo_no_purchase
+    authorize @consultation
+
+    @consultation.clear_no_purchase!
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: changed_card_stream }
+      format.html { redirect_back fallback_location: consultations_path, notice: "Aucun achat retiré." }
     end
   end
 
@@ -217,10 +242,10 @@ class ConsultationsController < ApplicationController
     end
   end
 
-  # After a link: on « Lier les consultations » the card leaves once it has a
-  # service; elsewhere it is drawn again.
-  def linked_card_stream
-    if params[:context] == "lier" && @consultation.fliip_service_id
+  # After a link, « Aucun achat » or its undo: on « Lier les consultations »
+  # the card leaves once it is no longer to link; elsewhere it is drawn again.
+  def changed_card_stream
+    if params[:context] == "lier" && !@consultation.to_link?
       return [
         turbo_stream.remove(helpers.dom_id(@consultation, :item)),
         turbo_stream.update("to_link_count", Consultation.to_link.count.to_s)

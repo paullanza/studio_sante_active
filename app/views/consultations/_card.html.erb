@@ -11,7 +11,10 @@
     leaves out « liée à ». « Lier les consultations », and the Consultations
     list on a card without a service, add « Lier », which opens the link form
     in this frame; a linked consultation offers « Délier » to
-    admins. Confirmations adds a checkbox for #confirm_consultations_form.
+    admins. A consultation without a service offers « Aucun achat » to
+    managers and above (not on Confirmations); a marked one shows who marked
+    it and when, and offers « Annuler aucun achat » to admins. Confirmations
+    adds a checkbox for #confirm_consultations_form.
     Locals: consultation, context. %>
 <% context = local_assigns[:context] %>
 <% service = consultation.fliip_service unless context == "service" %>
@@ -20,6 +23,8 @@
 <% can_link = (context == "lier" || (context == "consultations" && consultation.fliip_service_id.nil?)) && policy(consultation).associate? %>
 <% can_unlink = consultation.fliip_user_id && policy(consultation).disassociate? %>
 <% check = context == "confirmations" %>
+<% can_mark = !check && !consultation.no_purchase? && policy(consultation).no_purchase? %>
+<% can_unmark = !check && consultation.no_purchase? && policy(consultation).undo_no_purchase? %>
 <%= turbo_frame_tag dom_id(consultation), class: "seance-frame" do %>
   <article class="card seance-card consultation-card<%= " consultation-card--check" if check %><%= " seance-card--absence" if consultation.present == false %>">
     <% if check %>
@@ -68,12 +73,27 @@
       <% elsif consultation.fliip_user && context != "service" %>
         <span>liée à <%= link_to consultation.fliip_user.full_name.presence || "Client·e", fliip_user_path(consultation.fliip_user), data: { turbo_frame: "_top" } %> (sans service)</span>
       <% end %>
+      <% if consultation.no_purchase? %>
+        <span><span class="badge badge--neutral">Aucun achat</span>
+          <span class="text-muted text-small numeric">par <%= consultation.no_purchase_by&.full_name.presence || "—" %>, le <%= consultation.no_purchase_at.strftime("%d/%m/%Y") %></span></span>
+      <% end %>
     </div>
     <p class="seance-card__note"><% if consultation.note.present? %><span class="seance-card__note-label">Note :</span> <%= consultation.note %><% end %></p>
-    <% if can_edit || can_delete || can_link || can_unlink %>
+    <% if can_edit || can_delete || can_link || can_unlink || can_mark || can_unmark %>
       <div class="seance-card__actions">
         <% if can_link %>
           <%= link_to "Lier", association_consultation_path(consultation, context: context), class: "btn btn--secondary btn--small" %>
+        <% end %>
+        <% if can_mark %>
+          <%= button_to "Aucun achat", no_purchase_consultation_path(consultation), method: :patch,
+                params: { context: context }.compact,
+                class: "btn btn--ghost btn--small",
+                form: { data: { turbo_confirm: "Marquer cette consultation Aucun achat?" } } %>
+        <% end %>
+        <% if can_unmark %>
+          <%= button_to "Annuler aucun achat", undo_no_purchase_consultation_path(consultation), method: :patch,
+                params: { context: context }.compact,
+                class: "btn btn--ghost btn--small" %>
         <% end %>
         <% if can_edit %>
           <%= link_to "Modifier", edit_consultation_path(consultation, context: context), class: "btn btn--secondary btn--small" %>

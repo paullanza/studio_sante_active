@@ -193,6 +193,67 @@ RSpec.describe Consultation, type: :model do
     end
   end
 
+  describe "« Aucun achat »" do
+    let(:admin)   { create(:user, :admin) }
+    let(:service) { create(:fliip_service, purchase_date: 1.day.ago) }
+
+    it "marks a consultation, with or without a client, and keeps the first mark" do
+      consultation = create(:consultation, fliip_user: create(:fliip_user))
+      travel_to Time.zone.local(2026, 11, 2, 10) do
+        consultation.mark_no_purchase!(by: admin)
+      end
+
+      consultation.mark_no_purchase!(by: create(:user, :manager))
+
+      expect(consultation.reload).to have_attributes(no_purchase?: true, no_purchase_by: admin,
+                                                     no_purchase_at: Time.zone.local(2026, 11, 2, 10))
+    end
+
+    it "marks an older consultation that fails today's validations" do
+      consultation = create(:consultation)
+      consultation.update_columns(phone_number: nil, email: nil)
+
+      consultation.mark_no_purchase!(by: admin)
+
+      expect(consultation.reload).to be_no_purchase
+    end
+
+    it "refuses to mark a consultation linked to a service" do
+      consultation = create(:consultation, fliip_user: service.fliip_user, fliip_service: service)
+
+      expect { consultation.mark_no_purchase!(by: admin) }.to raise_error(ArgumentError)
+      expect(consultation.reload).not_to be_no_purchase
+    end
+
+    it "clears the mark" do
+      consultation = create(:consultation, :no_purchase)
+
+      consultation.clear_no_purchase!
+
+      expect(consultation.reload).to have_attributes(no_purchase_at: nil, no_purchase_by: nil)
+    end
+
+    it "clears the mark when a service is linked, but not when only a client is" do
+      consultation = create(:consultation, :no_purchase)
+
+      consultation.update!(fliip_user: service.fliip_user)
+      expect(consultation.reload).to be_no_purchase
+
+      consultation.update!(fliip_service: service)
+      expect(consultation.reload).to have_attributes(no_purchase_at: nil, no_purchase_by: nil)
+    end
+
+    it "takes marked consultations off the list to link, and filters them by status" do
+      pending = create(:consultation)
+      marked  = create(:consultation, :no_purchase)
+
+      expect(described_class.to_link).to contain_exactly(pending)
+      expect(described_class.no_purchase).to contain_exactly(marked)
+      expect(described_class.apply_filters(status: "no_purchase")).to contain_exactly(marked)
+      expect([ pending.to_link?, marked.to_link? ]).to eq([ true, false ])
+    end
+  end
+
   describe "#full_name" do
     it "joins the names and tolerates a missing one" do
       expect(build(:consultation, first_name: "Léa", last_name: "Roy").full_name).to eq("Léa Roy")

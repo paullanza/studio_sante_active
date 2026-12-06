@@ -1,6 +1,7 @@
 <%# « Consultations » (managers and above): the recent consultations, newest
     first, the last 30 days by default. The status tabs carry the totals for
-    the other filters (how many are still « à lier », how many bought), and
+    the other filters (how many are still « à lier », how many bought, how
+    many « aucun achat »), and
     keep them. A card without a service has « Lier », as on « Lier les
     consultations », but stays on the list once linked. %>
 <% content_for :nav_section, "plus" %>
@@ -13,12 +14,12 @@
   <div class="page-header">
     <h1>Consultations</h1>
     <p class="text-muted text-small numeric">
-      <%= pluralize(@totals[:all], "consultation") %> · <%= @totals[:to_link] %> à lier · <%= @totals[:linked] %> liée(s)<% if @totals[:all].positive? %> (<%= (100.0 * @totals[:linked] / @totals[:all]).round %> %)<% end %>
+      <%= pluralize(@totals[:all], "consultation") %> · <%= @totals[:to_link] %> à lier · <%= @totals[:linked] %> liée(s)<% if @totals[:all].positive? %> (<%= (100.0 * @totals[:linked] / @totals[:all]).round %> %)<% end %> · <%= @totals[:no_purchase] %> aucun achat
     </p>
   </div>
 
   <nav class="tabs" aria-label="Statut">
-    <% [ [ nil, "Toutes", :all ], [ "to_link", "À lier", :to_link ], [ "linked", "Liées", :linked ] ].each do |status, label, total| %>
+    <% [ [ nil, "Toutes", :all ], [ "to_link", "À lier", :to_link ], [ "linked", "Liées", :linked ], [ "no_purchase", "Aucun achat", :no_purchase ] ].each do |status, label, total| %>
       <%= link_to "#{label} (#{@totals[total]})", consultations_path(filters.merge(status: status).compact), class: "tabs__tab",
             aria: { current: (@status == status ? "page" : nil) } %>
     <% end %>

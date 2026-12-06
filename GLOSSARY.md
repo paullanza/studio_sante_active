@@ -84,7 +84,7 @@ A consultation attached to the service the prospect bought afterwards. A consult
 _Avoid_: Converted consultation, associated consultation
 
 **No purchase** (« Aucun achat »):
-The follow-up outcome of a consultation that ended without a sale. It can be set whether or not a client is linked, and it can be undone.
+The follow-up outcome of a consultation that ended without a sale. Managers and above set it on a consultation without a service, whether or not a client is linked; only admins can undo it. Linking a service clears it.
 _Avoid_: Lost, rejected, closed
 
 ## Payroll

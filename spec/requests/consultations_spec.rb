@@ -489,4 +489,83 @@ RSpec.describe "Consultations", type: :request do
       expect(response.body).to include(%(action="replace" target="consultation_#{to_link.id}"))
     end
   end
+
+  describe "« Aucun achat »" do
+    let(:turbo) { { "Accept" => "text/vnd.turbo-stream.html, text/html" } }
+    let!(:consultation) { create(:consultation, user: employee, occurred_at: Time.current) }
+
+    def listed_ids
+      Nokogiri::HTML(response.body).css(".consultation-card").map { |card| card.ancestors("turbo-frame").first["id"] }
+    end
+
+    it "lets a manager mark it, and takes it off « Lier les consultations »" do
+      manager = create(:user, :manager)
+      sign_in manager
+
+      patch no_purchase_consultation_path(consultation), params: { context: "lier" }, headers: turbo
+
+      expect(consultation.reload).to have_attributes(no_purchase?: true, no_purchase_by: manager)
+      expect(response.body).to include(%(action="remove" target="item_consultation_#{consultation.id}"))
+      get associations_consultations_path
+      expect(listed_ids).not_to include("consultation_#{consultation.id}")
+    end
+
+    it "redraws the card elsewhere, and redirects back without Turbo" do
+      sign_in create(:user, :manager)
+
+      patch no_purchase_consultation_path(consultation), params: { context: "consultations" }, headers: turbo
+      expect(response.body).to include(%(action="replace" target="consultation_#{consultation.id}"))
+
+      consultation.clear_no_purchase!
+      patch no_purchase_consultation_path(consultation)
+      expect(response).to redirect_to(associations_consultations_path)
+      expect(flash[:notice]).to eq("Consultation marquée Aucun achat.")
+    end
+
+    it "is closed to employees, even on their own consultation" do
+      sign_in employee
+
+      patch no_purchase_consultation_path(consultation), headers: turbo
+
+      expect(response).to have_http_status(:forbidden)
+      expect(consultation.reload).not_to be_no_purchase
+    end
+
+    it "refuses to mark a consultation linked to a service" do
+      service = create(:fliip_service, purchase_date: 1.day.ago)
+      consultation.update!(fliip_user: service.fliip_user, fliip_service: service)
+      sign_in create(:user, :admin)
+
+      patch no_purchase_consultation_path(consultation), headers: turbo
+
+      expect(response).to have_http_status(:forbidden)
+      expect(consultation.reload).not_to be_no_purchase
+    end
+
+    it "lets only admins undo it, which puts it back on « Lier les consultations »" do
+      consultation.mark_no_purchase!(by: create(:user, :admin))
+
+      sign_in create(:user, :manager)
+      patch undo_no_purchase_consultation_path(consultation), headers: turbo
+      expect(response).to have_http_status(:forbidden)
+      expect(consultation.reload).to be_no_purchase
+
+      sign_in create(:user, :admin)
+      patch undo_no_purchase_consultation_path(consultation), params: { context: "lier" }, headers: turbo
+      expect(consultation.reload).not_to be_no_purchase
+      expect(response.body).to include(%(action="replace" target="consultation_#{consultation.id}"))
+
+      get associations_consultations_path
+      expect(listed_ids).to include("consultation_#{consultation.id}")
+    end
+
+    it "filters the Consultations list by « Aucun achat »" do
+      marked = create(:consultation, :no_purchase, occurred_at: 1.day.ago)
+      sign_in create(:user, :manager)
+
+      get consultations_path(status: "no_purchase")
+
+      expect(listed_ids).to eq([ "consultation_#{marked.id}" ])
+    end
+  end
 end

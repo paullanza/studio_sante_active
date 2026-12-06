@@ -7,7 +7,7 @@ RSpec.describe ConsultationPolicy, type: :policy do
 
   let(:open_actions)        { %i[create new row] }
   # The Consultations list goes with « Lier les consultations ».
-  let(:association_actions) { %i[index association associate associations] }
+  let(:association_actions) { %i[index association associate associations no_purchase] }
 
   it "lets an owner edit until confirmed, but never associate" do
     expect(described_class.new(owner, consultation)).to permit_only_actions(*open_actions, :edit, :update, :destroy)
@@ -22,9 +22,18 @@ RSpec.describe ConsultationPolicy, type: :policy do
 
   %i[admin super_admin].each do |role|
     it "lets #{role == :admin ? 'an admin' : 'the super admin'} do everything, disassociation included" do
-      everything = [*open_actions, *association_actions, :edit, :update, :destroy, :disassociate, :change_owner]
+      everything = [*open_actions, *association_actions, :edit, :update, :destroy, :disassociate, :change_owner, :undo_no_purchase]
 
       expect(described_class.new(user_for(role), confirmed)).to permit_only_actions(*everything)
+    end
+  end
+
+  it "offers « Aucun achat » only on a consultation without a service" do
+    service = create(:fliip_service, purchase_date: 1.day.ago)
+    linked  = create(:consultation, fliip_user: service.fliip_user, fliip_service: service)
+
+    %i[manager admin super_admin].each do |role|
+      expect(described_class.new(user_for(role), linked)).to forbid_action(:no_purchase)
     end
   end
 

@@ -19,6 +19,8 @@ class Consultation < ApplicationRecord
   # The admin who confirmed it for payroll; nil before confirmation and on
   # confirmations made before it was recorded.
   belongs_to :confirmed_by, class_name: "User", optional: true
+  # The manager or admin who marked it « Aucun achat »; nil while unmarked.
+  belongs_to :no_purchase_by, class_name: "User", optional: true
 
   # -----------------------------------------
   # Validations
@@ -47,6 +49,8 @@ class Consultation < ApplicationRecord
   before_validation :default_created_by, on: :create
   before_validation :normalize_phone_number, if: :will_save_change_to_phone_number?
   before_validation :normalize_email
+  # Linking a service means the prospect bought: « Aucun achat » no longer holds.
+  before_save :clear_no_purchase, if: -> { will_save_change_to_fliip_service_id? && fliip_service_id.present? }
 
   # ⛔️ Removed name-mirroring callbacks so we keep the user-typed name
   # after_save :sync_names_from_service, if: :saved_change_to_fliip_service_id?
@@ -57,10 +61,12 @@ class Consultation < ApplicationRecord
   # -----------------------------------------
   scope :unconfirmed,  -> { where(confirmed: [false, nil]) }
   scope :confirmed,    -> { where(confirmed: true) }
-  # « Lier les consultations »: still without a service.
-  scope :to_link, -> { where(fliip_service_id: nil) }
+  # « Lier les consultations »: still without a service, and not « Aucun achat ».
+  scope :to_link, -> { where(fliip_service_id: nil, no_purchase_at: nil) }
   # Linked to a service: the prospect bought.
   scope :linked, -> { where.not(fliip_service_id: nil) }
+  # « Aucun achat »: the prospect didn't buy.
+  scope :no_purchase, -> { where.not(no_purchase_at: nil) }
   # Consultations that took place in a pay period (PayPeriod), Sunday to Saturday.
   scope :in_period, ->(period) {
     where(occurred_at: period.starts_on.beginning_of_day..period.ends_on.end_of_day)
@@ -69,7 +75,7 @@ class Consultation < ApplicationRecord
   # -----------------------------------------
   # Eager loading & ordering
   # -----------------------------------------
-  scope :with_associations, -> { includes(:user, :created_by, :fliip_user, fliip_service: :fliip_user) }
+  scope :with_associations, -> { includes(:user, :created_by, :no_purchase_by, :fliip_user, fliip_service: :fliip_user) }
   scope :order_by_occurred_at_desc, -> {
     order(Arel.sql("occurred_at DESC NULLS LAST"), created_at: :desc)
   }
@@ -122,11 +128,12 @@ class Consultation < ApplicationRecord
     rel
   end
 
-  # « À lier » or « Liées »; anything else keeps them all.
+  # « À lier », « Liées » or « Aucun achat »; anything else keeps them all.
   def self.by_status(status)
     case status.to_s
-    when "to_link" then to_link
-    when "linked"  then linked
+    when "to_link"     then to_link
+    when "linked"      then linked
+    when "no_purchase" then no_purchase
     else all
     end
   end
@@ -145,6 +152,34 @@ class Consultation < ApplicationRecord
       confirmed_at: Time.current,
       confirmed_by_id: by.id
     )
+  end
+
+  # -----------------------------------------
+  # « Aucun achat »
+  # -----------------------------------------
+  def no_purchase?
+    no_purchase_at.present?
+  end
+
+  # Belongs on « Lier les consultations » (the to_link scope).
+  def to_link?
+    fliip_service_id.nil? && !no_purchase?
+  end
+
+  # Marks that the prospect didn't buy. A consultation linked to a service
+  # can't be marked. Marking again keeps who marked it first, and when.
+  # Writes the columns alone, so an older row that fails today's validations
+  # (no phone nor email) can still be marked.
+  def mark_no_purchase!(by:)
+    raise ArgumentError, "Une consultation liée à un service ne peut pas être marquée Aucun achat." if fliip_service_id
+    return if no_purchase?
+
+    now = Time.current
+    update_columns(no_purchase_at: now, no_purchase_by_id: by.id, updated_at: now)
+  end
+
+  def clear_no_purchase!
+    update_columns(no_purchase_at: nil, no_purchase_by_id: nil, updated_at: Time.current)
   end
 
   # -----------------------------------------
@@ -196,6 +231,11 @@ class Consultation < ApplicationRecord
     return if (date = fliip_service.link_date) && link_window.cover?(date)
 
     errors.add(:fliip_service_id, "doit avoir été acheté entre le #{I18n.l(link_window.begin)} et le #{I18n.l(link_window.end)}")
+  end
+
+  def clear_no_purchase
+    self.no_purchase_at = nil
+    self.no_purchase_by = nil
   end
 
   def default_created_by
