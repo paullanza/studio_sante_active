@@ -230,3 +230,14 @@
   height: 10px;
   border-radius: 2px;
 }
+
+// Administration (admins): four count tiles, two per row on a phone.
+@media (min-width: 1024px) {
+  .count-tiles--admin {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.dashboard__import {
+  align-self: flex-start;
+}

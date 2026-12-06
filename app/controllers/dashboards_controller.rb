@@ -4,7 +4,8 @@
 #
 # Scope: an employee sees their own services. Managers and above see the
 # team (every trainer's services, the team's totals and a card per staff
-# member), one trainer (?entraineur=<id>), or their own (?vue=moi).
+# member), one trainer (?entraineur=<id>), or their own (?vue=moi). Admins
+# also get the administration section.
 class DashboardsController < ApplicationController
   before_action :authenticate_user!
   layout "studio"
@@ -31,6 +32,7 @@ class DashboardsController < ApplicationController
     @trainer_names = trainer_names(@lines) if @scope == :team
 
     load_activity
+    load_administration if @scope != :trainer && policy(:dashboard).administration?
   end
 
   private
@@ -50,6 +52,18 @@ class DashboardsController < ApplicationController
     @activity = { sessions: rows.sum(&:sessions), absences: rows.sum(&:absences), moins24: rows.sum(&:moins24) }
     @previous_sessions = StaffOverview.new(people, previous, today: previous.ends_on).rows.sum(&:sessions)
     @unattended = ServiceWatch.unattended_count if @scope == :team
+  end
+
+  # What waits on admins, studio-wide: this pay period's confirmations,
+  # allocations to set and consultations to link.
+  def load_administration
+    @period = PayPeriod.containing(Date.current)
+    @administration = {
+      sessions_to_confirm: Session.unconfirmed.in_period(@period).count,
+      consultations_to_confirm: Consultation.unconfirmed.in_period(@period).count,
+      allocations_to_define: ServiceDefinition.to_define.count,
+      consultations_to_link: Consultation.to_link.count
+    }
   end
 
   # { user id => full name } for the trainers on this page's lines.

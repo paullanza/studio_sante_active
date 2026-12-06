@@ -136,4 +136,35 @@ RSpec.describe "Dashboard", type: :request do
     expect(response.body).not_to include("Client0 Test")
     expect(Nokogiri::HTML(response.body).at_css(".count-tile .count-tile__value").text).to eq("3")
   end
+
+  describe "administration" do
+    def admin_tiles
+      Nokogiri::HTML(response.body).css(".count-tiles--admin .count-tile").to_h do |tile|
+        [ tile.at_css(".count-tile__label").text, tile.at_css(".count-tile__value").text.to_i ]
+      end
+    end
+
+    it "shows admins what waits on them this pay period" do
+      create(:session, occurred_at: Time.current.change(hour: 9))
+      create(:consultation, occurred_at: Time.current.change(hour: 9))
+      create(:service_definition, paid_sessions: nil)
+      sign_in create(:user, :admin)
+
+      get dashboard_path
+
+      expect(admin_tiles).to include("Séances à confirmer" => 1, "Consultations à confirmer" => 1,
+                                     "Allocations à définir" => 1, "Consultations à lier" => 1)
+      expect(response.body).to include(import_clients_path)
+    end
+
+    it "is left out for managers, and on one trainer's page" do
+      sign_in create(:user, :manager)
+      get dashboard_path
+      expect(admin_tiles).to be_empty
+
+      sign_in create(:user, :admin)
+      get dashboard_path(entraineur: create(:user).id)
+      expect(admin_tiles).to be_empty
+    end
+  end
 end

@@ -25,6 +25,10 @@
     <% end %>
   </div>
 
+  <% if @administration %>
+    <%= render "dashboards/administration", counts: @administration, period: @period %>
+  <% end %>
+
   <% if @team && @scope != :trainer %>
     <nav class="tabs" aria-label="Services affichés">
       <%= link_to "Toute l'équipe", dashboard_path, class: "tabs__tab", aria: { current: (@scope == :team ? "page" : nil) } %>

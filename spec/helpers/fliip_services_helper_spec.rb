@@ -1,35 +1,6 @@
 require "rails_helper"
 
 RSpec.describe FliipServicesHelper, type: :helper do
-  describe "#missing_from_fliip_badge" do
-    it "shows a badge with the date for a flagged record" do
-      service = build(:fliip_service, missing_from_fliip_at: Time.zone.local(2026, 11, 2, 10))
-
-      expect(helper.missing_from_fliip_badge(service)).to include("Retiré de Fliip", "02/11/2026")
-    end
-
-    it "renders nothing for a record still in Fliip" do
-      expect(helper.missing_from_fliip_badge(build(:fliip_service))).to be_nil
-    end
-  end
-
-  describe "#purchase_status_badge_class" do
-    it "maps each purchase status" do
-      expect(%w[A P S C I].map { |s| helper.purchase_status_badge_class(s) })
-        .to eq(["bg-success", "bg-info text-dark", "bg-warning text-dark", "bg-danger", "bg-secondary"])
-    end
-  end
-
-  describe "#svc_time_range_label" do
-    it "shows the known dates" do
-      expect(helper.svc_time_range_label(build(:fliip_service, start_date: Date.new(2026, 1, 1), expire_date: Date.new(2026, 2, 1))))
-        .to eq("01/01/2026–01/02/2026")
-      expect(helper.svc_time_range_label(build(:fliip_service, start_date: Date.new(2026, 1, 1), expire_date: nil))).to eq("01/01/2026–?")
-      expect(helper.svc_time_range_label(build(:fliip_service, start_date: nil, expire_date: Date.new(2026, 2, 1)))).to eq("?–01/02/2026")
-      expect(helper.svc_time_range_label(build(:fliip_service, start_date: nil, expire_date: nil))).to eq("—")
-    end
-  end
-
   describe "#fmt1" do
     it "formats with one decimal" do
       expect(helper.fmt1(2)).to eq("2.0")

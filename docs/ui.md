@@ -315,6 +315,7 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 - Flags (`watch_flag(flag)`): `.flag` pills, always with their label (GLOSSARY.md « Flag »). `.flag--planned` and `.flag--neutral` join Personnel's `.flag--danger` and `.flag--warning`.
 - Scope: managers and above get « Toute l'équipe » / « Mes services » `.tabs` (`?vue=moi`); a trainer card narrows the page to one trainer (`?entraineur=`, a `back_link_to` returns). Tiles and pages keep `entraineur` and `vue`; the tiles count the whole scope, the list shows 50 a page (`shared/pager`).
 - Trainer cards (`dashboards/_trainer_card`, `.trainer-cards`, `.trainer-card`): the whole card is a link. One column on a phone, two from 768 px, three from 1280 px. `health_bar(health)` (`.health`) stacks the trainer's services as en retard, se terminent, sans séance, à l'heure; `.health-legend` explains the colours once above the cards.
+- Administration (`dashboards/_administration`, admins, not on one trainer's page): above the tabs, four `.count-tile` links (`.count-tiles--admin`): this pay period's séances and consultations to confirm, allocations « à définir », consultations to link; then « Importer depuis Fliip » as a secondary button with a confirm.
 - Client names are preloaded for the page's lines only (`ServiceWatch.preload_clients`), not for the whole scope.
 
 ### Progress bars
