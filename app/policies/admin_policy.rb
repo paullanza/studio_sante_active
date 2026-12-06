@@ -3,10 +3,6 @@
 # Headless policy for AdminController (authorize :admin). One method per
 # action, all admin and super admin only.
 class AdminPolicy < ApplicationPolicy
-  def dashboard?
-    admin_or_above?
-  end
-
   # Mission Control at /jobs.
   def jobs?
     admin_or_above?

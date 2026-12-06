@@ -1,0 +1,31 @@
+<%# Admins only: what waits on them across the studio, each a link to the page
+    that deals with it, and the Fliip import.
+    Locals: counts (DashboardsController#load_administration), period (this PayPeriod). %>
+<section class="stack" aria-labelledby="dashboard-administration">
+  <div class="list-toolbar">
+    <h2 id="dashboard-administration" class="section-label">Administration</h2>
+    <p class="text-muted text-small">Période de paie du <%= period.label %></p>
+  </div>
+  <nav class="count-tiles count-tiles--admin" aria-label="Administration">
+    <%= link_to session_confirmations_path(periode: period.to_param), class: "count-tile count-tile--all" do %>
+      <span class="count-tile__value numeric"><%= counts[:sessions_to_confirm] %></span>
+      <span class="count-tile__label">Séances à confirmer</span>
+    <% end %>
+    <%= link_to consultation_confirmations_path(periode: period.to_param), class: "count-tile count-tile--all" do %>
+      <span class="count-tile__value numeric"><%= counts[:consultations_to_confirm] %></span>
+      <span class="count-tile__label">Consultations à confirmer</span>
+    <% end %>
+    <%= link_to allocations_path, class: "count-tile count-tile--all" do %>
+      <span class="count-tile__value numeric"><%= counts[:allocations_to_define] %></span>
+      <span class="count-tile__label">Allocations à définir</span>
+    <% end %>
+    <%= link_to associations_consultations_path, class: "count-tile count-tile--all" do %>
+      <span class="count-tile__value numeric"><%= counts[:consultations_to_link] %></span>
+      <span class="count-tile__label">Consultations à lier</span>
+    <% end %>
+  </nav>
+  <%= button_to import_clients_path, class: "btn btn--secondary", form_class: "dashboard__import",
+        form: { data: { turbo_confirm: "Lancer la synchronisation complète avec Fliip?" } } do %>
+    <%= safe_join([ "Importer depuis Fliip", button_arrow ]) %>
+  <% end %>
+</section>

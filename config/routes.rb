@@ -28,14 +28,18 @@ Rails.application.routes.draw do
   end
 
   # =====================================================================
-  # AUTHENTICATED AREA (PRIVATE)
+  # DASHBOARD — EVERY ROLE'S LANDING PAGE
   # ---------------------------------------------------------------------
-  # Once logged in, users hit the internal redirect action which sends
-  # them to the appropriate dashboard based on their role.
+  # Signed in, the site root is the dashboard. The old admin and manager
+  # dashboards redirect to it.
   # =====================================================================
   authenticated :user do
-    root to: "root#redirect", as: :authenticated_root
+    root to: "dashboards#show", as: :authenticated_root
   end
+
+  get "dashboard", to: "dashboards#show", as: :dashboard
+  get "admin/dashboard", to: redirect("/dashboard")
+  get "manager/dashboard", to: redirect("/dashboard")
 
   # =====================================================================
   # CLIENTS (FLIIP USERS) — READ & SUGGESTIONS
@@ -53,11 +57,6 @@ Rails.application.routes.draw do
   # Manually refresh a single Fliip user from the upstream API by
   # remote_id. Use when data is stale or after upstream changes.
   post "fliip_users/:remote_id/refresh", to: "fliip_users#refresh", as: :refresh_fliip_user
-
-  # =====================================================================
-  # ADMIN — DASHBOARD
-  # =====================================================================
-  get "admin/dashboard", to: "admin#dashboard", as: :admin_dashboard
 
   # =====================================================================
   # ALLOCATIONS — SÉANCES AND ABSENCES ALLOWED PER KIND OF SERVICE
@@ -86,14 +85,6 @@ Rails.application.routes.draw do
   patch "confirmations/seances",       to: "confirmations#confirm_sessions",      as: :confirm_session_confirmations
   get   "confirmations/consultations", to: "confirmations#consultations",         as: :consultation_confirmations
   patch "confirmations/consultations", to: "confirmations#confirm_consultations", as: :confirm_consultation_confirmations
-
-  # =====================================================================
-  # MANAGER VIEWS (READ-ONLY/REDUCED POWERS VS. ADMIN)
-  # ---------------------------------------------------------------------
-  # Manager dashboard for day-to-day oversight without admin-level
-  # mutation rights.
-  # =====================================================================
-  get "manager/dashboard", to: "manager#dashboard", as: :manager_dashboard
 
   # =====================================================================
   # OVERSIGHT — FOLLOW-UP PAGES FOR MANAGERS AND ABOVE (« Plus » menu)

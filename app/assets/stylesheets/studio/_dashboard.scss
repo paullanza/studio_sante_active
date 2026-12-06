@@ -1,0 +1,243 @@
+// The dashboard (dashboards/show): count tiles that filter the services list,
+// and one line per service with its pace bar and flags. See docs/ui.md.
+
+.dashboard__head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .dashboard__head {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+
+// Week-on-week change in the header line.
+.delta--up { color: var(--brand-light); }
+.delta--down { color: var(--danger); }
+
+// Count tiles: a number and what it counts, coloured by its flag on the left
+// edge. The chosen one (aria-current) is outlined in gold.
+.count-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .count-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .count-tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.count-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--touch-target);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.count-tile:hover {
+  background: var(--surface-2);
+}
+
+.count-tile[aria-current] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.count-tile--all { border-left-color: var(--border-strong); }
+.count-tile--danger { border-left-color: var(--badge-moins24-fg); }
+.count-tile--warning { border-left-color: var(--badge-warning-fg); }
+.count-tile--planned { border-left-color: var(--badge-planned-fg); }
+.count-tile--neutral { border-left-color: var(--text-muted); }
+
+.count-tile__value {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.count-tile__label {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+// The flags a dashboard line carries, beside Personnel's .flag tones.
+.flag--planned { background: var(--badge-planned-bg); color: var(--badge-planned-fg); }
+.flag--neutral { background: var(--surface-2); color: var(--text-muted); }
+
+// One service: stacked on a phone, a row of four columns from 1024 px.
+.watch-line {
+  gap: 10px;
+}
+
+.watch-line__who,
+.watch-line__pace,
+.watch-line__end {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.watch-line__client {
+  font-weight: 700;
+}
+
+.watch-line__flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+@media (min-width: 1024px) {
+  .watch-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) 240px 200px minmax(0, 1.4fr);
+    align-items: center;
+    gap: 16px;
+  }
+}
+
+// Pace bar (DashboardsHelper#pace_bar): séances used, ProgressHelper colours,
+// with a gold tick at the time elapsed.
+.pace {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: 12px;
+}
+
+.pace__track { fill: var(--progress-track); }
+.pace__used--primary { fill: var(--progress-primary); }
+.pace__used--secondary { fill: var(--progress-secondary); }
+.pace__used--warning { fill: var(--progress-warning); }
+.pace__used--orange { fill: var(--progress-orange); }
+.pace__used--danger { fill: var(--progress-danger); }
+.pace__time { fill: var(--accent); }
+
+.pace-legend {
+  margin: 0;
+}
+
+// Team cards: one per active staff member, the whole card a link to their
+// services. One column on a phone, two from 768 px, three from 1280 px.
+.trainer-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .trainer-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .trainer-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.trainer-card {
+  height: 100%;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.trainer-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.trainer-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.trainer-card__name {
+  font-weight: 700;
+}
+
+.trainer-card__figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.trainer-card__figures dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.trainer-card__figures dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+// Health bar (DashboardsHelper#health_bar) and its legend.
+.health {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--progress-track);
+}
+
+.health__behind, .health-legend__key--behind { fill: var(--progress-warning); background: var(--progress-warning); }
+.health__ending, .health-legend__key--ending { fill: var(--badge-planned-fg); background: var(--badge-planned-fg); }
+.health__quiet, .health-legend__key--quiet { fill: var(--text-muted); background: var(--text-muted); }
+.health__ok, .health-legend__key--ok { fill: var(--brand-light); background: var(--brand-light); }
+
+.health-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.health-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.health-legend__key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+// Administration (admins): four count tiles, two per row on a phone.
+@media (min-width: 1024px) {
+  .count-tiles--admin {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.dashboard__import {
+  align-self: flex-start;
+}

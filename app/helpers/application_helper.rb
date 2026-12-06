@@ -1,10 +1,4 @@
 module ApplicationHelper
-  def dashboard_path_for(user)
-    return admin_dashboard_path   if user.admin? || user.super_admin?
-    return manager_dashboard_path if user.manager?
-    user_path(user)
-  end
-
   # Staff for an owner dropdown, plus the record's current owner when they
   # are no longer selectable (e.g. deactivated), so saving an edit never
   # reassigns the record to whoever is listed first.
