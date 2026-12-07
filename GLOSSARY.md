@@ -21,7 +21,7 @@ A package a client bought in Fliip, with start and expiry dates. Séances are bo
 _Avoid_: Forfait, package, purchase
 
 **Allocation** (`ServiceDefinition` in code):
-The number of séances and absences allowed for one kind of service. Admins set it by hand because Fliip doesn't provide it.
+The number of séances and absences allowed for one kind of service, and the pay category its séances count in. Admins set it by hand because Fliip doesn't provide it, and it doesn't change once set.
 _Avoid_: Service definition, service type (in the UI)
 
 **Abonnement** (`FliipContract` in code):
@@ -39,7 +39,7 @@ One booked slot where a staff member trains a client, logged against one of the 
 _Avoid_: Session (in the UI), booking, appointment
 
 **Semi-privé**:
-A séance time shared by 2 to 4 clients. It counts as one séance for each client.
+A séance time shared by 2 to 4 clients. It counts as one séance for each client, and as one séance's time for the staff member. Every client's séance in it has the same duration and the same presence: if anyone came, all are logged present; only if all were absent are they all absent, each using an absence or a -24h.
 _Avoid_: Group séance, duo
 
 **Présent·e** (outcome):
@@ -75,7 +75,7 @@ _Avoid_: Expired, finished (those are about dates)
 
 **Adjustment** (« ajustement », `ServiceUsageAdjustment` in code):
 A manual change to one service's counts: séances or absences granted beyond the allocation, or usage recorded without logging séances one by one.
-_Avoid_: Correction, bonus, override
+_Avoid_: Hours correction, bonus, override
 
 **Flag** (« signal »):
 Why a service needs following up on the dashboard. A service can carry several (`ServiceWatch` in code):
@@ -93,7 +93,7 @@ Someone who isn't a client yet. Their details are typed into the consultation by
 _Avoid_: Lead, client (until they buy)
 
 **Consultation**:
-A meeting between a staff member and a prospect. The staff member is paid for it as for a séance, whether the prospect was present or absent. It never uses a service's séances or absences.
+A meeting between a staff member and a prospect. The staff member is paid for it as a private-training séance, whether the prospect was present or absent. It never uses a service's séances or absences.
 _Avoid_: Trial, evaluation
 
 **Linked consultation**:
@@ -116,3 +116,31 @@ _Avoid_: Approved, validated, paid
 **Pay period** (« période de paie »):
 A two-week cycle, Sunday to Saturday inclusive, that staff are paid on.
 _Avoid_: Pay cycle, week
+
+**Timesheet** (« feuille de temps »):
+The hours one staff member worked in one pay period, day by day. Séance and consultation hours come from what was logged; the other hours the staff member enters. Every staff member has one, whatever their role, and past ones stay to be checked.
+_Avoid_: Time card, hours sheet
+
+**Timesheet status** (« statut »):
+Where a timesheet is on its way to payroll:
+- **Ouverte**: during the pay period and the Sunday after it. The staff member enters their hours.
+- **Fermée**: from the Monday. Only admins change it now.
+- **Vérifiée**: an admin has checked it against the confirmed séances.
+- **Transmise**: pay has been sent, by an admin or on its own at 16:00 on the Tuesday after the period. Any later change to its hours goes on the current timesheet as an hours correction.
+_Avoid_: Approved, submitted, locked, paid
+
+**Pay category** (« catégorie de paie »):
+A kind of work paid at its own rate: Admin, CEG (group classes), Comptoir, Entraînement privé, Semi-privé and Services spéciaux. Entraînement privé covers private séances, consultations and Dossiers (time spent on client files). The allocation of a kind of service says which of the last three its séances count in.
+_Avoid_: Rate, column, type
+
+**Computed hours** (« heures calculées »):
+Timesheet hours that come from the séances and consultations logged. Nobody types them: until the timesheet is Transmise they follow the séances, and otherwise only an admin's hours correction changes them.
+_Avoid_: Automatic hours, session hours
+
+**Entered hours** (« heures saisies »):
+Timesheet hours the staff member types in: Admin, CEG, Comptoir and Dossiers.
+_Avoid_: Manual hours, other hours
+
+**Hours correction** (« correction d'heures »):
+Hours added to or taken off a timesheet to make up for a mistake in an earlier pay period, with a note saying why. It always goes on the current timesheet, never back on the earlier one.
+_Avoid_: Adjustment (that's a service's counts), fix

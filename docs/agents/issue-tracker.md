@@ -4,8 +4,7 @@ Issues and specs for this repo live in Linear, team **Informatique** (key `ENG`)
 
 ## How the work is organised
 
-- **Project**: one per body of work (e.g. "Codebase Audit & Stabilization", P-ENG-19). Its description covers Goal, Phases, Dependencies and Out of scope, and names the spec document.
-- **Spec document**: a Linear document attached to the project (e.g. "Audit & Stabilization Spec"). It is the source of truth for the project's rules and plan. Read it before starting any issue in the project.
+- **Project**: one per body of work (e.g. "Timesheet", P-ENG-12). Its description is the project's spec, ending with its "Done when": the source of truth for the project's rules and plan. Read it before starting any issue in the project.
 - **Milestones**: the project's phases, named with a number (`0. Front-end foundation`, `1. Fliip sync`, ...). Every issue in a project with milestones belongs to one.
 - **Issues**: one branch-sized unit of work each. Parent/sub-issue links are not used; ordering comes from `blockedBy` / `blocks`, and `relatedTo` links issues that touch the same area.
 - **Project statuses** (French in this workspace): En réserve (idea), À faire (planned), En cours (started), Terminé (done).
@@ -26,7 +25,7 @@ Status must reflect reality. When an issue's original scope is done, close it an
 - **Before creating one**: search the existing issues for a duplicate, above all in the "Codebase Audit & Stabilization" project. If one already covers it, comment there instead. A bug found while working on something else is noted on the relevant audit issue, not fixed on the spot.
 - **Titles**: plain English, sentence case, saying what changes (`Fix the FliipService usage N+1`, `Journey map: home base by role`).
 - **Descriptions**: first person, concise but detailed, scoped as one branch of work. Describe only what is done or what is left. The usual shape:
-  - an opening line linking it to the spec: `Part of the <Spec name> (see project document).`
+  - an opening line linking it to the spec: `Part of <Project name> (see the project description).`
   - `##` sections for the problem, the constraints and the approach
   - a closing `## Done when` with the finish line
 - **Taille XL** means the issue must be split before it's built (a design issue may be XL on purpose until the design settles).
@@ -38,7 +37,7 @@ Status must reflect reality. When an issue's original scope is done, close it an
 
 ## When a skill says "publish a spec" (`/to-spec`)
 
-Write it as a Linear document attached to the relevant project (`save_document`), not as an issue. If the work has no project yet, propose one (name, summary, description, milestones) and confirm with Paul before creating it. Point the project description at the document.
+Write it as the relevant project's description (`save_project`), ending with the project's "Done when", not as an issue or a separate document. If the work has no project yet, propose one (name, summary, milestones) and confirm with Paul before creating it. The `ready-for-agent` label belongs on the issues that `/to-tickets` creates, not on the project.
 
 ## When a skill says "publish to the issue tracker" (`/to-tickets` and others)
 
@@ -65,7 +64,7 @@ Work closes through git, and Paul merges.
 
 Used by `/wayfinder`. _Not yet used in this repo; confirm the shape with Paul the first time._
 
-- **Map**: an issue whose title starts with `Map:`, in the relevant project and milestone, holding the Notes / Decisions-so-far / Fog body. Its outputs (design notes, decisions) go into the project's spec document.
+- **Map**: an issue whose title starts with `Map:`, in the relevant project and milestone, holding the Notes / Decisions-so-far / Fog body. Its outputs (design notes, decisions) go into the project's description, the spec.
 - **Child ticket**: an issue in the same project and milestone, with Type `Décision`, linked to the map with `relatedTo` and listed in the map body.
 - **Blocking**: `blockedBy` on the child. A ticket is unblocked when every blocker is Done or Canceled.
 - **Frontier query**: the map's open tickets, minus any with an open blocker or an assignee other than the driver. The first in map order wins.
