@@ -14,16 +14,15 @@ Solo lead dev (Paul) owns all architecture and maintenance decisions. The app is
 
 ## Working agreement
 
-- Ask clarifying questions before complex work. When several approaches are valid, give options with tradeoffs instead of one answer.
+- When a request is ambiguous in a way that would change the design or data model, ask before building; otherwise state your assumption and proceed. When several approaches are valid, give options with tradeoffs instead of one answer.
 - Explain the why behind a recommendation, briefly. Keep messages concise; if more is needed, Paul will ask.
 - Flag anything that adds a dependency, adds significant complexity, or needs a large refactor before doing it.
 - Prefer simple, maintainable solutions over clever ones.
-- One fix or piece per step. Paul confirms each one works before moving to the next, so don't batch untested changes.
+- Don't batch untested changes.
 - Plan larger work in phases and list the files created or modified in each phase.
 - Read the actual current file before changing it. Never assume a library is available; check the Gemfile.
 - Verify the shape of data coming from the Fliip API or any external source. Never assume it.
-- When diagnosing an error, ask for the server log or backtrace before proposing a fix. Don't guess from a bare error message or failing test line. Confirm whether the problem is in production or local first.
-- Don't re-run the suite once tests are confirmed green.
+- When diagnosing an error, read the server log or backtrace before proposing a fix: local logs and test output yourself, and ask Paul only for production logs you can't reach. Don't guess from a bare error message or failing test line. Confirm whether the problem is in production or local first.
 - If something being done could cause a problem down the line, say so.
 
 ---
