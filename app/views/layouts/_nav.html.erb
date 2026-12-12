@@ -9,7 +9,7 @@
         tab and « Mes services » moves into « Plus ». %>
     <% timesheet_tab = policy(Timesheet).mine? %>
     <% if timesheet_tab %>
-      <%= nav_tab_to "Feuille de temps", timesheet_path, :feuille_de_temps %>
+      <%= nav_tab_to "Feuille de temps", timesheet_path, :feuille_de_temps, wrap: true %>
     <% else %>
       <%= nav_tab_to "Mes services", my_services_path, :mes_services %>
     <% end %>
