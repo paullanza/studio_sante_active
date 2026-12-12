@@ -1,0 +1,22 @@
+<%# PROTOTYPE: B's top bar, shared by B and C: one tile per pay category
+    (the spreadsheet's Total row) with the period figure, and the two weeks
+    as their own labelled lines. Every total on the page lives here.
+    Locals: timesheet. %>
+<% weeks = timesheet.weeks %>
+<% period_totals = timesheet_category_totals(timesheet.hours) %>
+<% week_totals = weeks.map { |w| timesheet_category_totals(w.hours) } %>
+<section class="tst" aria-label="Totaux par catégorie">
+  <% period_totals.each_with_index do |(label, value), i| %>
+    <div class="<%= class_names('tst-tile', 'tst-tile--total' => label == 'Total') %>">
+      <div class="tst-tile__head">
+        <span class="tst-tile__label"><%= label %></span>
+        <span class="tst-tile__value"><%= timesheet_hours(value) %></span>
+      </div>
+      <dl class="tst-tile__weeks">
+        <% weeks.each_with_index do |week, w| %>
+          <div><dt>Semaine <%= week.number %></dt><dd><%= timesheet_hours(week_totals[w][i][1]) %></dd></div>
+        <% end %>
+      </dl>
+    </div>
+  <% end %>
+</section>

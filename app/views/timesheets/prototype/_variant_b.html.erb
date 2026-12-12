@@ -1,25 +1,15 @@
-<%# PROTOTYPE variant B, « Grille et tiroir ».
-    Plan: the sheet never grows. Desktop: a CSS-grid sheet with a sticky
-    header and vertical rules; clicking a day opens a drawer on the right with
-    its breakdown and séances, so long days never push rows down. Totals on
-    top as category tiles (period figure, with week 1 / week 2 under it).
-    Mobile: no grid at all, one line per day (day, total, notes), weeks with
-    their sous-total line; tapping a day opens the same drawer as a bottom
-    sheet with the category breakdown. Locals: timesheet, admin. %>
-<section class="tsb-totals" aria-label="Totaux par catégorie">
-  <% weeks = timesheet.weeks %>
-  <% period_totals = timesheet_category_totals(timesheet.hours) %>
-  <% week_totals = weeks.map { |w| timesheet_category_totals(w.hours) } %>
-  <% period_totals.each_with_index do |(label, value), i| %>
-    <div class="<%= class_names('tsb-tile', 'tsb-tile--total' => label == 'Total') %>">
-      <span class="tsb-tile__label"><%= label %></span>
-      <span class="tsb-tile__value"><%= timesheet_hours(value) %></span>
-      <span class="tsb-tile__weeks">S1 <%= timesheet_hours(week_totals[0][i][1]) %> · S2 <%= timesheet_hours(week_totals[1][i][1]) %></span>
-    </div>
-  <% end %>
-</section>
+<%# PROTOTYPE variant B, « Grille et tiroir » (revised after Paul's review).
+    Plan: every total in the top bar (category tiles, period figure with
+    Semaine 1 / Semaine 2 lines), nothing under the days. Desktop: a CSS-grid
+    sheet with a sticky header and vertical rules; clicking a day opens a
+    drawer on the right with its breakdown and séances, so long days never
+    push rows down. Phone: the top bar, then A's sheet (sideways scroll,
+    sticky header and date column, every column). Locals: timesheet, admin. %>
+<%= render "timesheets/prototype/top_bar", timesheet: timesheet %>
 
-<div class="tsb-sheet" role="table" aria-label="Feuille de temps">
+<%= render "timesheets/prototype/sheet", timesheet: timesheet, admin: admin, subtotals: false, css: "tsp-phone-only" %>
+
+<div class="tsb-sheet tsp-desktop-only" role="table" aria-label="Feuille de temps">
   <div class="tsb-head" role="row">
     <span role="columnheader" class="tsb-head__date">Date</span>
     <span role="columnheader">Admin</span><span role="columnheader">CEG</span><span role="columnheader">Comptoir</span>
@@ -33,7 +23,10 @@
     <span role="rowheader" class="tsb-date">Ajustements</span>
     <% 10.times do %><span role="cell"></span><% end %><span role="cell" class="tsb-total">0</span><span role="cell" class="tsb-notes"></span>
   </div>
-  <% weeks.each do |week| %>
+  <% timesheet.weeks.each do |week| %>
+    <div class="tsb-weekband" role="row">
+      <span role="rowheader">Semaine <%= week.number %> <small>du <%= l(week.days.first.date) %> au <%= l(week.days.last.date) %></small></span>
+    </div>
     <% week.days.each do |day| %>
       <div data-controller="dialog" class="tsb-dayctl">
         <button type="button" class="<%= class_names('tsb-row', 'is-empty' => !day.items?) %>" role="row" data-action="dialog#open">
@@ -63,11 +56,5 @@
         </dialog>
       </div>
     <% end %>
-    <div class="tsb-row tsb-row--subtotal" role="row">
-      <span role="rowheader" class="tsb-date">Sous-total <%= week.number %></span>
-      <% Timesheet::COLUMNS.each do |column| %><span role="cell"><%= timesheet_hours(week.hours[column]) %></span><% end %>
-      <span role="cell" class="tsb-total"><%= timesheet_hours(week.hours.total) %></span>
-      <span role="cell" class="tsb-notes"></span>
-    </div>
   <% end %>
 </div>

@@ -1,0 +1,82 @@
+<%# PROTOTYPE: variant A's sheet, one table for the 14 days. With
+    subtotals: false (B and C on phones) each week starts with a labelled band
+    and no Sous-total row follows: totals live in the top bar.
+    Locals: timesheet, admin, subtotals, css (extra class on the box). %>
+<% sub = { prive: "Ent. privé", semi: "Semi-privé", speciaux: "Serv. spéciaux" } %>
+<div class="<%= class_names("tsa-scroll", css) %>">
+  <table class="tsa">
+    <colgroup>
+      <col class="tsa-col-date">
+      <% 10.times do %><col class="tsa-col-hours"><% end %>
+      <col class="tsa-col-total"><col class="tsa-col-notes">
+    </colgroup>
+    <thead>
+      <tr>
+        <th rowspan="2" class="tsa-date" scope="col">Date</th>
+        <th rowspan="2" scope="col">Admin</th>
+        <th rowspan="2" scope="col">CEG</th>
+        <th rowspan="2" scope="col">Comptoir</th>
+        <th colspan="3" scope="colgroup" class="tsa-group"><%= sub[:prive] %></th>
+        <th colspan="2" scope="colgroup" class="tsa-group"><%= sub[:semi] %></th>
+        <th colspan="2" scope="colgroup" class="tsa-group"><%= sub[:speciaux] %></th>
+        <th rowspan="2" scope="col">Total</th>
+        <th rowspan="2" scope="col" class="tsa-notes">Notes</th>
+      </tr>
+      <tr class="tsa-subhead">
+        <th scope="col">Doss.</th><th scope="col">Prés.</th><th scope="col">Abs.</th>
+        <th scope="col">Prés.</th><th scope="col">Abs.</th>
+        <th scope="col">Prés.</th><th scope="col">Abs.</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="tsa-adjust">
+        <th scope="row" class="tsa-date">Ajustements</th>
+        <% 10.times do %><td></td><% end %><td class="tsa-total">0</td><td class="tsa-notes"></td>
+      </tr>
+    </tbody>
+    <% timesheet.weeks.each do |week| %>
+      <% unless subtotals %>
+        <tbody>
+          <tr class="tsa-weekband">
+            <th scope="rowgroup" colspan="13"><span>Semaine <%= week.number %> <small>du <%= l(week.days.first.date, format: "%d/%m") %> au <%= l(week.days.last.date, format: "%d/%m") %></small></span></th>
+          </tr>
+        </tbody>
+      <% end %>
+      <% week.days.each do |day| %>
+        <tbody data-controller="disclosure" class="<%= class_names('tsa-daybody', 'is-weekend' => day.date.sunday? || day.date.saturday?) %>">
+          <tr class="tsa-day">
+            <th scope="row" class="tsa-date">
+              <% if day.items? %>
+                <button type="button" class="tsa-date__button" aria-expanded="false" aria-controls="tsa-<%= day.date %>"
+                        data-disclosure-target="button" data-action="disclosure#toggle">
+                  <span class="tsa-date__day"><%= timesheet_weekday(day.date) %></span> <%= l(day.date, format: "%d/%m") %>
+                  <span class="tsa-date__count"><%= day.sessions.size + day.consultations.size %></span>
+                </button>
+              <% else %>
+                <span class="tsa-date__plain"><span class="tsa-date__day"><%= timesheet_weekday(day.date) %></span> <%= l(day.date, format: "%d/%m") %></span>
+              <% end %>
+            </th>
+            <% Timesheet::COLUMNS.each do |column| %><td><%= timesheet_hours(day.hours[column], blank_zero: true) %></td><% end %>
+            <td class="tsa-total"><%= timesheet_hours(day.hours.total) %></td>
+            <td class="tsa-notes"></td>
+          </tr>
+          <% if day.items? %>
+            <tr class="tsa-detail" id="tsa-<%= day.date %>" hidden data-disclosure-target="panel">
+              <td colspan="13"><%= render "timesheets/prototype/items", day: day, admin: admin, css: "tsa-items" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      <% end %>
+      <% if subtotals %>
+      <tbody>
+        <tr class="tsa-subtotal">
+          <th scope="row" class="tsa-date">Sous-total <%= week.number %></th>
+          <% Timesheet::COLUMNS.each do |column| %><td><%= timesheet_hours(week.hours[column]) %></td><% end %>
+          <td class="tsa-total"><%= timesheet_hours(week.hours.total) %></td>
+          <td class="tsa-notes"></td>
+        </tr>
+      </tbody>
+      <% end %>
+    <% end %>
+  </table>
+</div>
