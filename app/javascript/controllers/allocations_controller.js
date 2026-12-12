@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 
 // Allocations page (allocations/index).
 // - suggest: copies the séances read from the name into the queue's box.
-// - track: marks a corrected value in gold and counts the changes.
+// - track: marks a corrected value (count or pay category) in gold and counts the changes.
 // - confirm: before saving corrections, lists each change and asks.
 export default class extends Controller {
   static targets = ["row", "count"]
@@ -31,7 +31,7 @@ export default class extends Controller {
     const lines = this.rowTargets.flatMap((row) => {
       const changes = [...row.querySelectorAll(".cell-input")]
         .filter((field) => this.#isChanged(field))
-        .map((field) => `${this.#label(field)} ${field.dataset.original || "—"} → ${field.value || "vide"}`)
+        .map((field) => `${this.#label(field)} ${this.#text(field, field.dataset.original) || "—"} → ${this.#text(field, field.value) || "vide"}`)
       if (changes.length === 0) return []
 
       const active = Number(row.dataset.active)
@@ -64,6 +64,14 @@ export default class extends Controller {
   }
 
   #label(field) {
-    return field.name.endsWith("[paid_sessions]") ? "séances" : "absences"
+    if (field.name.endsWith("[paid_sessions]")) return "séances"
+    if (field.name.endsWith("[pay_category]")) return "catégorie de paie"
+    return "absences"
+  }
+
+  // What the user reads for a value: a select's option text, else the value.
+  #text(field, value) {
+    if (field.tagName !== "SELECT" || !value) return value
+    return [...field.options].find((option) => option.value === value)?.text ?? value
   }
 }

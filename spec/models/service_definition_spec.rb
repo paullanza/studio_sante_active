@@ -16,6 +16,30 @@ RSpec.describe ServiceDefinition, type: :model do
       expect(definition.errors[:free_sessions]).to be_present
       expect(definition.update(paid_sessions: 12, free_sessions: 0)).to be(true)
     end
+
+    it "requires the pay category when an allocation is saved" do
+      definition = create(:service_definition, pay_category: nil)
+
+      expect(definition.update(paid_sessions: 12)).to be(false)
+      expect(definition.errors[:pay_category]).to be_present
+      expect(definition.update(pay_category: :semi_prive)).to be(true)
+    end
+
+    it "refuses an unknown pay category instead of raising" do
+      definition = build(:service_definition, pay_category: "autre")
+
+      expect(definition).not_to be_valid
+      expect(definition.errors[:pay_category]).to be_present
+    end
+  end
+
+  describe "#pay_category_label" do
+    it "names the category in French, nil while « à définir »" do
+      expect(build(:service_definition, pay_category: :entrainement_prive).pay_category_label).to eq("Entraînement privé")
+      expect(build(:service_definition, pay_category: :semi_prive).pay_category_label).to eq("Semi-privé")
+      expect(build(:service_definition, pay_category: :services_speciaux).pay_category_label).to eq("Services spéciaux")
+      expect(build(:service_definition, pay_category: nil).pay_category_label).to be_nil
+    end
   end
 
   describe "#to_define? and .to_define" do
@@ -23,16 +47,18 @@ RSpec.describe ServiceDefinition, type: :model do
     let!(:partial) { create(:service_definition, paid_sessions: 10, free_sessions: nil) }
     let!(:zero)    { create(:service_definition, paid_sessions: 0, free_sessions: 0) }
     let!(:set)     { create(:service_definition, paid_sessions: 12, free_sessions: 2) }
+    let!(:no_category) { create(:service_definition, paid_sessions: 12, free_sessions: 2, pay_category: nil) }
 
-    it "is true while either count is nil; 0/0 is a real allocation" do
+    it "is true while either count or the pay category is nil; 0/0 is a real allocation" do
       expect(unset).to be_to_define
       expect(partial).to be_to_define
+      expect(no_category).to be_to_define
       expect(zero).not_to be_to_define
       expect(set).not_to be_to_define
     end
 
     it "lists the allocations to define" do
-      expect(described_class.to_define).to contain_exactly(unset, partial)
+      expect(described_class.to_define).to contain_exactly(unset, partial, no_category)
     end
   end
 
@@ -40,6 +66,14 @@ RSpec.describe ServiceDefinition, type: :model do
     it "follows the saved values, not the ones assigned" do
       definition = create(:service_definition, paid_sessions: nil, free_sessions: nil)
       definition.assign_attributes(paid_sessions: 10, free_sessions: 1)
+
+      expect(definition).not_to be_to_define
+      expect(definition).to be_to_define_in_database
+    end
+
+    it "counts a pay category assigned but not saved as missing" do
+      definition = create(:service_definition, pay_category: nil)
+      definition.pay_category = :semi_prive
 
       expect(definition).not_to be_to_define
       expect(definition).to be_to_define_in_database
@@ -141,7 +175,7 @@ RSpec.describe ServiceDefinition, type: :model do
       ]
 
       expect(described_class.ensure_for!(services)).to eq(1)
-      expect(described_class.find_by!(service_id: 7_001)).to have_attributes(service_name: "Pilates", paid_sessions: nil, free_sessions: nil)
+      expect(described_class.find_by!(service_id: 7_001)).to have_attributes(service_name: "Pilates", paid_sessions: nil, free_sessions: nil, pay_category: nil)
       expect(known.reload.paid_sessions).to eq(8)
     end
   end

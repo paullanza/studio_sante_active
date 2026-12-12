@@ -43,6 +43,7 @@ fr:
         service_name: "Nom"
         paid_sessions: "Séances"
         free_sessions: "Absences"
+        pay_category: "Catégorie de paie"
 
   errors:
     format: "%{attribute} %{message}"
