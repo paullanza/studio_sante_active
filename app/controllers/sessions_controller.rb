@@ -107,9 +107,11 @@ class SessionsController < ApplicationController
 
     group.validate if @session.user.nil?
     @session, *@semi_prive_members = group.sessions.to_a
-    @session.errors.add(:base, OWNER_REQUIRED_MESSAGE) if @session.user.nil?
     group.sessions.each { |session| explain_allocation_to_define(session) }
-    @semi_prive_errors = group.errors[:base]
+    # The group's own errors and the shared ones (time, duration, trainer)
+    # show once, at the top of the group; each client's show on their row.
+    @semi_prive_errors = group.errors[:base] + BookingPage.semi_prive_shared_errors(@session)
+    @semi_prive_errors << OWNER_REQUIRED_MESSAGE if @session.user.nil?
 
     prepare_booking_page(client_id: @session.fliip_user_id, tab: "session")
     render "bookings/new", status: :unprocessable_content

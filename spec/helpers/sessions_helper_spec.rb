@@ -113,4 +113,35 @@ RSpec.describe SessionsHelper, type: :helper do
       expect(helper.sessions_modal_absence_cancel_label).to eq("Revenir")
     end
   end
+
+  describe "#semi_prive_ticket_line" do
+    let(:definition) { create(:service_definition, :semi_prive, paid_sessions: 10, free_sessions: 1) }
+    let(:service)    { create(:fliip_service, service_definition: definition, service_name: "Ent. semi-privé") }
+
+    it "gives a present client Présent·e" do
+      line = helper.semi_prive_ticket_line("Ana", service, present: true, duration: 1.0)
+
+      expect(line).to include(name: "Ana", service_name: "Ent. semi-privé", outcome: :chargee, label: "Présent·e", detail: nil)
+    end
+
+    it "uses an absence while the client's service has one left" do
+      line = helper.semi_prive_ticket_line("Ana", service, present: false, duration: 1.0)
+
+      expect(line).to include(outcome: :absence, label: "Absence", detail: "Utilise 1 absence · 0 restante après celle-ci")
+    end
+
+    it "gives -24h when the client's service has no absence left" do
+      create(:service_usage_adjustment, fliip_service: service, kind: :free_used, amount: 1)
+
+      line = helper.semi_prive_ticket_line("Ana", service, present: false, duration: 1.0)
+
+      expect(line).to include(outcome: :moins24, label: "-24h", detail: "Aucune absence restante : séance déduite (-24h).")
+    end
+
+    it "asks for a service when none is chosen" do
+      line = helper.semi_prive_ticket_line("Ana", nil, present: true, duration: 1.0)
+
+      expect(line).to include(service_name: "Service à choisir", outcome: nil, label: "—")
+    end
+  end
 end

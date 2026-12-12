@@ -1,19 +1,11 @@
-<%# Saisir's séance tab, main column: the client, then (once chosen) the séance
-    form as grouped rows. Its button is in bookings/_session_ticket (form="seance_form"). %>
-<section class="form-section" aria-labelledby="saisir-client">
-  <header class="form-section__head"><h2 id="saisir-client">Client·e</h2></header>
-
-  <% if @client %>
-    <div class="card chosen-client">
-      <%= client_avatar(@client) %>
-      <div class="chosen-client__who">
-        <%= link_to @client.full_name.presence || "—", fliip_user_path(@client), class: "client-name chosen-client__name" %>
-        <span class="text-muted text-small numeric">ID <%= @client.id %> · FliipUserID <%= @client.remote_id %></span>
-      </div>
-      <% if @client.missing_from_fliip? %><span class="badge badge--retire">Retiré de Fliip</span><% end %>
-      <%= link_to "Changer", new_seance_path, class: "btn btn--secondary btn--small chosen-client__change" %>
-    </div>
-  <% else %>
+<%# Saisir's séance tab, main column: the client search, then (once a client
+    is chosen) the séance form as grouped rows. The form opens on the client
+    block: the client and their services, and for a semi-privé service the
+    group's other clients stacked right under them (semi_prive_controller.js).
+    Its button is in bookings/_session_ticket (form="seance_form"). %>
+<% unless @client %>
+  <section class="form-section" aria-labelledby="saisir-client">
+    <header class="form-section__head"><h2 id="saisir-client">Client·e</h2></header>
     <div class="client-picker" data-controller="client-search" data-action="focusout->client-search#leave keydown.esc->client-search#clear">
       <div class="field field--compact">
         <label class="field__box" for="client_search_input">
@@ -29,63 +21,93 @@
       </div>
       <%= turbo_frame_tag "client_suggestions", target: "_top", class: "client-picker__suggestions" %>
     </div>
-  <% end %>
-</section>
+  </section>
+<% end %>
 
 <% if @client %>
   <% service_error = @session.errors[:fliip_service_id].first || @session.errors[:fliip_service].first %>
   <%= form_with model: @session, url: sessions_path, id: "seance_form", builder: StudioFormBuilder, class: "form",
         data: { confirm_dialog_target: "form", action: "submit->confirm-dialog#check" } do |f| %>
-    <%= f.base_errors(also: %i[occurred_at fliip_user_id created_by]) %>
+    <%# In a semi-privé each client's errors show in their block and the
+        group's at the top of the group (BookingPage). %>
+    <%= f.base_errors(also: %i[occurred_at fliip_user_id created_by]) unless @semi_prive_active %>
     <%= f.hidden_field :fliip_user_id %>
 
-    <%# Absence changes the outcome, so presence comes first and big. %>
-    <%= f.switch :present, [ [ safe_join([ icon_svg(LayoutHelper::CHECK_ICON, size: 22, stroke_width: 2.4), "Présent·e" ]), "1" ],
-                             [ safe_join([ icon_svg(LayoutHelper::CROSS_ICON, size: 22, stroke_width: 2.4), "Absent·e" ]), "0" ] ],
-          label: "Présence" %>
+    <section class="form-section client-group<%= " client-group--semi-prive" if @semi_prive_active %>"
+             aria-labelledby="saisir-client" data-semi-prive-target="group">
+      <header class="form-section__head">
+        <h2 id="saisir-client">Client·e</h2>
+        <span class="client-group__count" data-semi-prive-target="heading" <%= "hidden" unless @semi_prive_active %>>Semi-privé · 2 à 4 client·es</span>
+      </header>
 
-    <fieldset class="form-section service-choice" aria-describedby="<%= 'session_fliip_service_id_error' if service_error %>">
-      <legend class="form-section__head service-choice__legend">Service</legend>
-      <% if @services.any? %>
-        <div class="service-options">
-          <% @services.each do |service| %>
-            <%= render "bookings/service_option", service: service, checked: service.id == @session.fliip_service_id %>
-          <% end %>
-        </div>
-      <% else %>
-        <p class="empty-state">Aucun service pour ce·tte client·e.</p>
-      <% end %>
-      <% if service_error %>
-        <p class="field__error" id="session_fliip_service_id_error">Service : <%= service_error %></p>
-      <% end %>
-    </fieldset>
-
-    <%# A semi-privé service opens the other clients' rows (semi_prive_controller.js);
-        disabled while closed, so its inputs don't submit. %>
-    <fieldset class="form-section semi-prive" data-semi-prive-target="section"
-              <%= "hidden disabled" unless @semi_prive_active %>>
-      <legend class="form-section__head semi-prive__legend">Semi-privé</legend>
-      <p class="field__hint semi-prive__hint">
-        De 2 à 4 client·es, chacun·e avec son service semi-privé. L'heure, la durée et la présence valent pour tout le groupe :
-        présent·e si au moins un·e client·e est venu·e, absent·e seulement si personne n'est venu.
-      </p>
-      <% if @semi_prive_errors.present? %>
+      <% if @semi_prive_active && @semi_prive_errors.present? %>
         <div class="flash flash--alert" role="alert">
           <ul class="flash__message flash__list"><% @semi_prive_errors.each do |message| %><li><%= message %></li><% end %></ul>
         </div>
       <% end %>
-      <% @semi_prive_rows.each do |row| %>
-        <% shown = row.index <= @semi_prive_shown %>
-        <fieldset class="semi-prive__slot" data-semi-prive-target="slot"
-                  data-blank-url="<%= semi_prive_member_path(index: row.index) %>" <%= "hidden disabled" unless shown %>>
-          <%= render "bookings/semi_prive_member", row: row %>
+
+      <%# The first client: their card and services. %>
+      <div class="client-group__member">
+        <h3 class="semi-prive-member__title" data-semi-prive-target="firstTitle" <%= "hidden" unless @semi_prive_active %>>Client·e 1</h3>
+        <% first_errors = @semi_prive_active ? BookingPage.semi_prive_client_errors(@session, service: false) : [] %>
+        <% if first_errors.any? %>
+          <div class="flash flash--alert" role="alert">
+            <ul class="flash__message flash__list"><% first_errors.each do |message| %><li><%= message %></li><% end %></ul>
+          </div>
+        <% end %>
+        <div class="card chosen-client" data-semi-prive-target="firstClient" data-client-name="<%= @client.full_name %>">
+          <%= client_avatar(@client) %>
+          <div class="chosen-client__who">
+            <%= link_to @client.full_name.presence || "—", fliip_user_path(@client), class: "client-name chosen-client__name" %>
+            <span class="text-muted text-small numeric">ID <%= @client.id %> · FliipUserID <%= @client.remote_id %></span>
+          </div>
+          <% if @client.missing_from_fliip? %><span class="badge badge--retire">Retiré de Fliip</span><% end %>
+          <%= link_to "Changer", new_seance_path, class: "btn btn--secondary btn--small chosen-client__change" %>
+        </div>
+
+        <fieldset class="service-choice" aria-describedby="<%= 'session_fliip_service_id_error' if service_error %>">
+          <legend class="visually-hidden">Service de <%= @client.full_name %></legend>
+          <% if @services.any? %>
+            <div class="service-options">
+              <% @services.each do |service| %>
+                <%= render "bookings/service_option", service: service, checked: service.id == @session.fliip_service_id %>
+              <% end %>
+            </div>
+          <% else %>
+            <p class="empty-state">Aucun service pour ce·tte client·e.</p>
+          <% end %>
+          <% if service_error %>
+            <p class="field__error" id="session_fliip_service_id_error">Service : <%= service_error %></p>
+          <% end %>
         </fieldset>
-      <% end %>
-      <button type="button" class="btn btn--secondary btn--small semi-prive__add" data-semi-prive-target="add"
-              data-action="semi-prive#add" <%= "hidden" if @semi_prive_shown >= @semi_prive_rows.size %>>
-        + Ajouter un client
-      </button>
-    </fieldset>
+      </div>
+
+      <%# A semi-privé service opens the other clients' rows right here, under
+          the first client; disabled while closed, so their inputs don't submit. %>
+      <fieldset class="semi-prive" data-semi-prive-target="section" <%= "hidden disabled" unless @semi_prive_active %>>
+        <legend class="visually-hidden">Les autres client·es du semi-privé</legend>
+        <% @semi_prive_rows.each do |row| %>
+          <% shown = row.index <= @semi_prive_shown %>
+          <fieldset class="semi-prive__slot client-group__member" data-semi-prive-target="slot"
+                    data-blank-url="<%= semi_prive_member_path(index: row.index) %>" <%= "hidden disabled" unless shown %>>
+            <%= render "bookings/semi_prive_member", row: row %>
+          </fieldset>
+        <% end %>
+        <button type="button" class="btn btn--secondary btn--small semi-prive__add" data-semi-prive-target="add"
+                data-action="semi-prive#add" <%= "hidden" if @semi_prive_shown >= @semi_prive_rows.size %>>
+          + Ajouter un client
+        </button>
+        <p class="field__hint semi-prive__hint">
+          L'heure, la durée et la présence valent pour tout le groupe : présent·e si au moins un·e client·e est venu·e,
+          absent·e seulement si personne n'est venu.
+        </p>
+      </fieldset>
+    </section>
+
+    <%# Absence changes the outcome, so presence comes right after the clients, big. %>
+    <%= f.switch :present, [ [ safe_join([ icon_svg(LayoutHelper::CHECK_ICON, size: 22, stroke_width: 2.4), "Présent·e" ]), "1" ],
+                             [ safe_join([ icon_svg(LayoutHelper::CROSS_ICON, size: 22, stroke_width: 2.4), "Absent·e" ]), "0" ] ],
+          label: "Présence" %>
 
     <% if @staff.any? %>
       <section class="form-section" aria-labelledby="saisir-qui">

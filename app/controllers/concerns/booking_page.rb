@@ -6,16 +6,42 @@ module BookingPage
 
   BOOKING_TABS = %w[session consultation].freeze
 
+  # Attributes every séance of a semi-privé shares (time, duration, trainer):
+  # their errors show once, at the top of the group, not on each client's row.
+  SEMI_PRIVE_SHARED_ATTRIBUTES = %i[occurred_at duration user user_id created_by created_by_id].freeze
+
+  # One client's errors in a semi-privé, for their row: the service's first,
+  # as « Service : … » (or left out with `service: false`, when the row shows
+  # it under its services), then the others. Shared attributes are left out.
+  def self.semi_prive_client_errors(session, service: true)
+    return [] unless session
+
+    own = session.errors.reject { |e| SEMI_PRIVE_SHARED_ATTRIBUTES.include?(e.attribute) }
+    service_errors, others = own.partition { |e| e.attribute.to_s.start_with?("fliip_service") }
+    lines = others.map(&:full_message)
+    lines.unshift("Service : #{service_errors.first.message}") if service && service_errors.any?
+    lines.uniq
+  end
+
+  # The shared attributes' errors, shown once at the top of the group.
+  def self.semi_prive_shared_errors(session)
+    return [] unless session
+
+    # A missing trainer has its own message (SessionsController::OWNER_REQUIRED_MESSAGE).
+    shown = SEMI_PRIVE_SHARED_ATTRIBUTES - %i[user user_id]
+    session.errors.select { |e| shown.include?(e.attribute) }.map(&:full_message).uniq
+  end
+
   # A semi-privé's other clients on Saisir, each in its own row (1 to 3: the
   # chosen client is the first of the group). `session` is the séance built
   # for the row when a save failed (its errors show on the row), else nil.
   SemiPriveRow = Data.define(:index, :client, :services, :chosen_service_id, :session) do
     def errors
-      return [] unless session
+      BookingPage.semi_prive_client_errors(session)
+    end
 
-      service_error = session.errors.select { |e| e.attribute.to_s.start_with?("fliip_service") }.first
-      others = session.errors.reject { |e| e.attribute.to_s.start_with?("fliip_service") }.map(&:full_message)
-      ([ ("Service : #{service_error.message}" if service_error) ] + others).compact.uniq
+    def chosen_service
+      services.find { |service| service.id == chosen_service_id }
     end
   end
   SEMI_PRIVE_EXTRA_ROWS = (1..(SemiPriveGroup::SIZE.max - 1)).freeze

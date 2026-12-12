@@ -184,7 +184,8 @@ RSpec.describe "Sessions", type: :request do
       expect { post sessions_path, params: group_params([]) }.not_to change(Session, :count)
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(Nokogiri::HTML(response.body).at_css("fieldset.semi-prive").text).to include(SemiPriveGroup::SIZE_MESSAGE)
+      # Group errors sit at the top of the client block.
+      expect(Nokogiri::HTML(response.body).at_css("section.client-group > .flash").text).to include(SemiPriveGroup::SIZE_MESSAGE)
     end
 
     it "saves nothing when one client's séance fails, and shows the error on that client's row" do
@@ -198,6 +199,32 @@ RSpec.describe "Sessions", type: :request do
       expect(page.at_css("turbo-frame#semi_prive_member_1 .flash")).to be_nil
       # The rows come back with their clients chosen.
       expect(page.at_css("input[name='semi_prive[members][2][fliip_user_id]']")["value"]).to eq(services.third.fliip_user_id.to_s)
+    end
+
+    it "shows the first client's error in their own block" do
+      create(:service_usage_adjustment, fliip_service: services.first, kind: :paid_used, amount: 10)
+
+      post sessions_path, params: group_params(services.drop(1))
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css(".client-group__member .flash").text).to include("Aucune séance payante disponible pour ce service.")
+      expect(page.at_css("section.client-group > .flash")).to be_nil
+    end
+
+    it "lists every client with their service and outcome in the Récapitulatif when the save fails" do
+      create(:service_usage_adjustment, fliip_service: services.second, kind: :free_used, amount: 1)
+      services.third.update!(missing_from_fliip_at: 1.day.ago)
+
+      post sessions_path, params: group_params(services.drop(1), present: "0", duration: "1.0")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      lines = Nokogiri::HTML(response.body).css(".ticket-clients li.ticket-client").map { |li| li["data-dialog-line"] }
+      names = services.map { |s| s.fliip_user.full_name }
+      expect(lines).to eq([
+        "#{names[0]} · #{services[0].service_name} · Absence",
+        "#{names[1]} · #{services[1].service_name} · -24h",
+        "#{names[2]} · #{services[2].service_name} · Absence"
+      ])
     end
   end
 

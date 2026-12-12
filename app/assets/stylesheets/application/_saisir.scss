@@ -92,6 +92,75 @@
   overflow-wrap: anywhere;
 }
 
+// Client·e and Service, hidden for a semi-privé (its clients list instead).
+.ticket__facts-row {
+  display: contents;
+}
+
+.ticket__facts-row[hidden],
+.ticket__single[hidden],
+.ticket__group[hidden] {
+  display: none;
+}
+
+.ticket__single,
+.ticket__group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+}
+
+// A semi-privé's clients in the ticket (bookings/_ticket_client).
+.ticket-clients {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticket-client {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px 12px;
+}
+
+.ticket-client + .ticket-client {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.ticket-client__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ticket-client__service {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.ticket-client__detail {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--badge-absence-fg);
+}
+
+.ticket-client:has(.badge--moins24) .ticket-client__detail {
+  color: var(--badge-moins24-fg);
+}
+
+.ticket-client__detail--none,
+.ticket-client:has(.badge--moins24) .ticket-client__detail--none {
+  color: var(--danger);
+}
+
 .ticket__rule {
   width: 100%;
   margin: 0;
@@ -198,12 +267,41 @@
   text-transform: uppercase;
 }
 
-// A semi-privé's other clients (bookings/_semi_prive_member): one block per
-// client under the « Semi-privé » title, each with its client and services.
-.semi-prive {
+// The client block: the client and their services and, for a semi-privé,
+// the group's other clients stacked right under them, joined by a gold rule
+// on the left. Blocked services are left out of a semi-privé's first client
+// so the other clients sit close under it.
+.client-group {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.client-group__member {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.client-group--semi-prive {
+  padding-left: 14px;
+  border-left: 3px solid var(--accent-text);
+}
+
+.client-group--semi-prive .service-option--blocked {
+  display: none;
+}
+
+.client-group__count {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.semi-prive {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -212,30 +310,21 @@
 
 .semi-prive[hidden],
 .semi-prive__slot[hidden],
-.semi-prive__add[hidden] {
+.semi-prive__add[hidden],
+.client-group__count[hidden],
+.semi-prive-member__title[hidden] {
   display: none;
 }
 
-.semi-prive__legend {
-  float: left;
-  width: 100%;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
 .semi-prive__hint {
-  clear: both;
   margin: 0;
 }
 
 .semi-prive__slot {
-  min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 16px 0 0;
   border: 0;
+  border-top: 1px dashed var(--border-strong);
 }
 
 .semi-prive-member {
@@ -424,6 +513,20 @@
 
 .dialog__body {
   margin: 10px 0 16px;
+}
+
+// A semi-privé's clients in the dialog.
+.dialog__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -6px 0 16px;
+  padding-left: 18px;
+  font-weight: 700;
+}
+
+.dialog__list[hidden] {
+  display: none;
 }
 
 .dialog__actions {

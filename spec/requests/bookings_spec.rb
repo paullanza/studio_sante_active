@@ -212,6 +212,24 @@ RSpec.describe "Bookings", type: :request do
       expect(section.css("turbo-frame#semi_prive_member_1")).to be_present
     end
 
+    it "stacks the other clients' rows in the client block, right under the first client and their services" do
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: semi_prive_service.id)
+
+      block = Nokogiri::HTML(response.body).at_css("section.client-group")
+      expect(block.children.css(".client-group__member, fieldset.semi-prive").map { |el| el.name }.first(2)).to eq(%w[div fieldset])
+      expect(block.at_css(".client-group__member .chosen-client")["data-client-name"]).to eq(client.full_name)
+      expect(block.at_css("fieldset.semi-prive button.semi-prive__add")).to be_present
+    end
+
+    it "lists the first client with their service and outcome in the Récapitulatif" do
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: semi_prive_service.id)
+
+      page = Nokogiri::HTML(response.body)
+      lines = page.css(".ticket-clients li.ticket-client").map { |li| li["data-dialog-line"] }
+      expect(lines).to eq([ "#{client.full_name} · Ent. semi-privé · Présent·e" ])
+      expect(page.at_css("button[form=seance_form]").text).to include("Enregistrer le semi-privé")
+    end
+
     it "keeps the rows closed for another service" do
       private_service = create(:fliip_service, fliip_user: client)
 

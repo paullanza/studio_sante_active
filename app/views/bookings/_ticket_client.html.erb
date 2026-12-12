@@ -1,0 +1,14 @@
+<%# One client of a semi-privé in the ticket (SessionsHelper#semi_prive_ticket_line);
+    semi_prive_controller.js writes the same markup as the form changes, and
+    confirm_dialog_controller.js lists data-dialog-line in its dialog.
+    Local: line. %>
+<li class="ticket-client" data-dialog-line="<%= [ line[:name], line[:service_name], line[:label] ].join(" · ") %>">
+  <span class="ticket-client__who">
+    <strong class="ticket-client__name"><%= line[:name] %></strong>
+    <span class="ticket-client__service"><%= line[:service_name] %></span>
+  </span>
+  <span class="badge <%= SessionsHelper::OUTCOME_BADGE_CLASSES.fetch(line[:outcome], "badge--neutral") %>"><%= line[:label] %></span>
+  <% if line[:detail] %>
+    <span class="ticket-client__detail<%= " ticket-client__detail--none" if line[:none_left] %>"><%= line[:detail] %></span>
+  <% end %>
+</li>

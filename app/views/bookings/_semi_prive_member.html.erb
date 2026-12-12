@@ -28,7 +28,8 @@
       <% if row.client.missing_from_fliip? %><span class="badge badge--retire">Retiré de Fliip</span><% end %>
       <%= link_to "Changer", semi_prive_member_path(index: row.index), class: "btn btn--secondary btn--small chosen-client__change" %>
     </div>
-    <%= hidden_field_tag "semi_prive[members][#{row.index}][fliip_user_id]", row.client.id, id: nil %>
+    <%= hidden_field_tag "semi_prive[members][#{row.index}][fliip_user_id]", row.client.id, id: nil,
+          data: { client_name: row.client.full_name } %>
 
     <% if row.services.any? %>
       <div class="service-options" role="radiogroup" aria-label="Service semi-privé de <%= row.client.full_name %>">
