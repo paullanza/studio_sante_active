@@ -77,7 +77,6 @@ Pundit handles authorization, with one policy per model or area in `app/policies
 
 - Role checks go in policies, using the `ApplicationPolicy::RoleHelpers` predicates (`manager_or_above?`, `admin_or_above?`, ...). `admin?` and `super_admin?` are deliberately separate. Don't add `before_action` role guards or inline role checks in controllers or views; ask the policy (`policy(record).update?`).
 - Record lists that depend on the role go through a policy `Scope`.
-- Slices released in stages sit behind a `FeatureSwitch` (`FeatureSwitch.on?(:timesheet)`, a missing row is off): admins and super admins see them while off, and only policies check the switch. Dev seeds turn every switch on; in production Paul turns them on from the console.
 - After login, `ApplicationController#after_sign_in_path_for` and `RootController#redirect` route users by role: admins go to `/admin/dashboard`, managers to `/manager/dashboard`, and employees to their profile.
 
 ### Filtering and search
