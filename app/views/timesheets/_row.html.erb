@@ -1,0 +1,27 @@
+<%# One line of the timesheet grid: a label, the hours by column, the total
+    and the notes. Zero cells are hidden on a phone; on the grid a day's
+    stay blank and the subtotals and total show « 0 ».
+    Locals: label, hours (Timesheet::Hours), modifier ("day", "subtotal" or
+    "total"), unconfirmed (optional: a day's unconfirmed count). %>
+<% day = modifier == "day" %>
+<% unconfirmed = local_assigns.fetch(:unconfirmed, 0) %>
+<div class="ts-row ts-row--<%= modifier %>">
+  <span class="ts-row__label">
+    <%= label %>
+    <% if unconfirmed.positive? %>
+      <span class="badge badge--unconfirmed"><%= unconfirmed %> non confirmée<%= "s" if unconfirmed > 1 %></span>
+    <% end %>
+  </span>
+  <% Timesheet::COLUMNS.each do |column| %>
+    <% value = hours[column] %>
+    <span class="<%= class_names("ts-cell", "ts-cell--zero" => value.zero?) %>">
+      <span class="ts-cell__label"><%= TimesheetsHelper::TIMESHEET_COLUMN_LABELS.fetch(column) %></span>
+      <span class="ts-cell__value"><%= timesheet_hours(value, blank_zero: day) %></span>
+    </span>
+  <% end %>
+  <span class="ts-cell ts-cell--total">
+    <span class="ts-cell__label">Total</span>
+    <span class="ts-cell__value"><%= timesheet_hours(hours.total) %> h</span>
+  </span>
+  <span class="ts-cell ts-cell--notes"></span>
+</div>

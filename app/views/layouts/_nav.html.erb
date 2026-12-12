@@ -1,10 +1,14 @@
-<%# Top nav on every screen size. Each « Plus » item asks its policy; no role checks here. %>
+<%# Top nav on every screen size. Each « Plus » item, and « Feuille de temps », asks its policy; no role checks here. %>
 <nav class="top-nav" aria-label="Navigation principale">
   <div class="top-nav__inner">
     <%= nav_tab_to "Dashboard", dashboard_path, :dashboard %>
     <%= nav_tab_to "Clients", fliip_users_path, :clients %>
     <%= nav_tab_to "Saisir", new_seance_path, :saisir %>
     <%= nav_tab_to "Mes services", my_services_path, :mes_services %>
+    <%# Behind the `timesheet` feature switch: TimesheetPolicy decides. %>
+    <% if policy(Timesheet).mine? %>
+      <%= nav_tab_to "Feuille de temps", timesheet_path, :feuille_de_temps %>
+    <% end %>
 
     <details class="nav-more">
       <summary class="<%= class_names("nav-tab", "is-active" => nav_section_active?(:plus)) %>">

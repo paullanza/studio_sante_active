@@ -1,0 +1,103 @@
+<%# « Feuille de temps »: the signed-in staff member's timesheet for one pay
+    period. Days are cards on a phone and a grid from 1024 px; a day with
+    séances or consultations opens on its detail. See docs/ui.md
+    « Feuille de temps ». %>
+<% content_for :nav_section, "feuille_de_temps" %>
+<% content_for :title, "Feuille de temps" %>
+<% content_for :page_wide, true %>
+
+<% period = @timesheet.period %>
+<% previous_period = @timesheet.previous_period %>
+<% next_period = @timesheet.next_period %>
+<% weeks = @timesheet.weeks %>
+
+<div class="timesheet-page">
+  <section class="card card--top timesheet-top">
+    <div class="timesheet-top__head">
+      <div>
+        <p class="eyebrow">Feuille de temps</p>
+        <h1><%= @timesheet.user.full_name %></h1>
+      </div>
+
+      <nav class="period-picker" aria-label="Période de paie">
+        <% if previous_period %>
+          <%= link_to timesheet_path(periode: previous_period.to_param), class: "pager__item pager__step", rel: "prev", aria: { label: "Période précédente" } do %>
+            <%= icon_svg(LayoutHelper::BACK_ICON, size: 20, stroke_width: 2.2) %>
+          <% end %>
+        <% else %>
+          <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::BACK_ICON, size: 20, stroke_width: 2.2) %></span>
+        <% end %>
+
+        <%= form_with url: timesheet_path, method: :get, class: "period-picker__form",
+              data: { controller: "autosubmit", action: "change->autosubmit#submit" } do %>
+          <div class="field field--compact">
+            <label class="field__box" for="periode">
+              <span class="field__label">Période</span>
+              <%= select_tag :periode, options_for_select(@periods.map { |p| [ p.label, p.to_param ] }, period.to_param),
+                    id: "periode", class: "field__input" %>
+            </label>
+          </div>
+          <noscript><button type="submit" class="btn btn--ghost">Afficher</button></noscript>
+        <% end %>
+
+        <% if next_period %>
+          <%= link_to timesheet_path(periode: next_period.to_param), class: "pager__item pager__step", rel: "next", aria: { label: "Période suivante" } do %>
+            <%= icon_svg(LayoutHelper::NEXT_ICON, size: 20, stroke_width: 2.2) %>
+          <% end %>
+        <% else %>
+          <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::NEXT_ICON, size: 20, stroke_width: 2.2) %></span>
+        <% end %>
+      </nav>
+    </div>
+
+    <div class="stats stats--4">
+      <div class="stat"><span class="stat__value"><%= timesheet_hours(@timesheet.hours.total) %></span><span class="stat__label">heures sur la période</span></div>
+      <% weeks.each do |week| %>
+        <div class="stat"><span class="stat__value"><%= timesheet_hours(week.hours.total) %></span><span class="stat__label">semaine <%= week.number %></span></div>
+      <% end %>
+      <div class="stat"><span class="stat__value"><%= @timesheet.unconfirmed_count %></span><span class="stat__label">non confirmées</span></div>
+    </div>
+  </section>
+
+  <p class="timesheet-note">
+    Heures calculées d'après vos séances et consultations, confirmées ou non. Ouvrez un jour pour voir le détail.
+  </p>
+
+  <div class="timesheet">
+    <div class="ts-head" aria-hidden="true">
+      <span class="ts-head__cell ts-head__cell--tall">Jour</span>
+      <% TimesheetsHelper::TIMESHEET_GROUPS.each do |group, columns| %>
+        <% if columns.one? %>
+          <span class="ts-head__cell ts-head__cell--tall"><%= group %></span>
+        <% else %>
+          <span class="ts-head__cell ts-head__group ts-head__group--<%= columns.size %>"><%= group %></span>
+        <% end %>
+      <% end %>
+      <span class="ts-head__cell ts-head__cell--tall">Total</span>
+      <span class="ts-head__cell ts-head__cell--tall">Notes</span>
+      <% TimesheetsHelper::TIMESHEET_GROUPS.each do |_group, columns| %>
+        <% next if columns.one? %>
+        <% columns.each do |_column, sub| %>
+          <span class="ts-head__cell ts-head__sub"><%= sub %></span>
+        <% end %>
+      <% end %>
+    </div>
+
+    <% weeks.each do |week| %>
+      <section class="ts-week" aria-labelledby="semaine-<%= week.number %>">
+        <h2 class="ts-week__title" id="semaine-<%= week.number %>">
+          Semaine <%= week.number %>
+          <span>du <%= l(week.days.first.date) %> au <%= l(week.days.last.date) %></span>
+        </h2>
+        <ul class="ts-days">
+          <% week.days.each do |day| %>
+            <li><%= render "timesheets/day", day: day %></li>
+          <% end %>
+        </ul>
+        <%= render "timesheets/row", label: "Sous-total semaine #{week.number}", hours: week.hours, modifier: "subtotal" %>
+      </section>
+    <% end %>
+
+    <%= render "timesheets/row", label: "Total de la période", hours: @timesheet.hours, modifier: "total" %>
+  </div>
+</div>

@@ -1,0 +1,421 @@
+// « Feuille de temps » (timesheets/show): the top card with the period
+// picker, then the 14 days. On a phone each day is a card: its label and
+// total, then only the columns with hours. From 1024 px the days line up in a
+// grid under a two-level header, like the spreadsheet it replaces. A day
+// with séances or consultations is a <details> that opens on them.
+
+.timesheet-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.timesheet-top h1 {
+  margin: 2px 0 0;
+}
+
+.timesheet-top__head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.period-picker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.period-picker__form {
+  flex: 1;
+  min-width: 0;
+}
+
+.stats--4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.timesheet-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.timesheet {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+// The header only shows with the grid.
+.ts-head {
+  display: none;
+}
+
+.ts-week {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ts-week__title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.ts-week__title span {
+  margin-left: 6px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.ts-days {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// A day: a card on a phone.
+.ts-day {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.ts-day__summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.ts-day__summary::-webkit-details-marker {
+  display: none;
+}
+
+.ts-day__summary:hover {
+  background: var(--surface-2);
+  border-radius: var(--radius-card);
+}
+
+.ts-day__summary:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+  border-radius: var(--radius-card);
+}
+
+.ts-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  min-height: var(--touch-target);
+  padding: 12px 14px;
+}
+
+.ts-row__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  font-weight: 700;
+}
+
+// A day with something in it gets an arrow that turns when it opens.
+.ts-day__summary .ts-row__label::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.ts-day[open] .ts-day__summary .ts-row__label::before {
+  transform: rotate(45deg);
+}
+
+.ts-cell {
+  display: flex;
+  gap: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-cell__label {
+  color: var(--text-muted);
+}
+
+.ts-cell__value {
+  font-weight: 700;
+}
+
+.ts-cell--zero,
+.ts-cell--notes:empty {
+  display: none;
+}
+
+// The total sits on the label's line, at the right.
+.ts-cell--total {
+  order: -1;
+  margin-left: auto;
+  font-size: 15px;
+}
+
+.ts-cell--total .ts-cell__label {
+  display: none;
+}
+
+.ts-row__label {
+  order: -2;
+}
+
+// The columns with hours go on their own line under the label and total.
+.ts-row::after {
+  content: "";
+  order: -1;
+  flex-basis: 100%;
+  height: 0;
+}
+
+.ts-day--empty .ts-row {
+  color: var(--text-muted);
+}
+
+.ts-row--subtotal,
+.ts-row--total {
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+}
+
+.ts-row--total {
+  border: 1px solid var(--border-strong);
+}
+
+.ts-row--total .ts-row__label {
+  font-family: var(--font-heading);
+  font-size: 16px;
+}
+
+// A day's séances and consultations.
+.ts-detail {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 14px 8px;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.ts-item {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 2px 10px;
+  padding: 10px 0;
+  font-size: 14px;
+}
+
+.ts-item + .ts-item {
+  border-top: 1px solid var(--border);
+}
+
+.ts-item__time {
+  grid-row: span 3;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-item__what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.ts-item__link,
+.ts-item__name {
+  font-weight: 700;
+}
+
+.ts-item__service,
+.ts-item__meta {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ts-item__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (min-width: 768px) {
+  .timesheet-top__head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .period-picker__form {
+    flex: 0 1 300px;
+  }
+
+  .stats--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+// The grid: Jour, 10 hour columns, Total, Notes.
+@media (min-width: 1024px) {
+  .timesheet {
+    --ts-columns: 190px repeat(10, minmax(52px, 1fr)) 80px minmax(90px, 1.4fr);
+
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .ts-head {
+    display: grid;
+    grid-template-columns: var(--ts-columns);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .ts-head__cell {
+    padding: 8px 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-align: right;
+  }
+
+  .ts-head__cell:first-child {
+    text-align: left;
+    padding-left: 14px;
+  }
+
+  .ts-head__cell--tall {
+    grid-row: span 2;
+    align-self: end;
+  }
+
+  .ts-head__group {
+    text-align: center;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ts-head__group--2 {
+    grid-column: span 2;
+  }
+
+  .ts-head__group--3 {
+    grid-column: span 3;
+  }
+
+  .ts-week {
+    gap: 0;
+  }
+
+  .ts-week__title {
+    padding: 10px 14px 6px;
+    font-size: 15px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ts-days {
+    gap: 0;
+  }
+
+  .ts-day {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ts-day__summary:hover {
+    border-radius: 0;
+  }
+
+  .ts-row {
+    display: grid;
+    grid-template-columns: var(--ts-columns);
+    align-items: center;
+    gap: 0;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  .ts-row::after {
+    content: none;
+  }
+
+  .ts-row__label {
+    order: 0;
+    padding: 8px 6px 8px 14px;
+    font-size: 14px;
+  }
+
+  .ts-cell,
+  .ts-cell--zero,
+  .ts-cell--notes:empty {
+    display: block;
+    order: 0;
+    margin: 0;
+    padding: 8px 6px;
+    font-size: 14px;
+    text-align: right;
+  }
+
+  .ts-cell__label {
+    display: none;
+  }
+
+  .ts-cell--total {
+    font-weight: 700;
+    border-left: 1px solid var(--border);
+  }
+
+  .ts-cell--notes {
+    border-left: 1px solid var(--border);
+  }
+
+  .ts-row--subtotal,
+  .ts-row--total {
+    border-radius: 0;
+  }
+
+  .ts-row--subtotal {
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .ts-row--total {
+    border: 0;
+  }
+
+  .ts-detail {
+    padding: 0 14px 8px 204px;
+    background: var(--bg);
+  }
+
+  .ts-item {
+    grid-template-columns: 56px minmax(0, 1.4fr) minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .ts-item__time {
+    grid-row: auto;
+  }
+
+  .ts-item__badges {
+    justify-content: flex-end;
+  }
+}

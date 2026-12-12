@@ -1,0 +1,50 @@
+<%# A day of the timesheet. With séances or consultations it is a
+    <details> that opens on them, unconfirmed ones marked; without, a plain
+    row. Locals: day (Timesheet::Day). %>
+<% label = timesheet_day_label(day.date) %>
+<% if day.items? %>
+  <details class="ts-day">
+    <summary class="ts-day__summary">
+      <%= render "timesheets/row", label: label, hours: day.hours, modifier: "day", unconfirmed: day.unconfirmed_count %>
+    </summary>
+    <ul class="ts-detail">
+      <% day.sessions.each do |session| %>
+        <li class="ts-item">
+          <span class="ts-item__time"><%= l(session.occurred_at, format: "%H:%M") %></span>
+          <span class="ts-item__what">
+            <%= link_to session.fliip_user.full_name, fliip_service_path(session.fliip_service), class: "ts-item__link" %>
+            <span class="ts-item__service"><%= session.fliip_service.service_name %></span>
+          </span>
+          <span class="ts-item__meta">
+            <%= session.fliip_service.service_definition&.pay_category_label || "Catégorie à définir" %> · <%= session.duration_short %>
+          </span>
+          <span class="ts-item__badges">
+            <span class="badge <%= outcome_badge_class(session) %>"><%= session.outcome_label %></span>
+            <% unless session.confirmed %><span class="badge badge--unconfirmed">Non confirmée</span><% end %>
+          </span>
+        </li>
+      <% end %>
+      <% day.consultations.each do |consultation| %>
+        <li class="ts-item">
+          <span class="ts-item__time"><%= l(consultation.occurred_at, format: "%H:%M") %></span>
+          <span class="ts-item__what">
+            <span class="ts-item__name">Consultation · <%= consultation.first_name %> <%= consultation.last_name %></span>
+          </span>
+          <span class="ts-item__meta">Entraînement privé · 1 h</span>
+          <span class="ts-item__badges">
+            <% if consultation.present == false %>
+              <span class="badge badge--absence">Absent·e</span>
+            <% else %>
+              <span class="badge badge--chargee">Présent·e</span>
+            <% end %>
+            <% unless consultation.confirmed %><span class="badge badge--unconfirmed">Non confirmée</span><% end %>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  </details>
+<% else %>
+  <div class="ts-day ts-day--empty">
+    <%= render "timesheets/row", label: label, hours: day.hours, modifier: "day" %>
+  </div>
+<% end %>

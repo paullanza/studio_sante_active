@@ -1,0 +1,196 @@
+# A staff member's timesheet (« feuille de temps », GLOSSARY.md) for one pay
+# period: 14 days of hours by column, a subtotal per week and a total for the
+# period. Stored, one per staff member per period from PayPeriod::FIRST_KEPT,
+# so later tickets can hang entered hours, notes and a status on it.
+#
+# Computed hours (« heures calculées ») come from the staff member's séances
+# and consultations as they stand, confirmed or not, each day counted in
+# Eastern time:
+# - a séance counts its duration in its allocation's pay category, Présent
+#   when the client was present, Absent otherwise (Absence and -24h alike);
+# - a consultation counts 1 h in Entraînement privé, Présent or Absent by the
+#   prospect's presence.
+# Entered hours (Admin, CEG, Comptoir, Dossiers) are 0 until staff can type
+# them in. Semi-privé séances count one by one until groups exist (ENG-234).
+class Timesheet < ApplicationRecord
+  belongs_to :user
+
+  # The grid's columns, in display order. The first four are entered hours,
+  # the rest computed.
+  ENTERED_COLUMNS = %i[admin ceg comptoir dossiers].freeze
+  COMPUTED_COLUMNS = %i[prive_present prive_absent semi_present semi_absent speciaux_present speciaux_absent].freeze
+  COLUMNS = (ENTERED_COLUMNS + COMPUTED_COLUMNS).freeze
+
+  # The column prefix for each allocation pay category. A séance whose
+  # allocation has no category (none can be booked since ENG-47) counts in
+  # Entraînement privé, the category most kinds of service fall in.
+  CATEGORY_PREFIXES = { "entrainement_prive" => :prive, "semi_prive" => :semi, "services_speciaux" => :speciaux }.freeze
+  DEFAULT_PREFIX = :prive
+
+  CONSULTATION_HOURS = 1.0
+
+  # Hours by column, with the total across them. Missing columns are 0.
+  class Hours
+    def self.sum(list)
+      list.reduce(new) { |memo, hours| memo + hours }
+    end
+
+    def initialize(by_column = {})
+      @by_column = by_column.to_h
+    end
+
+    def [](column)
+      @by_column.fetch(column, 0.0)
+    end
+
+    def total
+      COLUMNS.sum { |column| self[column] }
+    end
+
+    def +(other)
+      self.class.new(COLUMNS.index_with { |column| self[column] + other[column] })
+    end
+  end
+
+  # One day of the timesheet: its hours and the séances and consultations
+  # behind them, oldest first.
+  Day = Data.define(:date, :hours, :sessions, :consultations) do
+    def items?
+      sessions.any? || consultations.any?
+    end
+
+    def unconfirmed_count
+      sessions.count { |s| !s.confirmed } + consultations.count { |c| !c.confirmed }
+    end
+  end
+
+  # Week 1 (days 1–7) or week 2 (days 8–14) and its subtotal.
+  Week = Data.define(:number, :days) do
+    def hours
+      Hours.sum(days.map(&:hours))
+    end
+  end
+
+  validates :starts_on, presence: true, uniqueness: { scope: :user_id }
+  validate :starts_on_a_kept_period
+
+  # ---------------------------------------------------------------------
+  # Periods
+  # ---------------------------------------------------------------------
+
+  def self.first_period
+    PayPeriod.new(PayPeriod::FIRST_KEPT)
+  end
+
+  # The period the timesheet opens on: the current one, or the first kept
+  # period while today is before it.
+  def self.default_period(today: Date.current)
+    current = PayPeriod.current(today: today)
+    current.starts_on < PayPeriod::FIRST_KEPT ? first_period : current
+  end
+
+  # The period from a `?periode=` param, kept between the first kept period
+  # and the default one. Bad or missing input gives the default.
+  def self.period_from_param(value, today: Date.current)
+    return default_period(today: today) if value.blank?
+
+    period = PayPeriod.from_param(value, today: today)
+    return first_period if period.starts_on < PayPeriod::FIRST_KEPT
+    return default_period(today: today) if period.starts_on > default_period(today: today).starts_on
+
+    period
+  end
+
+  # Every period with timesheets, the default one first, back to the first
+  # kept period.
+  def self.periods(today: Date.current)
+    first = default_period(today: today)
+    count = ((first.starts_on - PayPeriod::FIRST_KEPT).to_i / PayPeriod::LENGTH) + 1
+    Array.new(count) { |i| PayPeriod.new(first.starts_on - (i * PayPeriod::LENGTH)) }
+  end
+
+  # The staff member's timesheet for the period, created on first use.
+  def self.for(user, period)
+    find_or_create_by!(user: user, starts_on: period.starts_on)
+  rescue ActiveRecord::RecordNotUnique
+    find_by!(user: user, starts_on: period.starts_on)
+  end
+
+  def period
+    PayPeriod.new(starts_on)
+  end
+
+  # The period before, or nil at the first kept period.
+  def previous_period
+    previous = period.previous
+    previous unless previous.starts_on < PayPeriod::FIRST_KEPT
+  end
+
+  # The period after, or nil once at the default period.
+  def next_period(today: Date.current)
+    following = period.next
+    following unless following.starts_on > self.class.default_period(today: today).starts_on
+  end
+
+  # ---------------------------------------------------------------------
+  # Hours
+  # ---------------------------------------------------------------------
+
+  def days
+    @days ||= begin
+      sessions_by_day = sessions.group_by { |s| s.occurred_at.to_date }
+      consultations_by_day = consultations.group_by { |c| c.occurred_at.to_date }
+      period.range.map do |date|
+        build_day(date, sessions_by_day.fetch(date, []), consultations_by_day.fetch(date, []))
+      end
+    end
+  end
+
+  def weeks
+    days.each_slice(7).with_index(1).map { |week_days, number| Week.new(number: number, days: week_days) }
+  end
+
+  def hours
+    Hours.sum(days.map(&:hours))
+  end
+
+  def unconfirmed_count
+    days.sum(&:unconfirmed_count)
+  end
+
+  private
+
+  # The period's séances and consultations, oldest first, with what the grid
+  # and the days' detail read (Session.in_period: Sunday 00:00 to Saturday
+  # 23:59:59, Eastern time).
+  def sessions
+    Session.where(user_id: user_id).in_period(period)
+           .includes(:fliip_user, fliip_service: :service_definition).order(:occurred_at, :id).to_a
+  end
+
+  def consultations
+    Consultation.where(user_id: user_id).in_period(period).order(:occurred_at, :id).to_a
+  end
+
+  def build_day(date, sessions, consultations)
+    by_column = Hash.new(0.0)
+    sessions.each { |session| by_column[column_for(session)] += session.duration.to_f }
+    consultations.each do |consultation|
+      by_column[consultation.present == false ? :prive_absent : :prive_present] += CONSULTATION_HOURS
+    end
+    Day.new(date: date, hours: Hours.new(by_column), sessions: sessions, consultations: consultations)
+  end
+
+  def column_for(session)
+    category = session.fliip_service&.service_definition&.pay_category
+    prefix = CATEGORY_PREFIXES.fetch(category, DEFAULT_PREFIX)
+    :"#{prefix}_#{session.present ? 'present' : 'absent'}"
+  end
+
+  def starts_on_a_kept_period
+    return if starts_on.blank?
+
+    errors.add(:starts_on, "doit être le premier jour d'une période de paie") unless PayPeriod.containing(starts_on).starts_on == starts_on
+    errors.add(:starts_on, "doit être le 20/12/2026 ou après") if starts_on < PayPeriod::FIRST_KEPT
+  end
+end
