@@ -22,6 +22,7 @@ class SessionsController < ApplicationController
       redirect_to new_seance_path, notice: "Séance enregistrée."
     else
       @session.errors.add(:base, OWNER_REQUIRED_MESSAGE) if @session.user.nil?
+      explain_allocation_to_define(@session)
 
       prepare_booking_page(client_id: @session.fliip_user_id, tab: "session")
       render "bookings/new", status: :unprocessable_content
@@ -246,5 +247,15 @@ class SessionsController < ApplicationController
     rescue ArgumentError
       nil
     end
+  end
+
+  # Someone who can't set allocations is told to contact an admin; admins
+  # keep the plain message (they fix it on the Allocations page).
+  def explain_allocation_to_define(session)
+    return unless session.errors.of_kind?(:base, :allocation_to_define)
+    return if policy(ServiceDefinition).bulk_update?
+
+    session.errors.delete(:base, :allocation_to_define)
+    session.errors.add(:base, :allocation_to_define, message: Session::ALLOCATION_TO_DEFINE_CONTACT_MESSAGE)
   end
 end

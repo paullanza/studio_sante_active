@@ -3,14 +3,19 @@
 # still « à définir » (no counts, no category), so the Allocations page has
 # something in each state. A copy of the dev data already has categories from
 # the pre-fill migration; this only fills the gaps of a fresh database.
-# Idempotent: keyed by DefIDs Fliip doesn't use. Remove with:
-#   ServiceDefinition.where(service_id: ALLOCATION_SEEDS.keys + [ ALLOCATION_SEED_TO_DEFINE ]).delete_all
+# It also gives one client a service on an allocation « à définir », so Saisir
+# and the Service page show the « contactez un administrateur » reason to
+# non-admins. Idempotent: keyed by DefIDs and a purchase id Fliip doesn't use.
+# Remove with:
+#   FliipService.where(remote_purchase_id: ALLOCATION_SEED_SERVICE).delete_all
+#   ServiceDefinition.where(service_id: ALLOCATION_SEEDS.keys + [ ALLOCATION_SEED_TO_DEFINE, ALLOCATION_SEED_SERVICE ]).delete_all
 ALLOCATION_SEEDS = {
   990_001 => [ "Ent. privé - 3 mois - 1x/sem. [seed]", :entrainement_prive ],
   990_002 => [ "Ent. semi-privé - 3 mois - 1x/sem. [seed]", :semi_prive ],
   990_003 => [ "Pilates sur appareils - 10 visites [seed]", :services_speciaux ]
 }.freeze
 ALLOCATION_SEED_TO_DEFINE = 990_004
+ALLOCATION_SEED_SERVICE = 990_005
 
 ALLOCATION_SEEDS.each do |service_id, (name, category)|
   next if ServiceDefinition.where(pay_category: category).exists?
@@ -23,6 +28,18 @@ end
 unless ServiceDefinition.where(paid_sessions: nil, free_sessions: nil, pay_category: nil).exists?
   ServiceDefinition.find_or_create_by!(service_id: ALLOCATION_SEED_TO_DEFINE) do |definition|
     definition.service_name = "Boxe - 3 mois - 1x/sem. [seed]"
+  end
+end
+
+unless FliipService.exists?(remote_purchase_id: ALLOCATION_SEED_SERVICE)
+  client = FliipService.active.present_in_fliip.order(:id).first&.fliip_user
+  if client
+    ServiceDefinition.find_or_create_by!(service_id: ALLOCATION_SEED_SERVICE) do |definition|
+      definition.service_name = "Kinésiologie - 10 visites [seed]"
+    end
+    FliipService.create!(fliip_user: client, remote_purchase_id: ALLOCATION_SEED_SERVICE, service_id: ALLOCATION_SEED_SERVICE,
+                         service_name: "Kinésiologie - 10 visites [seed]", purchase_status: "A",
+                         purchase_date: 3.days.ago, start_date: 3.days.ago.to_date, expire_date: 90.days.from_now.to_date)
   end
 end
 

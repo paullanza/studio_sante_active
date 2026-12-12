@@ -46,6 +46,13 @@ class Session < ApplicationRecord
 
   # A séance lasts 1 h or 30 min (GLOSSARY.md).
   DURATIONS = [ 0.5, 1.0 ].freeze
+
+  # Booking refused while the allocation is « à définir » (counts or pay
+  # category missing). The model doesn't know who is booking: SessionsController
+  # swaps in the « contact an admin » version for those who can't set
+  # allocations (ServiceDefinitionPolicy#bulk_update?).
+  ALLOCATION_TO_DEFINE_MESSAGE = "L'allocation de ce service est à définir.".freeze
+  ALLOCATION_TO_DEFINE_CONTACT_MESSAGE = "L'allocation de ce service est à définir. Contactez un administrateur.".freeze
   validates :duration, inclusion: { in: DURATIONS, message: "doit être 1 h ou 30 min" }
 
   # These fields must always be provided when creating a session.
@@ -482,7 +489,7 @@ class Session < ApplicationRecord
   def allocation_defined
     return if fliip_service.blank?
     if fliip_service.allocation_to_define?
-      errors.add(:base, "L'allocation de ce service est à définir.")
+      errors.add(:base, :allocation_to_define, message: ALLOCATION_TO_DEFINE_MESSAGE)
     end
   end
 
