@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Allocations (ServiceDefinition): the séances and absences allowed for each
-# kind of service. Admins and the super admin only.
+# kind of service, and their pay category. Admins and the super admin only.
 class ServiceDefinitionPolicy < ApplicationPolicy
   def index?
     admin_or_above?
@@ -17,6 +17,6 @@ class ServiceDefinitionPolicy < ApplicationPolicy
   end
 
   def permitted_attributes
-    %i[paid_sessions free_sessions]
+    %i[paid_sessions free_sessions pay_category]
   end
 end

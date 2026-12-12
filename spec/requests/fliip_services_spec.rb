@@ -156,5 +156,20 @@ RSpec.describe "Fliip services", type: :request do
       expect(gold_button).to be_nil
       expect(block_reason).to eq("Retiré de Fliip")
     end
+
+    it "tells a non-admin to contact an admin when the allocation is « à définir »" do
+      get fliip_service_path(create(:fliip_service, service_definition: create(:service_definition, pay_category: nil)))
+
+      expect(gold_button).to be_nil
+      expect(block_reason).to eq("Allocation à définir : contactez un administrateur")
+    end
+
+    it "gives an admin the plain reason when the allocation is « à définir »" do
+      sign_in create(:user, :admin)
+
+      get fliip_service_path(create(:fliip_service, service_definition: create(:service_definition, pay_category: nil)))
+
+      expect(block_reason).to eq("Allocation à définir")
+    end
   end
 end

@@ -12,25 +12,42 @@ class ServiceDefinition < ApplicationRecord
            foreign_key: :service_id
 
   # -----------------------------------------
+  # Pay category
+  # -----------------------------------------
+  # The timesheet column the séances of this kind of service count in
+  # (GLOSSARY.md « Pay category »). Nil while « à définir », like the counts.
+  # A local value: the Fliip sync never writes it.
+  enum :pay_category,
+       { entrainement_prive: 0, semi_prive: 1, services_speciaux: 2 },
+       validate: { allow_nil: true }
+
+  PAY_CATEGORY_LABELS = {
+    "entrainement_prive" => "Entraînement privé",
+    "semi_prive" => "Semi-privé",
+    "services_speciaux" => "Services spéciaux"
+  }.freeze
+
+  # -----------------------------------------
   # Validations
   # -----------------------------------------
   # `service_id` must be present and unique (maps to external service identifier).
   validates :service_id, presence: true, uniqueness: true
 
-  # `paid_sessions` (séances) and `free_sessions` (absences):
-  #   - Must be integers >= 0
-  #   - Are nil while the allocation is « à définir » (new kinds of service)
-  #   - Saving an allocation (an update) requires both
+  # `paid_sessions` (séances), `free_sessions` (absences) and `pay_category`:
+  #   - Counts must be integers >= 0
+  #   - All are nil while the allocation is « à définir » (new kinds of service)
+  #   - Saving an allocation (an update) requires all three
   validates :paid_sessions, :free_sessions,
             numericality: { greater_than_or_equal_to: 0, only_integer: true },
             allow_nil: true
-  validates :paid_sessions, :free_sessions, presence: true, on: :update
+  validates :paid_sessions, :free_sessions, :pay_category, presence: true, on: :update
 
   # -----------------------------------------
   # Scopes
   # -----------------------------------------
-  # Allocations an admin hasn't set yet (« à définir »).
-  scope :to_define, -> { where(paid_sessions: nil).or(where(free_sessions: nil)) }
+  # Allocations an admin hasn't set yet (« à définir »): a count or the pay
+  # category is missing.
+  scope :to_define, -> { where(paid_sessions: nil).or(where(free_sessions: nil)).or(where(pay_category: nil)) }
 
   # Name contains the query (ILIKE: any case, exact accents), or the DefID
   # is the query when it is a number.
@@ -45,14 +62,14 @@ class ServiceDefinition < ApplicationRecord
   # -----------------------------------------
   # Class Methods
   # -----------------------------------------
-  # Creates an « à définir » definition (nil/nil), named after the service, for
+  # Creates an « à définir » definition (no counts, no pay category), named after the service, for
   # each service type among these services that has none. Its services can't
   # be booked until an admin sets the allocation.
   def self.ensure_for!(fliip_services)
     by_type = fliip_services.reject { |s| s.service_id.blank? }.index_by(&:service_id)
     missing = by_type.keys - where(service_id: by_type.keys).pluck(:service_id)
     missing.each do |service_id|
-      create!(service_id: service_id, service_name: by_type[service_id].service_name, paid_sessions: nil, free_sessions: nil)
+      create!(service_id: service_id, service_name: by_type[service_id].service_name, paid_sessions: nil, free_sessions: nil, pay_category: nil)
     end
     missing.size
   end
@@ -77,14 +94,21 @@ class ServiceDefinition < ApplicationRecord
   # -----------------------------------------
   # Instance Methods
   # -----------------------------------------
-  # The allocation hasn't been set yet.
+  # The allocation hasn't been set yet: a count or the pay category is
+  # missing. Booking is refused until it is (Session#allocation_defined).
   def to_define?
-    paid_sessions.nil? || free_sessions.nil?
+    paid_sessions.nil? || free_sessions.nil? || pay_category.nil?
   end
 
   # Same, by the saved values (ignores values assigned but not saved).
   def to_define_in_database?
-    paid_sessions_in_database.nil? || free_sessions_in_database.nil?
+    paid_sessions_in_database.nil? || free_sessions_in_database.nil? || pay_category_in_database.nil?
+  end
+
+  # « Entraînement privé », « Semi-privé », « Services spéciaux », or nil
+  # while « à définir ».
+  def pay_category_label
+    PAY_CATEGORY_LABELS[pay_category]
   end
 
   # The family the Allocations page groups this kind of service under.

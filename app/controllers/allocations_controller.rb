@@ -1,7 +1,8 @@
 # Allocations (ServiceDefinition): the séances and absences allowed for each
-# kind of service. Kinds not set yet (« à définir ») wait in a queue on the
-# left and are saved together; the defined ones are read-only, grouped by
-# family, and change only in « Mode correction » (?corriger=1).
+# kind of service, and the pay category its séances count in. Kinds not set
+# yet (« à définir ») wait in a queue on the left and are saved together;
+# the defined ones are read-only, grouped by family, and change only in
+# « Mode correction » (?corriger=1).
 class AllocationsController < ApplicationController
   before_action :authenticate_user!
 
@@ -28,7 +29,7 @@ class AllocationsController < ApplicationController
     FliipService.preload_usage(@services)
   end
 
-  # Saves every allocation sent in `allocations[ID][paid_sessions|free_sessions]`
+  # Saves every allocation sent in `allocations[ID][paid_sessions|free_sessions|pay_category]`
   # in one transaction: all or nothing. A queue entry left blank stays
   # « à définir »; an unchanged allocation isn't written.
   def bulk_update

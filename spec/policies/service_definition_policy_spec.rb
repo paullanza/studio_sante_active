@@ -15,7 +15,7 @@ RSpec.describe ServiceDefinitionPolicy, type: :policy do
     end
   end
 
-  it "permits only the two counts" do
-    expect(described_class.new(user_for(:admin), definition).permitted_attributes).to eq(%i[paid_sessions free_sessions])
+  it "permits only the two counts and the pay category" do
+    expect(described_class.new(user_for(:admin), definition).permitted_attributes).to eq(%i[paid_sessions free_sessions pay_category])
   end
 end

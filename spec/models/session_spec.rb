@@ -69,6 +69,14 @@ RSpec.describe Session, type: :model do
       expect(session.errors[:base]).to contain_exactly("L'allocation de ce service est à définir.")
     end
 
+    it "rejects a service whose allocation has no pay category" do
+      definition.update_columns(pay_category: nil)
+      session = build_session(present: false)
+
+      expect(session).not_to be_valid
+      expect(session.errors[:base]).to contain_exactly("L'allocation de ce service est à définir.")
+    end
+
     it "rejects a service with no allocation at all" do
       session = build(:session, fliip_service: create(:fliip_service, :without_definition), user: staff)
 

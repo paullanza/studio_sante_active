@@ -14,9 +14,11 @@
       <% if correcting %>
         <span class="alloc-line__num"><%= render "count_input", definition: definition, attribute: :paid_sessions, label: "Séances, #{name}" %></span>
         <span class="alloc-line__num"><%= render "count_input", definition: definition, attribute: :free_sessions, label: "Absences, #{name}" %></span>
+        <span class="alloc-line__category"><%= render "category_select", definition: definition, label: "Catégorie de paie, #{name}" %></span>
       <% else %>
         <span class="alloc-line__num numeric"><%= definition.paid_sessions %></span>
         <span class="alloc-line__num numeric"><%= definition.free_sessions %></span>
+        <span class="alloc-line__category text-muted text-small"><%= definition.pay_category_label %></span>
       <% end %>
       <span class="alloc-line__num numeric <%= 'text-muted' if active.zero? %>"><%= active %></span>
       <%= render "errors", definition: definition %>

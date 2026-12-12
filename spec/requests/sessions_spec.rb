@@ -108,12 +108,32 @@ RSpec.describe "Sessions", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    it "refuses a service whose allocation is « à définir »" do
+    it "refuses a service whose allocation is « à définir » and tells an employee to contact an admin" do
       service.service_definition.update_columns(paid_sessions: nil, free_sessions: nil)
       sign_in employee
 
       expect { post sessions_path, params: session_params }.not_to change(Session, :count)
       expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("est à définir. Contactez un administrateur.")
+    end
+
+    it "refuses a service whose allocation has no pay category and tells a manager to contact an admin" do
+      service.service_definition.update_columns(pay_category: nil)
+      sign_in create(:user, :manager)
+
+      expect { post sessions_path, params: session_params(user_id: employee.id) }.not_to change(Session, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("est à définir. Contactez un administrateur.")
+    end
+
+    it "gives an admin the plain « à définir » refusal" do
+      service.service_definition.update_columns(pay_category: nil)
+      sign_in create(:user, :admin)
+
+      expect { post sessions_path, params: session_params(user_id: employee.id) }.not_to change(Session, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("est à définir.")
+      expect(response.body).not_to include("Contactez un administrateur")
     end
 
     it "re-renders the form with an error when the service is missing from Fliip" do

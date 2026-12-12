@@ -50,10 +50,26 @@ RSpec.describe "Allocations", type: :request do
         expect(response.body).not_to include(%(name="allocations[#{defined.id}][paid_sessions]"))
       end
 
+      it "shows each allocation's pay category, with a select in the queue" do
+        get allocations_path
+
+        expect(response.body).to include(%(name="allocations[#{to_define.id}][pay_category]"), "Entraînement privé")
+        expect(response.body).not_to include(%(name="allocations[#{defined.id}][pay_category]"))
+      end
+
+      it "puts an allocation with counts but no pay category in the queue" do
+        defined.update_columns(pay_category: nil)
+
+        get allocations_path
+
+        expect(response.body).to include("À définir (3)", "Définies (0)")
+      end
+
       it "turns the defined allocations into inputs in « Mode correction »" do
         get allocations_path(corriger: 1)
 
         expect(response.body).to include(%(name="allocations[#{defined.id}][paid_sessions]"), "Enregistrer les corrections")
+        expect(response.body).to include(%(name="allocations[#{defined.id}][pay_category]"))
       end
 
       it "searches by name or DefID" do
@@ -86,6 +102,24 @@ RSpec.describe "Allocations", type: :request do
         expect(other_to_define.reload).to be_to_define
       end
 
+      it "saves the pay category chosen with the counts" do
+        other_to_define.update_columns(pay_category: nil)
+
+        bulk({ other_to_define.id => { paid_sessions: "10", free_sessions: "0", pay_category: "services_speciaux" } }, mode: "queue")
+
+        expect(other_to_define.reload).to have_attributes(paid_sessions: 10, free_sessions: 0, pay_category: "services_speciaux")
+        expect(other_to_define).not_to be_to_define
+      end
+
+      it "saves nothing and answers 422 when the pay category is left « À définir »" do
+        other_to_define.update_columns(pay_category: nil)
+
+        bulk({ other_to_define.id => { paid_sessions: "10", free_sessions: "0", pay_category: "" } }, mode: "queue")
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(other_to_define.reload).to be_to_define
+      end
+
       it "says so when nothing was filled in" do
         bulk({ to_define.id => { paid_sessions: "", free_sessions: "" } }, mode: "queue", q: "pilates")
 
@@ -104,6 +138,20 @@ RSpec.describe "Allocations", type: :request do
 
         expect(defined.reload.paid_sessions).to eq(52)
         expect(flash[:notice]).to eq("1 correction enregistrée.")
+      end
+
+      it "changes the pay category of a defined allocation" do
+        bulk({ defined.id => { paid_sessions: "48", free_sessions: "2", pay_category: "semi_prive" } }, mode: "correction")
+
+        expect(defined.reload.pay_category).to eq("semi_prive")
+        expect(flash[:notice]).to eq("1 correction enregistrée.")
+      end
+
+      it "refuses an unknown pay category and answers 422" do
+        bulk({ defined.id => { paid_sessions: "48", free_sessions: "2", pay_category: "admin" } }, mode: "correction")
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(defined.reload.pay_category).to eq("entrainement_prive")
       end
 
       it "refuses to blank a defined allocation, stays in correction mode and answers 422" do
@@ -129,7 +177,7 @@ RSpec.describe "Allocations", type: :request do
 
         get allocation_path(defined)
 
-        expect(response.body).to include("Ysolde Brisebois", "service actif sur 2")
+        expect(response.body).to include("Ysolde Brisebois", "service actif sur 2", "Entraînement privé", "catégorie de paie")
         expect(response.body).to include(ERB::Util.html_escape(allocations_path(q: defined.service_id, corriger: 1)))
       end
     end

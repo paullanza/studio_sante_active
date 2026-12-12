@@ -84,7 +84,7 @@ Packages are vendored into `vendor/javascript` and pinned in `config/importmap.r
 | `FliipUser` | A client or Fliip staff record, copied from Fliip. |
 | `FliipContract` | A client's membership contract, copied from Fliip. |
 | `FliipService` | A service a client purchased, copied from Fliip. |
-| `ServiceDefinition` | Local allowance (paid and free sessions) per Fliip service type. |
+| `ServiceDefinition` | Local allowance (paid and free sessions) and pay category per Fliip service type. |
 | `Session` | A booked training session for a client and a service. |
 | `Consultation` | A consultation, optionally linked to a client and a service. |
 | `ServiceUsageAdjustment` | A manual correction to a service's usage or bonus sessions. |

@@ -11,7 +11,7 @@
     <span class="service-option__mark" aria-hidden="true"></span>
     <span class="service-option__body">
       <span class="service-option__name"><%= service.service_name.presence || "Service" %></span>
-      <span class="service-option__reason"><%= reason %></span>
+      <span class="service-option__reason"><%= booking_block_label(service) %></span>
     </span>
   </div>
 <% else %>

@@ -50,6 +50,14 @@
   border-color: var(--field-invalid-border);
 }
 
+// The same box as a select (the pay category): wider, text left.
+.cell-input--select {
+  width: auto;
+  min-width: 190px;
+  padding-right: 4px;
+  text-align: left;
+}
+
 .allocation-errors {
   margin: 0;
   color: var(--danger);
@@ -159,6 +167,13 @@
   margin-left: 8px;
 }
 
+.queue-item__category {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
 // ---- Defined, by family ----
 .alloc-defined {
   display: flex;
@@ -242,6 +257,19 @@
   text-align: right;
 }
 
+// The pay category sits under the name, on the line's second row.
+.alloc-line__category {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  margin-top: -4px;
+  padding-bottom: 6px;
+}
+
+.alloc-line .cell-input--select {
+  width: auto;
+  height: 30px;
+}
+
 .alloc-line .cell-input {
   width: 54px;
   height: 30px;
@@ -250,6 +278,11 @@
 .alloc-line .allocation-errors {
   grid-column: 1 / -1;
   padding-bottom: 6px;
+}
+
+// The Allocation page's figures: séances, absences, pay category, services.
+.stats--allocation {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .alloc-fixbar {
@@ -290,6 +323,10 @@
 
   .alloc-line {
     grid-template-columns: 44px minmax(0, 1fr) 58px 58px 40px;
+  }
+
+  .stats--allocation {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

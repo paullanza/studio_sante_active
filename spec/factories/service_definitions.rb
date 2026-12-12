@@ -4,5 +4,6 @@ FactoryBot.define do
     service_name  { "Entraînement privé" }
     paid_sessions { 10 }
     free_sessions { 2 }
+    pay_category  { :entrainement_prive }
   end
 end

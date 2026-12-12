@@ -71,7 +71,7 @@
   </section>
 
   <% if service.booking_blocked? %>
-    <p class="service-page__blocked text-muted"><%= service.booking_block_reason %></p>
+    <p class="service-page__blocked text-muted"><%= booking_block_label(service) %></p>
   <% else %>
     <%= link_to new_seance_path(fliip_user_id: service.fliip_user_id, fliip_service_id: service.id), class: "btn btn--primary btn--block" do %>
       <%= safe_join([ "Saisir une séance", button_arrow ]) %>

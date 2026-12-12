@@ -1,4 +1,15 @@
 module FliipServicesHelper
+  # Why a service can't be booked (FliipService#booking_block_reason), as the
+  # viewer reads it: someone who can't set allocations is told to contact an
+  # admin when the allocation is « à définir ».
+  def booking_block_label(service)
+    reason = service.booking_block_reason
+    return reason unless reason == FliipService::ALLOCATION_TO_DEFINE_REASON
+    return reason if policy(ServiceDefinition).bulk_update?
+
+    "#{reason} : contactez un administrateur"
+  end
+
   # One thin service bar (docs/ui.md « Progress bars »), the label above it.
   # Without `aside` the label row reads « Temps … 42 % »; with it, « Temps · 42 % »
   # on the left and the aside (« 120 jours restants ») on the right.

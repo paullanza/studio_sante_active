@@ -1,0 +1,11 @@
+<%# The pay category of an allocation in a bulk form: allocations[ID][pay_category].
+    Blank is « À définir ». Locals: definition, label (accessible name). %>
+<% input_id = "allocation_#{definition.id}_pay_category" %>
+<% error = definition.errors[:pay_category].first %>
+<% choices = ServiceDefinition::PAY_CATEGORY_LABELS.map { |value, text| [ text, value ] } %>
+<%= select_tag "allocations[#{definition.id}][pay_category]",
+      options_for_select(choices, definition.pay_category),
+      include_blank: "À définir", id: input_id,
+      class: class_names("cell-input", "cell-input--select", "cell-input--invalid" => error),
+      aria: { label: label, invalid: ("true" if error), describedby: ("allocation_#{definition.id}_errors" if definition.errors.any?) },
+      data: { original: definition.attribute_in_database(:pay_category).to_s, action: "change->allocations#track" } %>

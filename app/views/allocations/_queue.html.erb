@@ -3,7 +3,7 @@
 <section class="alloc-queue" aria-labelledby="a-definir">
   <header class="alloc-queue__head">
     <h2 id="a-definir">À définir (<%= definitions.size %>)</h2>
-    <p class="text-muted text-small">Leurs services ne peuvent pas être réservés tant que l'allocation n'est pas définie. Une ligne laissée vide reste à définir.</p>
+    <p class="text-muted text-small">Leurs services ne peuvent pas être réservés tant que les séances, les absences et la catégorie de paie ne sont pas définies. Une ligne laissée vide reste à définir.</p>
   </header>
 
   <% if definitions.any? %>
@@ -31,6 +31,10 @@
               <%= render "count_input", definition: definition, attribute: :paid_sessions, label: "Séances, #{name}" %>
               <label class="queue-item__pair" for="allocation_<%= definition.id %>_free_sessions">Absences</label>
               <%= render "count_input", definition: definition, attribute: :free_sessions, label: "Absences, #{name}" %>
+            </span>
+            <span class="queue-item__category">
+              <label class="queue-item__pair" for="allocation_<%= definition.id %>_pay_category">Catégorie de paie</label>
+              <%= render "category_select", definition: definition, label: "Catégorie de paie, #{name}" %>
             </span>
             <%= render "errors", definition: definition %>
           </li>

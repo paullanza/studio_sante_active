@@ -355,10 +355,12 @@ class FliipService < ApplicationRecord
     missing_from_fliip? || fliip_user&.missing_from_fliip? || false
   end
 
+  ALLOCATION_TO_DEFINE_REASON = "Allocation à définir".freeze
+
   def booking_block_reason(reference_date = Date.current)
     return "Retiré de Fliip" if removed_from_fliip?
     return "Annulé" if cancelled?
-    return "Allocation à définir" if allocation_to_define?
+    return ALLOCATION_TO_DEFINE_REASON if allocation_to_define?
     return "Commence dans plus de 30 jours" if starts_too_far_in_future?(reference_date)
     return "Terminé il y a plus de 30 jours" if ended_too_long_ago?(reference_date)
     return "Toutes les séances utilisées" if fully_used?

@@ -25,7 +25,7 @@
       <% end %>
     </div>
     <span class="text-muted text-small numeric">DefID <%= @definition.service_id %></span>
-    <div class="stats">
+    <div class="stats stats--allocation">
       <div class="stat">
         <span class="stat__value"><%= @definition.paid_sessions.nil? ? "—" : format_count(@definition.paid_sessions) %></span>
         <span class="stat__label">séances</span>
@@ -33,6 +33,10 @@
       <div class="stat">
         <span class="stat__value"><%= @definition.free_sessions.nil? ? "—" : format_count(@definition.free_sessions) %></span>
         <span class="stat__label">absences</span>
+      </div>
+      <div class="stat">
+        <span class="stat__value"><%= @definition.pay_category_label || "À définir" %></span>
+        <span class="stat__label">catégorie de paie</span>
       </div>
       <div class="stat">
         <span class="stat__value"><%= @active_count %></span>

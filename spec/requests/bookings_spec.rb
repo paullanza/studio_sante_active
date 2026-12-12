@@ -18,6 +18,30 @@ RSpec.describe "Bookings", type: :request do
       end
     end
 
+    context "with a client whose service's allocation is « à définir »" do
+      let(:client) { create(:fliip_user) }
+
+      before { create(:fliip_service, fliip_user: client, service_definition: create(:service_definition, pay_category: nil)) }
+
+      def reasons
+        Nokogiri::HTML(response.body).css(".service-option--blocked .service-option__reason").map(&:text)
+      end
+
+      it "tells a manager to contact an admin" do
+        sign_in create(:user, :manager)
+        get new_seance_path(fliip_user_id: client.id)
+
+        expect(reasons).to eq([ "Allocation à définir : contactez un administrateur" ])
+      end
+
+      it "gives an admin the plain reason" do
+        sign_in create(:user, :admin)
+        get new_seance_path(fliip_user_id: client.id)
+
+        expect(reasons).to eq([ "Allocation à définir" ])
+      end
+    end
+
     context "with a client chosen" do
       let(:client) { create(:fliip_user) }
 
@@ -52,7 +76,7 @@ RSpec.describe "Bookings", type: :request do
         expect(service_radio(to_define)).to be_nil
         expect(service_radio(zero)).to be_nil
         reasons = Nokogiri::HTML(response.body).css(".service-option--blocked .service-option__reason").map(&:text)
-        expect(reasons).to contain_exactly("Allocation à définir", "Toutes les séances utilisées")
+        expect(reasons).to contain_exactly("Allocation à définir : contactez un administrateur", "Toutes les séances utilisées")
       end
 
       it "preselects the service from fliip_service_id" do
