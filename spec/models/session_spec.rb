@@ -452,4 +452,40 @@ RSpec.describe Session, type: :model do
       expect(build_session(duration: 1.5).duration_short).to eq("1 h 30")
     end
   end
+
+  describe "semi-privé services" do
+    let(:semi_prive) { create(:service_definition, :semi_prive) }
+    let(:semi_prive_service) { create(:fliip_service, service_definition: semi_prive) }
+
+    it "refuses a single séance on a semi-privé service, outside a group" do
+      session = build(:session, fliip_service: semi_prive_service, user: staff)
+
+      expect(session).not_to be_valid
+      expect(session.errors[:base]).to include(Session::SEMI_PRIVE_ALONE_MESSAGE)
+    end
+
+    it "books a single séance on a semi-privé service when groups aren't required (timesheet switch off)" do
+      session = build(:session, fliip_service: semi_prive_service, user: staff)
+      session.semi_prive_group_required = false
+
+      expect(session).to be_valid
+    end
+
+    it "keeps semi-privé séances logged before groups editable one at a time" do
+      # Logged one client at a time, before the allocation was semi-privé.
+      session = create(:session, fliip_service: service, user: staff)
+      definition.update!(pay_category: :semi_prive)
+
+      session.note = "Modifiée"
+      expect(session.save).to be(true)
+      expect(session.semi_prive_group).to be_nil
+    end
+
+    it "is bookable in a group" do
+      group = create(:semi_prive_group, size: 2)
+
+      expect(group.sessions).to all(be_persisted)
+      expect(group.sessions.map(&:semi_prive_group)).to all(eq(group))
+    end
+  end
 end

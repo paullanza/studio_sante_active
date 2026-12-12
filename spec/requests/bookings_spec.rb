@@ -196,4 +196,94 @@ RSpec.describe "Bookings", type: :request do
       expect(response.body).not_to include("Moi (")
     end
   end
+
+  describe "semi-privé" do
+    let(:semi_prive) { create(:service_definition, :semi_prive) }
+    let(:client)     { create(:fliip_user) }
+    let!(:semi_prive_service) { create(:fliip_service, fliip_user: client, service_definition: semi_prive, service_name: "Ent. semi-privé") }
+
+    before do
+      FeatureSwitch.turn_on!(:timesheet)
+      sign_in create(:user)
+    end
+
+    it "opens the other clients' rows when the chosen service is semi-privé" do
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: semi_prive_service.id)
+
+      section = Nokogiri::HTML(response.body).at_css("fieldset.semi-prive")
+      expect(section["hidden"]).to be_nil
+      expect(section.css("turbo-frame#semi_prive_member_1")).to be_present
+    end
+
+    it "stacks the other clients' rows in the client block, right under the first client and their services" do
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: semi_prive_service.id)
+
+      block = Nokogiri::HTML(response.body).at_css("section.client-group")
+      expect(block.children.css(".client-group__member, fieldset.semi-prive").map { |el| el.name }.first(2)).to eq(%w[div fieldset])
+      expect(block.at_css(".client-group__member .chosen-client")["data-client-name"]).to eq(client.full_name)
+      expect(block.at_css("fieldset.semi-prive button.semi-prive__add")).to be_present
+    end
+
+    it "lists the first client with their service and outcome in the Récapitulatif" do
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: semi_prive_service.id)
+
+      page = Nokogiri::HTML(response.body)
+      lines = page.css(".ticket-clients li.ticket-client").map { |li| li["data-dialog-line"] }
+      expect(lines).to eq([ "#{client.full_name} · Ent. semi-privé · Présent·e" ])
+      expect(page.at_css("button[form=seance_form]").text).to include("Enregistrer le semi-privé")
+    end
+
+    it "keeps the rows closed for another service" do
+      private_service = create(:fliip_service, fliip_user: client)
+
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: private_service.id)
+
+      expect(Nokogiri::HTML(response.body).at_css("fieldset.semi-prive")["hidden"]).not_to be_nil
+    end
+
+    describe "GET /seances/semi-prive/client" do
+      it "offers a client search in an empty row" do
+        get semi_prive_member_path(index: 2)
+
+        frame = Nokogiri::HTML(response.body).at_css("turbo-frame#semi_prive_member_2")
+        expect(frame.css("input[type=search]")).to be_present
+      end
+
+      it "lists only the chosen client's semi-privé services" do
+        create(:fliip_service, fliip_user: client, service_name: "Ent. privé")
+
+        get semi_prive_member_path(index: 1, fliip_user_id: client.id)
+
+        frame = Nokogiri::HTML(response.body).at_css("turbo-frame#semi_prive_member_1")
+        expect(frame.at_css("input[name='semi_prive[members][1][fliip_user_id]']")["value"]).to eq(client.id.to_s)
+        radios = frame.css("input[name='semi_prive[members][1][fliip_service_id]']")
+        expect(radios.map { |r| r["value"] }).to eq([ semi_prive_service.id.to_s ])
+        expect(radios.first["checked"]).to eq("checked")
+      end
+    end
+  end
+
+  describe "semi-privé with the timesheet switch off" do
+    let(:client) { create(:fliip_user) }
+    let!(:semi_prive_service) { create(:fliip_service, fliip_user: client, service_definition: create(:service_definition, :semi_prive)) }
+
+    it "books a semi-privé service as a single séance for an employee: no group block" do
+      sign_in create(:user)
+
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: semi_prive_service.id)
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("fieldset.semi-prive")).to be_nil
+      expect(page.at_css(".ticket__group")).to be_nil
+      expect(page.at_css("#session_fliip_service_id_#{semi_prive_service.id}")["data-semi-prive"]).to eq("false")
+    end
+
+    it "keeps the group for an admin" do
+      sign_in create(:user, :admin)
+
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: semi_prive_service.id)
+
+      expect(Nokogiri::HTML(response.body).at_css("fieldset.semi-prive")["hidden"]).to be_nil
+    end
+  end
 end

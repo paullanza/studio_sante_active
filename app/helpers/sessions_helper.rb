@@ -72,6 +72,26 @@ module SessionsHelper
     }
   end
 
+  SEMI_PRIVE_SUBMIT_LABEL = "Enregistrer le semi-privé".freeze
+
+  # One client of a semi-privé in the ticket and the confirmation dialog:
+  # their name, service and outcome from that service's own counts, as
+  # semi_prive_controller.js writes them in the browser. `service` may be nil
+  # (not chosen yet).
+  def semi_prive_ticket_line(name, service, present:, duration:)
+    preview = seance_outcome_preview(Session.new(fliip_service: service, present: present, duration: duration))
+    detail =
+      if preview[:none_left] then "Plus de séances disponibles sur ce service."
+      elsif preview[:outcome] == :absence then absence_use_line(preview[:duration], preview[:absences_after])
+      elsif preview[:outcome] == :moins24 then "Aucune absence restante : séance déduite (-24h)."
+      end
+    {
+      name: name, service_name: service&.service_name.presence || (service ? "Service" : "Service à choisir"),
+      outcome: preview[:outcome], label: Session::OUTCOME_LABELS[preview[:outcome]] || "—",
+      detail: detail, none_left: preview[:none_left]
+    }
+  end
+
   # [absences left, paid séances left] for the preview. With the allocation
   # still « à définir » there are no absences and no paid limit (the model
   # charges the séance and skips the quota check).
@@ -135,6 +155,11 @@ module SessionsHelper
 
   def sessions_modal_moins24_body
     "Aucune absence restante : cette séance sera enregistrée comme -24h et déduite du forfait."
+  end
+
+  # A semi-privé marked absent: every client, each with their outcome, follows.
+  def sessions_modal_group_absence_body
+    "Personne n'est venu : chaque client·e est enregistré·e selon son service."
   end
 
   def sessions_modal_absence_confirm_label

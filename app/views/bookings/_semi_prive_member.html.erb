@@ -1,0 +1,62 @@
+<%# One of a semi-privé's other clients on Saisir, in its own Turbo Frame
+    (BookingsController#member loads it again when a client is picked or
+    changed): the client search, or the chosen client and their semi-privé
+    services. It sits inside #seance_form, so its inputs submit with the séance.
+    Locals: row (BookingPage::SemiPriveRow). %>
+<% frame = "semi_prive_member_#{row.index}" %>
+<%= turbo_frame_tag frame, class: "semi-prive-member" do %>
+  <div class="semi-prive-member__head">
+    <h3 class="semi-prive-member__title">Client·e <%= row.index + 1 %></h3>
+    <% if row.index > 1 %>
+      <button type="button" class="btn btn--ghost btn--small" data-action="semi-prive#remove">Retirer</button>
+    <% end %>
+  </div>
+
+  <% if row.errors.any? %>
+    <div class="flash flash--alert" role="alert">
+      <ul class="flash__message flash__list"><% row.errors.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+
+  <% if row.client %>
+    <div class="card chosen-client">
+      <%= client_avatar(row.client) %>
+      <div class="chosen-client__who">
+        <%= link_to row.client.full_name.presence || "—", fliip_user_path(row.client), class: "client-name chosen-client__name", data: { turbo_frame: "_top" } %>
+        <span class="text-muted text-small numeric">ID <%= row.client.id %> · FliipUserID <%= row.client.remote_id %></span>
+      </div>
+      <% if row.client.missing_from_fliip? %><span class="badge badge--retire">Retiré de Fliip</span><% end %>
+      <%= link_to "Changer", semi_prive_member_path(index: row.index), class: "btn btn--secondary btn--small chosen-client__change" %>
+    </div>
+    <%= hidden_field_tag "semi_prive[members][#{row.index}][fliip_user_id]", row.client.id, id: nil,
+          data: { client_name: row.client.full_name } %>
+
+    <% if row.services.any? %>
+      <div class="service-options" role="radiogroup" aria-label="Service semi-privé de <%= row.client.full_name %>">
+        <% row.services.each do |service| %>
+          <%= render "bookings/service_option", service: service, checked: service.id == row.chosen_service_id,
+                name: "semi_prive[members][#{row.index}][fliip_service_id]", id: "semi_prive_member_#{row.index}_service_#{service.id}" %>
+        <% end %>
+      </div>
+    <% else %>
+      <p class="empty-state">Aucun service semi-privé pour ce·tte client·e.</p>
+    <% end %>
+  <% else %>
+    <div class="client-picker" data-controller="client-search"
+         data-client-search-url-value="<%= suggest_fliip_users_path(member: row.index) %>"
+         data-client-search-frame-value="<%= frame %>_suggestions"
+         data-action="focusout->client-search#leave keydown.esc->client-search#clear">
+      <div class="field field--compact">
+        <label class="field__box" for="<%= frame %>_search">
+          <span class="field__icon"><%= icon_svg(LayoutHelper::NAV_ICONS["clients"], size: 20) %></span>
+          <span class="field__label visually-hidden">Client·e <%= row.index + 1 %></span>
+          <input id="<%= frame %>_search" type="search" class="field__input" autocomplete="off"
+                 placeholder="Nom, courriel ou téléphone"
+                 data-client-search-target="input"
+                 data-action="input->client-search#search keydown.enter->client-search#pickFirst">
+        </label>
+      </div>
+      <%= turbo_frame_tag "#{frame}_suggestions", class: "client-picker__suggestions" %>
+    </div>
+  <% end %>
+<% end %>

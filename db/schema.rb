@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_174713) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_174731) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
@@ -137,6 +137,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_174713) do
     t.index ["remote_id"], name: "index_fliip_users_on_remote_id", unique: true
   end
 
+  create_table "semi_prive_groups", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
   create_table "service_definitions", force: :cascade do |t|
     t.integer "service_id"
     t.string "service_name"
@@ -176,11 +181,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_174713) do
     t.datetime "updated_at", null: false
     t.datetime "occurred_at"
     t.bigint "confirmed_by_id"
+    t.bigint "semi_prive_group_id"
     t.index ["confirmed_by_id"], name: "index_sessions_on_confirmed_by_id"
     t.index ["created_by_id"], name: "index_sessions_on_created_by_id"
     t.index ["fliip_service_id"], name: "index_sessions_on_fliip_service_id"
     t.index ["fliip_user_id"], name: "index_sessions_on_fliip_user_id"
     t.index ["occurred_at"], name: "index_sessions_on_occurred_at"
+    t.index ["semi_prive_group_id"], name: "index_sessions_on_semi_prive_group_id"
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
@@ -356,6 +363,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_174713) do
   add_foreign_key "service_usage_adjustments", "users", column: "created_by_id"
   add_foreign_key "sessions", "fliip_services"
   add_foreign_key "sessions", "fliip_users"
+  add_foreign_key "sessions", "semi_prive_groups"
   add_foreign_key "sessions", "users"
   add_foreign_key "sessions", "users", column: "confirmed_by_id"
   add_foreign_key "sessions", "users", column: "created_by_id"

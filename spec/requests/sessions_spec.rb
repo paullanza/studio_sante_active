@@ -145,6 +145,122 @@ RSpec.describe "Sessions", type: :request do
     end
   end
 
+  describe "POST /sessions with a semi-privé service" do
+    let(:semi_prive) { create(:service_definition, :semi_prive, paid_sessions: 10, free_sessions: 1) }
+    let(:services)   { create_list(:fliip_service, 3, service_definition: semi_prive) }
+
+    def group_params(members, **overrides)
+      first = services.first
+      {
+        session: { fliip_user_id: first.fliip_user_id, fliip_service_id: first.id, date: Date.current.iso8601,
+                   time: "10:00", present: "1", duration: "0.5", note: "Groupe" }.merge(overrides),
+        semi_prive: { members: members.each_with_index.to_h { |service, i| [ (i + 1).to_s, { fliip_user_id: service.fliip_user_id, fliip_service_id: service.id } ] } }
+      }
+    end
+
+    before do
+      FeatureSwitch.turn_on!(:timesheet)
+      sign_in employee
+    end
+
+    it "saves one semi-privé group with a séance per client, sharing time, duration and presence" do
+      expect { post sessions_path, params: group_params(services.drop(1)) }.to change(Session, :count).by(3)
+
+      group = SemiPriveGroup.last
+      expect(group.sessions.map(&:fliip_service_id)).to match_array(services.map(&:id))
+      expect(group.sessions.map { |s| [ s.user_id, s.occurred_at, s.duration, s.present ] }.uniq)
+        .to eq([ [ employee.id, Time.zone.local(Date.current.year, Date.current.month, Date.current.day, 10, 0), 0.5, true ] ])
+      expect(response).to redirect_to(new_seance_path)
+      expect(flash[:notice]).to eq("Semi-privé enregistré : 3 séances.")
+    end
+
+    it "chooses each séance's outcome from its own service when the group is absent" do
+      create(:service_usage_adjustment, fliip_service: services.second, kind: :free_used, amount: 1)
+
+      post sessions_path, params: group_params(services.drop(1).first(1), present: "0", duration: "1.0")
+
+      expect(SemiPriveGroup.last.sessions.to_h { |s| [ s.fliip_service_id, s.outcome ] })
+        .to eq(services.first.id => :absence, services.second.id => :moins24)
+    end
+
+    it "refuses a semi-privé service booked alone" do
+      expect { post sessions_path, params: group_params([]) }.not_to change(Session, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      # Group errors sit at the top of the client block.
+      expect(Nokogiri::HTML(response.body).at_css("section.client-group > .flash").text).to include(SemiPriveGroup::SIZE_MESSAGE)
+    end
+
+    it "saves nothing when one client's séance fails, and shows the error on that client's row" do
+      create(:service_usage_adjustment, fliip_service: services.third, kind: :paid_used, amount: 10)
+
+      expect { post sessions_path, params: group_params(services.drop(1)) }.not_to change(Session, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("turbo-frame#semi_prive_member_2 .flash").text).to include("Aucune séance payante disponible pour ce service.")
+      expect(page.at_css("turbo-frame#semi_prive_member_1 .flash")).to be_nil
+      # The rows come back with their clients chosen.
+      expect(page.at_css("input[name='semi_prive[members][2][fliip_user_id]']")["value"]).to eq(services.third.fliip_user_id.to_s)
+    end
+
+    it "shows the first client's error in their own block" do
+      create(:service_usage_adjustment, fliip_service: services.first, kind: :paid_used, amount: 10)
+
+      post sessions_path, params: group_params(services.drop(1))
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css(".client-group__member .flash").text).to include("Aucune séance payante disponible pour ce service.")
+      expect(page.at_css("section.client-group > .flash")).to be_nil
+    end
+
+    it "lists every client with their service and outcome in the Récapitulatif when the save fails" do
+      create(:service_usage_adjustment, fliip_service: services.second, kind: :free_used, amount: 1)
+      services.third.update!(missing_from_fliip_at: 1.day.ago)
+
+      post sessions_path, params: group_params(services.drop(1), present: "0", duration: "1.0")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      lines = Nokogiri::HTML(response.body).css(".ticket-clients li.ticket-client").map { |li| li["data-dialog-line"] }
+      names = services.map { |s| s.fliip_user.full_name }
+      expect(lines).to eq([
+        "#{names[0]} · #{services[0].service_name} · Absence",
+        "#{names[1]} · #{services[1].service_name} · -24h",
+        "#{names[2]} · #{services[2].service_name} · Absence"
+      ])
+    end
+  end
+
+  describe "POST /sessions with a semi-privé service, timesheet switch off" do
+    let(:services) { create_list(:fliip_service, 2, service_definition: create(:service_definition, :semi_prive)) }
+
+    def single_params(service, members: [])
+      {
+        session: { fliip_user_id: service.fliip_user_id, fliip_service_id: service.id, date: Date.current.iso8601, time: "10:00", present: "1" },
+        semi_prive: { members: members.each_with_index.to_h { |m, i| [ (i + 1).to_s, { fliip_user_id: m.fliip_user_id, fliip_service_id: m.id } ] } }
+      }
+    end
+
+    it "saves a single séance for an employee, outside any group, as before" do
+      sign_in employee
+
+      expect { post sessions_path, params: single_params(services.first, members: [ services.second ]) }.to change(Session, :count).by(1)
+
+      expect(Session.last).to have_attributes(fliip_service_id: services.first.id, semi_prive_group_id: nil)
+      expect(SemiPriveGroup.count).to eq(0)
+      expect(flash[:notice]).to eq("Séance enregistrée.")
+    end
+
+    it "still asks an admin for a group" do
+      sign_in create(:user, :admin)
+
+      expect { post sessions_path, params: single_params(services.first) }.not_to change(Session, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+
+      expect { post sessions_path, params: single_params(services.first, members: [ services.second ]) }.to change(SemiPriveGroup, :count).by(1)
+    end
+  end
+
   describe "PATCH /sessions/:id and DELETE /sessions/:id" do
     let!(:session_record) { create(:session, fliip_service: service, user: employee, note: "original") }
 

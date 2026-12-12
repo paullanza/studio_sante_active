@@ -287,6 +287,12 @@ class FliipService < ApplicationRecord
     service_definition.nil? || service_definition.to_define?
   end
 
+  # Its allocation's pay category is Semi-privé: séances on it are booked
+  # only as a semi-privé group (SemiPriveGroup).
+  def semi_prive?
+    service_definition&.semi_prive? || false
+  end
+
   def time_range_label
     return "—" if start_date.blank? || expire_date.blank?
     "#{start_date.strftime('%d/%m/%Y')} – #{expire_date.strftime('%d/%m/%Y')}"

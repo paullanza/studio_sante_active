@@ -1,10 +1,21 @@
 <%# The séance's ticket: what will be saved, its outcome, and the gold button
     (it submits #seance_form). form_summary_controller.js and
-    seance_outcome_controller.js keep it in step with the form. %>
+    seance_outcome_controller.js keep it in step with the form. For a
+    semi-privé, every client with their service and outcome replaces the one
+    client's lines (semi_prive_controller.js). %>
 <% preview = seance_outcome_preview(@session) %>
 <% date = params.dig(:session, :date).presence || @session.occurred_at&.to_date&.iso8601 || Time.zone.today.iso8601 %>
 <% time = params.dig(:session, :time).presence || @session.occurred_at&.strftime("%H:%M") || default_time_slot_str %>
 <% service = @services.find { |s| s.id == @session.fliip_service_id } %>
+<% group_lines =
+     if @semi_prive_active
+       members = @semi_prive_rows.select { |row| row.client && row.index <= @semi_prive_shown }
+       [ [ @client.full_name, service ], *members.map { |row| [ row.client.full_name, row.chosen_service ] } ].map do |name, chosen|
+         semi_prive_ticket_line(name, chosen, present: @session.present, duration: @session.duration)
+       end
+     else
+       []
+     end %>
 <aside class="ticket" aria-labelledby="ticket-title">
   <h2 class="ticket__title" id="ticket-title">Récapitulatif</h2>
   <p class="ticket__when">
@@ -12,9 +23,11 @@
     <span data-form-summary-target="output" data-summary-time="session_time" data-summary-radio="session[duration]"><%= ticket_time(time) %> · <%= @session.duration_short %></span>
   </p>
   <dl class="ticket__facts">
-    <dt>Client·e</dt><dd><%= @client.full_name %></dd>
-    <dt>Service</dt>
-    <dd data-form-summary-target="output" data-summary-radio="session[fliip_service_id]" data-summary-empty="À choisir"><%= service&.service_name.presence || "À choisir" %></dd>
+    <div class="ticket__facts-row" data-semi-prive-target="single" <%= "hidden" if @semi_prive_active %>>
+      <dt>Client·e</dt><dd><%= @client.full_name %></dd>
+      <dt>Service</dt>
+      <dd data-form-summary-target="output" data-summary-radio="session[fliip_service_id]" data-summary-empty="À choisir"><%= service&.service_name.presence || "À choisir" %></dd>
+    </div>
     <dt>Entraîneur·e</dt>
     <% if @staff.any? %>
       <dd data-form-summary-target="output" data-summary-select="session_user_id"><%= @session.user&.full_name || (@owner_required ? "À choisir" : "Moi") %></dd>
@@ -24,26 +37,38 @@
   </dl>
   <hr class="ticket__rule">
 
-  <div class="ticket__outcome" aria-live="polite">
-    <span class="text-muted">Enregistrée comme</span>
-    <span class="badge <%= SessionsHelper::OUTCOME_BADGE_CLASSES.fetch(preview[:outcome], "badge--neutral") %>"
-          data-seance-outcome-target="badge"><%= Session::OUTCOME_LABELS.fetch(preview[:outcome], "Choisissez un service") %></span>
-  </div>
-  <p class="seance-outcome__absence" data-seance-outcome-target="absenceLine" <%= "hidden" unless preview[:outcome] == :absence %>>
-    <%= absence_use_line(preview[:duration], preview[:absences_after]) if preview[:outcome] == :absence %>
-  </p>
+  <div class="ticket__single" data-semi-prive-target="single" <%= "hidden" if @semi_prive_active %>>
+    <div class="ticket__outcome" aria-live="polite">
+      <span class="text-muted">Enregistrée comme</span>
+      <span class="badge <%= SessionsHelper::OUTCOME_BADGE_CLASSES.fetch(preview[:outcome], "badge--neutral") %>"
+            data-seance-outcome-target="badge"><%= Session::OUTCOME_LABELS.fetch(preview[:outcome], "Choisissez un service") %></span>
+    </div>
+    <p class="seance-outcome__absence" data-seance-outcome-target="absenceLine" <%= "hidden" unless preview[:outcome] == :absence %>>
+      <%= absence_use_line(preview[:duration], preview[:absences_after]) if preview[:outcome] == :absence %>
+    </p>
 
-  <div class="alert alert--moins24" role="alert" data-seance-outcome-target="moins24Alert" <%= "hidden" unless preview[:outcome] == :moins24 %>>
-    <%= icon_svg(LayoutHelper::WARNING_ICON, size: 22) %>
-    <strong>Aucune absence restante : cette séance sera déduite du forfait (-24h).</strong>
+    <div class="alert alert--moins24" role="alert" data-seance-outcome-target="moins24Alert" <%= "hidden" unless preview[:outcome] == :moins24 %>>
+      <%= icon_svg(LayoutHelper::WARNING_ICON, size: 22) %>
+      <strong>Aucune absence restante : cette séance sera déduite du forfait (-24h).</strong>
+    </div>
+
+    <p class="seance-outcome__none" data-seance-outcome-target="noneLeft" <%= "hidden" unless preview[:none_left] %>>
+      Plus de séances disponibles sur ce service.
+    </p>
   </div>
 
-  <p class="seance-outcome__none" data-seance-outcome-target="noneLeft" <%= "hidden" unless preview[:none_left] %>>
-    Plus de séances disponibles sur ce service.
-  </p>
+  <% if @semi_prive_booking %>
+    <%# A semi-privé: each client, their service and outcome. %>
+    <div class="ticket__group" data-semi-prive-target="groupTicket" aria-live="polite" <%= "hidden" unless @semi_prive_active %>>
+      <span class="text-muted">Semi-privé · chaque client·e selon son service</span>
+      <ul class="ticket-clients" data-semi-prive-target="ticketClients">
+        <% group_lines.each do |line| %><%= render "bookings/ticket_client", line: line %><% end %>
+      </ul>
+    </div>
+  <% end %>
 
   <button type="submit" form="seance_form" class="btn btn--primary btn--block"
-          data-seance-outcome-target="submit" <%= "disabled" if preview[:none_left] %>>
-    <span data-seance-outcome-target="submitLabel"><%= preview[:submit_label] %></span><%= button_arrow %>
+          data-seance-outcome-target="submit" <%= "disabled" if (@semi_prive_active ? group_lines.any? { |l| l[:none_left] } : preview[:none_left]) %>>
+    <span data-seance-outcome-target="submitLabel"><%= @semi_prive_active ? SessionsHelper::SEMI_PRIVE_SUBMIT_LABEL : preview[:submit_label] %></span><%= button_arrow %>
   </button>
 </aside>
