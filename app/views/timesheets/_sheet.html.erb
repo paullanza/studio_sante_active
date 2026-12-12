@@ -33,6 +33,15 @@
         <% end %>
       </tr>
     </thead>
+    <%# Hours corrections fill this row later (ENG-228); empty for now, like the spreadsheet. %>
+    <tbody>
+      <tr class="ts__adjust">
+        <th scope="row" class="ts__date">Ajustements</th>
+        <% Timesheet::COLUMNS.each do %><td></td><% end %>
+        <td class="ts__total">0</td>
+        <td class="ts__notes"></td>
+      </tr>
+    </tbody>
     <% weeks.each do |week| %>
       <tbody>
         <tr class="ts__week">

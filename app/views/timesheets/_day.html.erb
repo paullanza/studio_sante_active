@@ -1,6 +1,6 @@
 <%# One day of the sheet, in its own <tbody>. With séances or consultations
     its date is a button that shows the row under it, one line per séance or
-    consultation. Locals: day (Timesheet::Day), admin. %>
+    consultation, in time order. Locals: day (Timesheet::Day), admin. %>
 <% detail_id = "jour-#{day.date.iso8601}" %>
 <tbody class="<%= class_names("ts__day", "is-weekend" => day.date.sunday? || day.date.saturday?) %>"
        <%= tag.attributes(data: { controller: ("disclosure" if day.items?) }) %>>
@@ -26,34 +26,39 @@
   <% if day.items? %>
     <tr class="ts__detail" id="<%= detail_id %>" hidden data-disclosure-target="panel">
       <td colspan="<%= Timesheet::COLUMNS.size + 3 %>">
-        <ul class="ts-items">
-          <% day.sessions.each do |session| %>
-            <li class="ts-item">
-              <span class="ts-item__time"><%= l(session.occurred_at, format: "%H:%M") %></span>
-              <%= link_to session.fliip_user.full_name, fliip_service_path(session.fliip_service), class: "ts-item__who", title: session.fliip_service.service_name %>
-              <span class="ts-item__meta"><%= timesheet_item_category(session, show_to_define: admin[:category_to_define]) %> · <%= session.duration_short %></span>
-              <span class="ts-item__badges">
-                <span class="badge <%= outcome_badge_class(session) %>"><%= session.outcome_label %></span>
-                <% if admin[:unconfirmed] && !session.confirmed %><abbr class="badge badge--unconfirmed" title="Non confirmée">NC</abbr><% end %>
-              </span>
-            </li>
+        <%# Three lists that read down (5, 4 and 4 for 13 items), oldest first;
+            on a phone they stack into one. %>
+        <div class="ts-items">
+          <% day.items.in_groups(3, false).reject(&:empty?).each do |column| %>
+            <ul class="ts-items__column">
+              <% column.each do |item| %>
+                <% unconfirmed = admin[:unconfirmed] && !item.confirmed %>
+                <li class="ts-item">
+                  <span class="ts-item__time"><%= l(item.occurred_at, format: "%H:%M") %></span>
+                  <% if item.is_a?(Session) %>
+                    <%= link_to item.fliip_user.full_name, fliip_service_path(item.fliip_service), class: "ts-item__who", title: item.fliip_service.service_name %>
+                    <span class="ts-item__meta"><%= timesheet_item_category(item, show_to_define: admin[:category_to_define]) %> · <%= item.duration_short %></span>
+                    <span class="ts-item__badges">
+                      <span class="badge <%= outcome_badge_class(item) %>"><%= item.outcome_label %></span>
+                      <% if unconfirmed %><abbr class="badge badge--unconfirmed" title="Non confirmée">NC</abbr><% end %>
+                    </span>
+                  <% else %>
+                    <span class="ts-item__who">Consultation · <%= item.first_name %> <%= item.last_name %></span>
+                    <span class="ts-item__meta">Privé · 1 h</span>
+                    <span class="ts-item__badges">
+                      <% if item.present == false %>
+                        <span class="badge badge--absence">Absent·e</span>
+                      <% else %>
+                        <span class="badge badge--chargee">Présent·e</span>
+                      <% end %>
+                      <% if unconfirmed %><abbr class="badge badge--unconfirmed" title="Non confirmée">NC</abbr><% end %>
+                    </span>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
           <% end %>
-          <% day.consultations.each do |consultation| %>
-            <li class="ts-item">
-              <span class="ts-item__time"><%= l(consultation.occurred_at, format: "%H:%M") %></span>
-              <span class="ts-item__who">Consultation · <%= consultation.first_name %> <%= consultation.last_name %></span>
-              <span class="ts-item__meta">Privé · 1 h</span>
-              <span class="ts-item__badges">
-                <% if consultation.present == false %>
-                  <span class="badge badge--absence">Absent·e</span>
-                <% else %>
-                  <span class="badge badge--chargee">Présent·e</span>
-                <% end %>
-                <% if admin[:unconfirmed] && !consultation.confirmed %><abbr class="badge badge--unconfirmed" title="Non confirmée">NC</abbr><% end %>
-              </span>
-            </li>
-          <% end %>
-        </ul>
+        </div>
       </td>
     </tr>
   <% end %>

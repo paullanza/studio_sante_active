@@ -78,6 +78,11 @@ class Timesheet < ApplicationRecord
     def unconfirmed_count
       sessions.count { |s| !s.confirmed } + consultations.count { |c| !c.confirmed }
     end
+
+    # Séances and consultations together, in time order.
+    def items
+      (sessions + consultations).sort_by { |item| [ item.occurred_at, item.is_a?(Consultation) ? 1 : 0, item.id ] }
+    end
   end
 
   # Week 1 (days 1–7) or week 2 (days 8–14) and its subtotal.

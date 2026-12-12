@@ -102,6 +102,27 @@ RSpec.describe "Feuille de temps", type: :request do
       expect(Nokogiri::HTML(response.body).css("[title='Non confirmée']")).to be_empty
     end
 
+    it "starts the sheet with an empty « Ajustements » row" do
+      get timesheet_path
+
+      sheet = Nokogiri::HTML(response.body).at_css("table.ts")
+      adjust = sheet.at_css("tr.ts__adjust")
+      expect(adjust.at_css("th").text.strip).to eq("Ajustements")
+      expect(sheet.css("tr").index(adjust)).to be < sheet.css("tr").index(sheet.at_css(".ts__week"))
+    end
+
+    it "lists a day's séances and consultations in time order" do
+      service = create(:fliip_service)
+      create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 11, 0))
+      create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 8, 0))
+      create(:consultation, user: me, occurred_at: Time.zone.local(2027, 1, 5, 9, 30))
+
+      get timesheet_path
+
+      times = Nokogiri::HTML(response.body).css("#jour-2027-01-05 .ts-item__time").map(&:text)
+      expect(times).to eq(%w[08:00 09:30 11:00])
+    end
+
     it "shows a séance with no pay category as Privé" do
       service = create(:fliip_service)
       create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))

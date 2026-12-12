@@ -215,6 +215,17 @@
   font-weight: 700;
 }
 
+// « Ajustements »: hours corrections, empty until ENG-228.
+.ts__adjust > * {
+  background: var(--badge-unconfirmed-bg);
+}
+
+.ts .ts__adjust .ts__date {
+  background: var(--badge-unconfirmed-bg);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 // A week's band.
 .ts__week th {
   height: 34px;
@@ -310,7 +321,9 @@
   font-size: 11px;
 }
 
-// A day's séances and consultations, one line each, in columns when wide.
+// A day's séances and consultations, one line each in time order, in three
+// lists (timesheets/_day): stacked into one on a phone, side by side on a
+// wide screen so the columns read down.
 .ts__detail > td {
   height: auto;
   padding: 0;
@@ -322,18 +335,20 @@
 .ts-items {
   position: sticky;
   left: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 3px 18px;
   width: min(100%, calc(100vw - 34px));
-  margin: 0;
   padding: 6px 10px 8px 22px;
+}
+
+.ts-items__column {
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
 .ts-item {
   display: flex;
-  align-items: baseline;
+  height: 22px;
+  align-items: center;
   gap: 8px;
   min-width: 0;
   font-size: 13px;
@@ -420,5 +435,9 @@
     position: static;
     width: auto;
     padding-left: 120px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 18px;
   }
 }
