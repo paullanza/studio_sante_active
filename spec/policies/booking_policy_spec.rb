@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe BookingPolicy, type: :policy do
   %i[employee manager admin super_admin].each do |role|
     it "opens the booking page to a #{role}" do
-      expect(described_class.new(user_for(role), :booking)).to permit_only_actions(:new)
+      expect(described_class.new(user_for(role), :booking)).to permit_only_actions(%i[new member])
     end
   end
 

@@ -60,6 +60,33 @@
       <% end %>
     </fieldset>
 
+    <%# A semi-privé service opens the other clients' rows (semi_prive_controller.js);
+        disabled while closed, so its inputs don't submit. %>
+    <fieldset class="form-section semi-prive" data-semi-prive-target="section"
+              <%= "hidden disabled" unless @semi_prive_active %>>
+      <legend class="form-section__head semi-prive__legend">Semi-privé</legend>
+      <p class="field__hint semi-prive__hint">
+        De 2 à 4 client·es, chacun·e avec son service semi-privé. L'heure, la durée et la présence valent pour tout le groupe :
+        présent·e si au moins un·e client·e est venu·e, absent·e seulement si personne n'est venu.
+      </p>
+      <% if @semi_prive_errors.present? %>
+        <div class="flash flash--alert" role="alert">
+          <ul class="flash__message flash__list"><% @semi_prive_errors.each do |message| %><li><%= message %></li><% end %></ul>
+        </div>
+      <% end %>
+      <% @semi_prive_rows.each do |row| %>
+        <% shown = row.index <= @semi_prive_shown %>
+        <fieldset class="semi-prive__slot" data-semi-prive-target="slot"
+                  data-blank-url="<%= semi_prive_member_path(index: row.index) %>" <%= "hidden disabled" unless shown %>>
+          <%= render "bookings/semi_prive_member", row: row %>
+        </fieldset>
+      <% end %>
+      <button type="button" class="btn btn--secondary btn--small semi-prive__add" data-semi-prive-target="add"
+              data-action="semi-prive#add" <%= "hidden" if @semi_prive_shown >= @semi_prive_rows.size %>>
+        + Ajouter un client
+      </button>
+    </fieldset>
+
     <% if @staff.any? %>
       <section class="form-section" aria-labelledby="saisir-qui">
         <header class="form-section__head"><h2 id="saisir-qui">Entraîneur·e</h2></header>

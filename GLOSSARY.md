@@ -39,7 +39,7 @@ One booked slot where a staff member trains a client, logged against one of the 
 _Avoid_: Session (in the UI), booking, appointment
 
 **Semi-privé**:
-A séance time shared by 2 to 4 clients. It counts as one séance for each client, and as one séance's time for the staff member. Every client's séance in it has the same duration and the same presence: if anyone came, all are logged present; only if all were absent are they all absent, each using an absence or a -24h.
+A séance time shared by 2 to 4 clients. It counts as one séance for each client, and as one séance's time for the staff member. Every client's séance in it has the same duration and the same presence: if anyone came, all are logged present; only if all were absent are they all absent, each using an absence or a -24h. A séance on a service whose allocation's pay category is Semi-privé is booked only this way, as one **semi-privé group** (`SemiPriveGroup`) holding one séance per client; semi-privé séances logged before groups existed have none.
 _Avoid_: Group séance, duo
 
 **Présent·e** (outcome):

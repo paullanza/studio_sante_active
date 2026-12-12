@@ -5,4 +5,9 @@ class BookingPolicy < ApplicationPolicy
   def new?
     user.present?
   end
+
+  # A semi-privé's other client row on Saisir.
+  def member?
+    new?
+  end
 end

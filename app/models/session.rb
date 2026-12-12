@@ -40,6 +40,10 @@ class Session < ApplicationRecord
   # confirmations made before it was recorded.
   belongs_to :confirmed_by, class_name: "User", optional: true
 
+  # The semi-privé this séance is part of (SemiPriveGroup). Nil outside a
+  # semi-privé, and on semi-privé séances logged before groups existed.
+  belongs_to :semi_prive_group, optional: true, inverse_of: :sessions
+
   # -----------------------------------------
   # Validations
   # -----------------------------------------
@@ -53,6 +57,8 @@ class Session < ApplicationRecord
   # allocations (ServiceDefinitionPolicy#bulk_update?).
   ALLOCATION_TO_DEFINE_MESSAGE = "L'allocation de ce service est à définir.".freeze
   ALLOCATION_TO_DEFINE_CONTACT_MESSAGE = "L'allocation de ce service est à définir. Contactez un administrateur.".freeze
+  SEMI_PRIVE_ALONE_MESSAGE = "Un semi-privé se saisit avec au moins un·e autre client·e.".freeze
+  NOT_SEMI_PRIVE_MESSAGE = "n'est pas un service semi-privé.".freeze
   validates :duration, inclusion: { in: DURATIONS, message: "doit être 1 h ou 30 min" }
 
   # These fields must always be provided when creating a session.
@@ -78,6 +84,9 @@ class Session < ApplicationRecord
   validate :allocation_defined, on: :create
   validate :service_present_in_fliip, on: :create
   validate :service_within_booking_window, on: :create
+  # - A semi-privé service is booked only in a group, and a group only books
+  #   semi-privé services (SemiPriveGroup)
+  validate :semi_prive_only_in_group, on: :create
   # - On edit, the same quota check without counting this séance against itself
   validate :respect_quota_limits_on_update, on: :update, if: :usage_changed?
 
@@ -490,6 +499,19 @@ class Session < ApplicationRecord
     return if fliip_service.blank?
     if fliip_service.allocation_to_define?
       errors.add(:base, :allocation_to_define, message: ALLOCATION_TO_DEFINE_MESSAGE)
+    end
+  end
+
+  # A séance on a semi-privé service is created only as part of a group, and
+  # a group's séances are all on semi-privé services. Older semi-privé séances
+  # without a group are left alone (create only).
+  def semi_prive_only_in_group
+    return if fliip_service.blank?
+
+    if semi_prive_group.nil? && fliip_service.semi_prive?
+      errors.add(:base, :semi_prive_alone, message: SEMI_PRIVE_ALONE_MESSAGE)
+    elsif semi_prive_group.present? && !fliip_service.semi_prive?
+      errors.add(:fliip_service_id, :not_semi_prive, message: NOT_SEMI_PRIVE_MESSAGE)
     end
   end
 

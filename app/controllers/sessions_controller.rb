@@ -17,6 +17,7 @@ class SessionsController < ApplicationController
     @session.occurred_at = parsed_occurred_at_from_params
     @session.confirmed   = false
     @session.present     = params.dig(:session, :present) == "1"
+    return create_semi_prive_group if @session.fliip_service&.semi_prive?
 
     if @session.user.present? && @session.save
       redirect_to new_seance_path, notice: "Séance enregistrée."
@@ -92,6 +93,37 @@ class SessionsController < ApplicationController
   end
 
   private
+
+  # A semi-privé service: the chosen client and the other clients' rows are
+  # saved as one group, all or nothing (SemiPriveGroup). On failure each row
+  # shows its own séance's errors, and the group's errors show above them.
+  def create_semi_prive_group
+    clients = [ { fliip_user_id: @session.fliip_user_id, fliip_service_id: @session.fliip_service_id }, *semi_prive_member_params ]
+    group = SemiPriveGroup.build_from(@session, clients)
+
+    if @session.user.present? && group.save
+      return redirect_to new_seance_path, notice: "Semi-privé enregistré : #{group.sessions.size} séances."
+    end
+
+    group.validate if @session.user.nil?
+    @session, *@semi_prive_members = group.sessions.to_a
+    @session.errors.add(:base, OWNER_REQUIRED_MESSAGE) if @session.user.nil?
+    group.sessions.each { |session| explain_allocation_to_define(session) }
+    @semi_prive_errors = group.errors[:base]
+
+    prepare_booking_page(client_id: @session.fliip_user_id, tab: "session")
+    render "bookings/new", status: :unprocessable_content
+  end
+
+  # The other clients' rows on Saisir; rows with no client chosen are left out.
+  def semi_prive_member_params
+    members = params.fetch(:semi_prive, {}).permit(members: %i[fliip_user_id fliip_service_id]).fetch(:members, {})
+    members.values.filter_map do |member|
+      next if member[:fliip_user_id].blank?
+
+      { fliip_user_id: member[:fliip_user_id].to_i, fliip_service_id: member[:fliip_service_id].presence&.to_i }
+    end
+  end
 
   # Where the séance is shown: Saisir's latest séances, Confirmations, or the
   # Service page.

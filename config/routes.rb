@@ -167,6 +167,8 @@ Rails.application.routes.draw do
   # new "séance" (maps to Bookings controller).
   # =====================================================================
   get "seances/new", to: "bookings#new", as: :new_seance
+  # One of a semi-privé's other clients on Saisir (a Turbo Frame).
+  get "seances/semi-prive/client", to: "bookings#member", as: :semi_prive_member
 
   # Mes services: the services the signed-in staff member works on.
   get "mes-services", to: "my_services#index", as: :my_services

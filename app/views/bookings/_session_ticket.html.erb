@@ -12,7 +12,7 @@
     <span data-form-summary-target="output" data-summary-time="session_time" data-summary-radio="session[duration]"><%= ticket_time(time) %> · <%= @session.duration_short %></span>
   </p>
   <dl class="ticket__facts">
-    <dt>Client·e</dt><dd><%= @client.full_name %></dd>
+    <dt>Client·e</dt><dd><%= @client.full_name %><span data-semi-prive-target="ticketCount" <%= "hidden" unless @semi_prive_active %>></span></dd>
     <dt>Service</dt>
     <dd data-form-summary-target="output" data-summary-radio="session[fliip_service_id]" data-summary-empty="À choisir"><%= service&.service_name.presence || "À choisir" %></dd>
     <dt>Entraîneur·e</dt>
@@ -37,6 +37,10 @@
     <%= icon_svg(LayoutHelper::WARNING_ICON, size: 22) %>
     <strong>Aucune absence restante : cette séance sera déduite du forfait (-24h).</strong>
   </div>
+
+  <p class="text-small text-muted" data-semi-prive-target="ticketNote" <%= "hidden" unless @semi_prive_active %>>
+    Semi-privé : chaque client·e est enregistré·e selon son propre service (Présent·e, Absence ou -24h).
+  </p>
 
   <p class="seance-outcome__none" data-seance-outcome-target="noneLeft" <%= "hidden" unless preview[:none_left] %>>
     Plus de séances disponibles sur ce service.

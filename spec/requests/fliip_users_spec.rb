@@ -223,4 +223,15 @@ RSpec.describe "Fliip users", type: :request do
     link = Nokogiri::HTML(response.body).at_css("a.suggestion")
     expect(link["href"]).to eq(new_seance_path(fliip_user_id: client.id))
   end
+
+  it "suggests clients for a semi-privé row, filling that row" do
+    client.update!(user_phone1: "514-555-0142")
+    sign_in create(:user)
+
+    get suggest_fliip_users_path(query: "555 0142", member: 2), headers: { "Turbo-Frame" => "semi_prive_member_2_suggestions" }
+
+    link = Nokogiri::HTML(response.body).at_css("a.suggestion")
+    expect(link["href"]).to eq(semi_prive_member_path(index: 2, fliip_user_id: client.id))
+    expect(link["data-turbo-frame"]).to eq("semi_prive_member_2")
+  end
 end
