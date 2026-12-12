@@ -1,0 +1,443 @@
+// « Feuille de temps » (timesheets/show): the header with the period
+// picker, the top bar of totals by pay category, then the sheet. On a phone
+// the sheet scrolls sideways inside its own box with its header and date
+// column fixed; from 1024 px it takes the page's width and its header sticks
+// under the nav. A day opens a compact row of its séances under it.
+
+.timesheet-page {
+  // The sticky nav's height, where the sheet's header stops on desktop.
+  --ts-sticky-top: calc(var(--safe-top) + 61px);
+  --ts-rule: var(--border);
+  --ts-hours-width: 52px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.timesheet-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timesheet-header__name {
+  margin: 2px 0 0;
+  font-size: 22px;
+}
+
+.period-picker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.period-picker__form {
+  flex: 1;
+  min-width: 0;
+}
+
+// ---------------------------------------------------------------------
+// Top bar: a tile per pay category, then the total.
+// ---------------------------------------------------------------------
+.timesheet-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timesheet-tile {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.timesheet-tile__head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 10px 6px;
+}
+
+.timesheet-tile__label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.timesheet-tile__value {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+// The two weeks, each on its own shaded line.
+.timesheet-tile__weeks {
+  display: flex;
+  flex-direction: column;
+  margin: auto 0 0;
+  border-top: 1px solid var(--ts-rule);
+  background: var(--surface-2);
+}
+
+.timesheet-tile__weeks > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.timesheet-tile__weeks > div + div {
+  border-top: 1px solid var(--ts-rule);
+}
+
+.timesheet-tile__weeks dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+// On a phone the total spans the row: the period, then its two weeks beside it.
+.timesheet-tile--total {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  border-color: var(--border-strong);
+}
+
+.timesheet-tile--total .timesheet-tile__head {
+  flex: 1;
+}
+
+.timesheet-tile--total .timesheet-tile__weeks {
+  flex: 1.4;
+  justify-content: center;
+  margin: 0;
+  border-top: 0;
+  border-left: 1px solid var(--ts-rule);
+}
+
+// ---------------------------------------------------------------------
+// The sheet.
+// ---------------------------------------------------------------------
+.timesheet-sheet {
+  max-height: calc(100dvh - var(--ts-sticky-top) - 24px);
+  overflow: auto;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ts {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts__col-date {
+  width: 112px;
+}
+
+.ts__col-hours {
+  width: var(--ts-hours-width);
+}
+
+.ts__col-total {
+  width: 58px;
+}
+
+.ts th,
+.ts td {
+  height: 30px;
+  padding: 0 6px;
+  border-right: 1px solid var(--ts-rule);
+  border-bottom: 1px solid var(--ts-rule);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ts thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 26px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+
+.ts thead .ts__group {
+  color: var(--text);
+}
+
+.ts thead .ts__subhead th {
+  top: 26px;
+}
+
+.ts abbr {
+  text-decoration: none;
+}
+
+// The date column stays in view while the sheet scrolls sideways.
+.ts .ts__date {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  font-weight: 700;
+  text-align: left;
+}
+
+.ts thead .ts__date {
+  z-index: 3;
+  background: var(--surface-2);
+}
+
+.ts .ts__notes {
+  border-right: 0;
+  text-align: left;
+}
+
+.ts__total {
+  background: var(--surface-2);
+  font-weight: 700;
+}
+
+// « Ajustements »: hours corrections, empty until ENG-228.
+.ts__adjust > * {
+  background: var(--badge-unconfirmed-bg);
+}
+
+.ts .ts__adjust .ts__date {
+  background: var(--badge-unconfirmed-bg);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+// A week's band.
+.ts__week th {
+  height: 34px;
+  padding: 0;
+  background: var(--surface-2);
+  border-bottom-color: var(--border-strong);
+  text-align: left;
+}
+
+.ts__week span {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  padding: 0 10px;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ts__week small {
+  margin-left: 4px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.ts__day.is-weekend > tr:first-child > * {
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+}
+
+.ts__day.is-weekend > tr:first-child > .ts__total {
+  background: var(--surface-2);
+}
+
+.ts__weekday {
+  display: inline-block;
+  width: 3.2em;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.ts__plain {
+  display: block;
+  padding-left: 15px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.ts__toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-light);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ts__toggle::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 0 1px;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.ts__toggle[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+
+.ts__toggle:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+
+.ts__count {
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+// A day's séances and consultations, one line each in time order, in three
+// lists (timesheets/_day): stacked into one on a phone, side by side on a
+// wide screen so the columns read down.
+.ts__detail > td {
+  height: auto;
+  padding: 0;
+  border-right: 0;
+  background: var(--bg);
+  text-align: left;
+}
+
+.ts-items {
+  position: sticky;
+  left: 0;
+  width: min(100%, calc(100vw - 34px));
+  padding: 6px 10px 8px 22px;
+}
+
+.ts-items__column {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ts-item {
+  display: flex;
+  height: 22px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.ts-item__time {
+  flex: none;
+  font-weight: 700;
+}
+
+.ts-item__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+
+.ts-item__meta {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ts-item .badge {
+  flex: none;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.ts-item__badges {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+}
+
+@media (min-width: 768px) {
+  .timesheet-header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .period-picker__form {
+    flex: 0 1 300px;
+  }
+
+  .timesheet-totals {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .timesheet-tile--total {
+    grid-column: auto;
+    flex-direction: column;
+    background: var(--surface-2);
+  }
+
+  .timesheet-tile--total .timesheet-tile__weeks {
+    flex: none;
+    margin: auto 0 0;
+    border-top: 1px solid var(--ts-rule);
+    border-left: 0;
+  }
+}
+
+// Desktop: no box, the header sticks under the nav.
+@media (min-width: 1024px) {
+  .timesheet-sheet {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ts thead th {
+    top: var(--ts-sticky-top);
+  }
+
+  .ts thead .ts__subhead th {
+    top: calc(var(--ts-sticky-top) + 26px);
+  }
+
+  .ts-items {
+    position: static;
+    width: auto;
+    padding-left: 120px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 18px;
+  }
+}

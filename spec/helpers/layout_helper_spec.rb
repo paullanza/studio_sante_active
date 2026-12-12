@@ -54,6 +54,14 @@ RSpec.describe LayoutHelper, type: :helper do
   end
 
   describe "#nav_tab_to" do
+    it "lets a long label wrap when asked" do
+      wrapped = Nokogiri::HTML.fragment(helper.nav_tab_to("Feuille de temps", "/feuille-de-temps", :feuille_de_temps, wrap: true))
+      plain = Nokogiri::HTML.fragment(helper.nav_tab_to("Clients", "/fliip_users", :clients))
+
+      expect(wrapped.at_css(".nav-tab__label")["class"].split).to include("nav-tab__label--wrap")
+      expect(plain.at_css(".nav-tab__label")["class"].split).not_to include("nav-tab__label--wrap")
+    end
+
     it "marks the tab of the page's section as active" do
       helper.content_for(:nav_section, "clients")
       link = Nokogiri::HTML.fragment(helper.nav_tab_to("Clients", "/fliip_users", :clients)).at_css("a")

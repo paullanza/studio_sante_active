@@ -123,3 +123,6 @@
 load Rails.root.join("db/seeds/development.rb") if Rails.env.development?
 load Rails.root.join("db/seeds/personnel.rb") if Rails.env.development?
 load Rails.root.join("db/seeds/allocations.rb") if Rails.env.development?
+# Feature switches on, and séances for « Feuille de temps ». Never in
+# production: Paul turns each switch on there from the console.
+load Rails.root.join("db/seeds/timesheet.rb") if Rails.env.development?

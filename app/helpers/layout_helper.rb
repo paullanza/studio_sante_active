@@ -7,6 +7,7 @@ module LayoutHelper
     "clients" => "M16 20v-2a4 4 0 0 0-8 0v2M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
     "saisir" => "M12 5v14M5 12h14",
     "mes_services" => "M4 6h16M4 12h16M4 18h10",
+    "feuille_de_temps" => "M9 3h6v4H9zM7 5H5v16h14V5h-2M8 12h8M8 16h5",
     "plus" => "M5 12h.01M12 12h.01M19 12h.01"
   }.freeze
   BACK_ICON = "M15 18l-6-6 6-6".freeze
@@ -41,11 +42,12 @@ module LayoutHelper
   end
 
   # A top nav tab. It is active when the page declared the same section with
-  # content_for(:nav_section, "clients").
-  def nav_tab_to(label, path, section)
+  # content_for(:nav_section, "clients"). `wrap: true` lets a long label
+  # (« Feuille de temps ») break onto two lines instead of being cut.
+  def nav_tab_to(label, path, section, wrap: false)
     active = nav_section_active?(section)
     link_to path, class: class_names("nav-tab", "is-active" => active), aria: { current: (active ? "page" : nil) } do
-      safe_join([ nav_icon(section), tag.span(label, class: "nav-tab__label") ])
+      safe_join([ nav_icon(section), tag.span(label, class: class_names("nav-tab__label", "nav-tab__label--wrap" => wrap)) ])
     end
   end
 

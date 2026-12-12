@@ -168,6 +168,14 @@ Rails.application.routes.draw do
   # =====================================================================
   get "seances/new", to: "bookings#new", as: :new_seance
 
+  # =====================================================================
+  # FEUILLE DE TEMPS — THE SIGNED-IN STAFF MEMBER'S TIMESHEET
+  # ---------------------------------------------------------------------
+  # Always the current user's, for the period in `?periode=` (the current
+  # one by default). Behind the `timesheet` feature switch (TimesheetPolicy).
+  # =====================================================================
+  get "feuille-de-temps", to: "timesheets#show", as: :timesheet
+
   # Mes services: the services the signed-in staff member works on.
   get "mes-services", to: "my_services#index", as: :my_services
 

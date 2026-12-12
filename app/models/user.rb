@@ -23,6 +23,9 @@ class User < ApplicationRecord
   # A user can have many service usage adjustments; if user is deleted, keep the adjustments but nullify the user link
   has_many :service_usage_adjustments, dependent: :nullify
 
+  # One timesheet per pay period (Timesheet).
+  has_many :timesheets
+
   # -----------------------------------------
   # Virtual Attributes
   # -----------------------------------------

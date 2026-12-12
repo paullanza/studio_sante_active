@@ -1,0 +1,23 @@
+<%# The top bar: one tile per pay category (the spreadsheet's Total row),
+    then the total, each with the period's hours and the two weeks on their
+    own lines. Every total on the page lives here.
+    Locals: timesheet, weeks. %>
+<% tiles = TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.map do |key, label|
+     [ label, timesheet.hours.by_category.fetch(key), weeks.map { |w| w.hours.by_category.fetch(key) }, false ]
+   end %>
+<% tiles << [ "Total", timesheet.hours.total, weeks.map { |w| w.hours.total }, true ] %>
+<section class="timesheet-totals" aria-label="Totaux par catégorie">
+  <% tiles.each do |label, period_hours, week_hours, total| %>
+    <div class="<%= class_names("timesheet-tile", "timesheet-tile--total" => total) %>">
+      <div class="timesheet-tile__head">
+        <span class="timesheet-tile__label"><%= label %></span>
+        <span class="timesheet-tile__value"><%= timesheet_hours(period_hours) %></span>
+      </div>
+      <dl class="timesheet-tile__weeks">
+        <% week_hours.each_with_index do |hours, i| %>
+          <div><dt>Semaine <%= i + 1 %></dt><dd><%= timesheet_hours(hours) %></dd></div>
+        <% end %>
+      </dl>
+    </div>
+  <% end %>
+</section>
