@@ -158,7 +158,10 @@ RSpec.describe "Sessions", type: :request do
       }
     end
 
-    before { sign_in employee }
+    before do
+      FeatureSwitch.turn_on!(:timesheet)
+      sign_in employee
+    end
 
     it "saves one semi-privé group with a séance per client, sharing time, duration and presence" do
       expect { post sessions_path, params: group_params(services.drop(1)) }.to change(Session, :count).by(3)
@@ -225,6 +228,36 @@ RSpec.describe "Sessions", type: :request do
         "#{names[1]} · #{services[1].service_name} · -24h",
         "#{names[2]} · #{services[2].service_name} · Absence"
       ])
+    end
+  end
+
+  describe "POST /sessions with a semi-privé service, timesheet switch off" do
+    let(:services) { create_list(:fliip_service, 2, service_definition: create(:service_definition, :semi_prive)) }
+
+    def single_params(service, members: [])
+      {
+        session: { fliip_user_id: service.fliip_user_id, fliip_service_id: service.id, date: Date.current.iso8601, time: "10:00", present: "1" },
+        semi_prive: { members: members.each_with_index.to_h { |m, i| [ (i + 1).to_s, { fliip_user_id: m.fliip_user_id, fliip_service_id: m.id } ] } }
+      }
+    end
+
+    it "saves a single séance for an employee, outside any group, as before" do
+      sign_in employee
+
+      expect { post sessions_path, params: single_params(services.first, members: [ services.second ]) }.to change(Session, :count).by(1)
+
+      expect(Session.last).to have_attributes(fliip_service_id: services.first.id, semi_prive_group_id: nil)
+      expect(SemiPriveGroup.count).to eq(0)
+      expect(flash[:notice]).to eq("Séance enregistrée.")
+    end
+
+    it "still asks an admin for a group" do
+      sign_in create(:user, :admin)
+
+      expect { post sessions_path, params: single_params(services.first) }.not_to change(Session, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+
+      expect { post sessions_path, params: single_params(services.first, members: [ services.second ]) }.to change(SemiPriveGroup, :count).by(1)
     end
   end
 

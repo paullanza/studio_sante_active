@@ -70,7 +70,7 @@
           <% if @services.any? %>
             <div class="service-options">
               <% @services.each do |service| %>
-                <%= render "bookings/service_option", service: service, checked: service.id == @session.fliip_service_id %>
+                <%= render "bookings/service_option", service: service, checked: service.id == @session.fliip_service_id, opens_group: @semi_prive_booking %>
               <% end %>
             </div>
           <% else %>
@@ -82,26 +82,28 @@
         </fieldset>
       </div>
 
-      <%# A semi-privé service opens the other clients' rows right here, under
-          the first client; disabled while closed, so their inputs don't submit. %>
-      <fieldset class="semi-prive" data-semi-prive-target="section" <%= "hidden disabled" unless @semi_prive_active %>>
-        <legend class="visually-hidden">Les autres client·es du semi-privé</legend>
-        <% @semi_prive_rows.each do |row| %>
-          <% shown = row.index <= @semi_prive_shown %>
-          <fieldset class="semi-prive__slot client-group__member" data-semi-prive-target="slot"
-                    data-blank-url="<%= semi_prive_member_path(index: row.index) %>" <%= "hidden disabled" unless shown %>>
-            <%= render "bookings/semi_prive_member", row: row %>
-          </fieldset>
-        <% end %>
-        <button type="button" class="btn btn--secondary btn--small semi-prive__add" data-semi-prive-target="add"
-                data-action="semi-prive#add" <%= "hidden" if @semi_prive_shown >= @semi_prive_rows.size %>>
-          + Ajouter un client
-        </button>
-        <p class="field__hint semi-prive__hint">
-          L'heure, la durée et la présence valent pour tout le groupe : présent·e si au moins un·e client·e est venu·e,
-          absent·e seulement si personne n'est venu.
-        </p>
-      </fieldset>
+      <% if @semi_prive_booking %>
+        <%# A semi-privé service opens the other clients' rows right here, under
+            the first client; disabled while closed, so their inputs don't submit. %>
+        <fieldset class="semi-prive" data-semi-prive-target="section" <%= "hidden disabled" unless @semi_prive_active %>>
+          <legend class="visually-hidden">Les autres client·es du semi-privé</legend>
+          <% @semi_prive_rows.each do |row| %>
+            <% shown = row.index <= @semi_prive_shown %>
+            <fieldset class="semi-prive__slot client-group__member" data-semi-prive-target="slot"
+                      data-blank-url="<%= semi_prive_member_path(index: row.index) %>" <%= "hidden disabled" unless shown %>>
+              <%= render "bookings/semi_prive_member", row: row %>
+            </fieldset>
+          <% end %>
+          <button type="button" class="btn btn--secondary btn--small semi-prive__add" data-semi-prive-target="add"
+                  data-action="semi-prive#add" <%= "hidden" if @semi_prive_shown >= @semi_prive_rows.size %>>
+            + Ajouter un client
+          </button>
+          <p class="field__hint semi-prive__hint">
+            L'heure, la durée et la présence valent pour tout le groupe : présent·e si au moins un·e client·e est venu·e,
+            absent·e seulement si personne n'est venu.
+          </p>
+        </fieldset>
+      <% end %>
     </section>
 
     <%# Absence changes the outcome, so presence comes right after the clients, big. %>

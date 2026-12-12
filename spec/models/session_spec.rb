@@ -464,6 +464,13 @@ RSpec.describe Session, type: :model do
       expect(session.errors[:base]).to include(Session::SEMI_PRIVE_ALONE_MESSAGE)
     end
 
+    it "books a single séance on a semi-privé service when groups aren't required (timesheet switch off)" do
+      session = build(:session, fliip_service: semi_prive_service, user: staff)
+      session.semi_prive_group_required = false
+
+      expect(session).to be_valid
+    end
+
     it "keeps semi-privé séances logged before groups editable one at a time" do
       # Logged one client at a time, before the allocation was semi-privé.
       session = create(:session, fliip_service: service, user: staff)

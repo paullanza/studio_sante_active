@@ -17,8 +17,11 @@ RSpec.describe Timesheet do
   let(:semi) { service_in(:semi_prive) }
   let(:speciaux) { service_in(:services_speciaux) }
 
+  # One séance at a time: semi-privé ones as logged before groups (ENG-181),
+  # outside any group.
   def seance(service, time, **attrs)
-    create(:session, fliip_service: service, user: trainer, **attrs).tap { |s| s.update_columns(occurred_at: time) }
+    create(:session, fliip_service: service, user: trainer, semi_prive_group_required: false, **attrs)
+      .tap { |s| s.update_columns(occurred_at: time) }
   end
 
   def consultation(time, **attrs)

@@ -7,6 +7,8 @@
     and semi_prive_controller.js (a semi-privé service opens the group rows). %>
 <% name = local_assigns.fetch(:name, "session[fliip_service_id]") %>
 <% id = local_assigns.fetch(:id, "session_fliip_service_id_#{service.id}") %>
+<%# opens_group: false while semi-privés book as single séances (SessionPolicy#book_semi_prive_group?). %>
+<% opens_group = local_assigns.fetch(:opens_group, true) && service.semi_prive? %>
 <% reason = service.booking_block_reason %>
 <% ids = "Serv# #{service.id} · Achat# #{service.remote_purchase_id} · DefID #{service.service_id || '—'}" %>
 
@@ -24,7 +26,7 @@
   <label class="service-option">
     <%= radio_button_tag name, service.id, checked,
           id: id, class: "service-option__input",
-          data: { summary_label: service.service_name.presence || "Service", semi_prive: service.semi_prive?,
+          data: { summary_label: service.service_name.presence || "Service", semi_prive: opens_group,
                   paid_remaining: paid_left, free_remaining: free_left,
                   start_date: service.start_date&.iso8601, end_date: service.expire_date&.iso8601 } %>
     <span class="service-option__body">

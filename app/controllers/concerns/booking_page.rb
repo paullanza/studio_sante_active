@@ -72,8 +72,11 @@ module BookingPage
   # After a failed save, the other clients' rows come back with their
   # séances and errors; otherwise one empty row waits for a client.
   def prepare_semi_prive_rows
+    # Whether a semi-privé service opens the group (SessionPolicy); otherwise
+    # it books a single séance and the group block isn't drawn.
+    @semi_prive_booking = policy(Session).book_semi_prive_group?
     chosen = @services.find { |service| service.id == @session.fliip_service_id }
-    @semi_prive_active = chosen&.semi_prive? || false
+    @semi_prive_active = @semi_prive_booking && (chosen&.semi_prive? || false)
     members = Array(@semi_prive_members)
     @semi_prive_rows = SEMI_PRIVE_EXTRA_ROWS.map do |index|
       member = members[index - 1]
