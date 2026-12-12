@@ -10,6 +10,7 @@
 <% previous_period = @timesheet.previous_period %>
 <% next_period = @timesheet.next_period %>
 <% weeks = @timesheet.weeks %>
+<% admin_details = { unconfirmed: policy(@timesheet).show_unconfirmed?, category_to_define: policy(@timesheet).show_category_to_define? } %>
 
 <div class="timesheet-page">
   <section class="card card--top timesheet-top">
@@ -50,17 +51,19 @@
       </nav>
     </div>
 
-    <div class="stats stats--4">
+    <div class="<%= class_names("stats", "stats--4" => admin_details[:unconfirmed]) %>">
       <div class="stat"><span class="stat__value"><%= timesheet_hours(@timesheet.hours.total) %></span><span class="stat__label">heures sur la période</span></div>
       <% weeks.each do |week| %>
         <div class="stat"><span class="stat__value"><%= timesheet_hours(week.hours.total) %></span><span class="stat__label">semaine <%= week.number %></span></div>
       <% end %>
-      <div class="stat"><span class="stat__value"><%= @timesheet.unconfirmed_count %></span><span class="stat__label">non confirmées</span></div>
+      <% if policy(@timesheet).show_unconfirmed? %>
+        <div class="stat"><span class="stat__value"><%= @timesheet.unconfirmed_count %></span><span class="stat__label">non confirmées</span></div>
+      <% end %>
     </div>
   </section>
 
   <p class="timesheet-note">
-    Heures calculées d'après vos séances et consultations, confirmées ou non. Ouvrez un jour pour voir le détail.
+    Heures calculées d'après vos séances et consultations. Ouvrez un jour pour voir le détail.
   </p>
 
   <div class="timesheet">
@@ -91,7 +94,7 @@
         </h2>
         <ul class="ts-days">
           <% week.days.each do |day| %>
-            <li><%= render "timesheets/day", day: day %></li>
+            <li><%= render "timesheets/day", day: day, admin_details: admin_details %></li>
           <% end %>
         </ul>
         <%= render "timesheets/row", label: "Sous-total semaine #{week.number}", hours: week.hours, modifier: "subtotal" %>

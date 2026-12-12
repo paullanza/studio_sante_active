@@ -66,15 +66,46 @@ RSpec.describe "Feuille de temps", type: :request do
       expect(Timesheet.where(user: me).pluck(:starts_on)).to eq([ Date.new(2026, 12, 20) ])
     end
 
-    it "lists a day's séances and consultations" do
+    it "lists a day's séances and consultations, without unconfirmed markers" do
       service = create(:fliip_service)
       create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
       create(:consultation, user: me, first_name: "Prospère", occurred_at: Time.zone.local(2027, 1, 5, 10, 0))
 
       get timesheet_path
 
-      detail = Nokogiri::HTML(response.body).css("details.ts-day .ts-item").map(&:text).join(" ")
-      expect(detail).to include(service.fliip_user.full_name, "Consultation · Prospère", "Non confirmée")
+      expect(day_detail).to include(service.fliip_user.full_name, "Consultation · Prospère")
+      expect(response.body).not_to include("non confirmée", "Non confirmée")
     end
+
+    it "shows a séance with no pay category as Entraînement privé" do
+      service = create(:fliip_service)
+      create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
+      service.service_definition.update_columns(pay_category: nil)
+
+      get timesheet_path
+
+      expect(day_detail).to include("Entraînement privé · 1 h")
+      expect(day_detail).not_to include("Catégorie à définir")
+    end
+  end
+
+  context "as an admin" do
+    let(:admin) { create(:user, :admin) }
+
+    before { sign_in admin }
+
+    it "marks unconfirmed séances and a missing pay category" do
+      service = create(:fliip_service)
+      create(:session, user: admin, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
+      service.service_definition.update_columns(pay_category: nil)
+
+      get timesheet_path
+
+      expect(day_detail).to include("Catégorie à définir", "Non confirmée")
+    end
+  end
+
+  def day_detail
+    Nokogiri::HTML(response.body).css("details.ts-day .ts-item").map(&:text).join(" ")
   end
 end

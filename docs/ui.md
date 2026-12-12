@@ -54,7 +54,7 @@ GEKO can be added to a phone's home screen and opens full screen:
 
 ## Top nav
 
-Five tabs on every width, icon above label: Dashboard, Clients, Saisir, Mes services, Plus, and « Feuille de temps » before Plus when `policy(Timesheet).mine?` allows it (six tabs: on a phone the labels drop to 11 px and wrap to two lines). On a phone the brand bar sits above the tabs and only the tabs stick to the top. From 1024 px the brand bar and the tabs share one sticky bar (`.masthead` in the layout): brand on the left, tabs centred on the page. `nav_tab_to(label, path, section)` renders a tab and marks it active (gold, underlined, `aria-current="page"`) when the page declared that section. « Plus » is a `<details>` menu with no JS. Each item is gated by its policy in the partial: add a page by adding a link inside `if policy(...).action?`, never a role check.
+Five tabs on every width, icon above label: Dashboard, Clients, Saisir, Mes services, Plus. Where `policy(Timesheet).mine?` allows it, « Feuille de temps » takes « Mes services »'s tab and « Mes services » moves to the top of the « Plus » menu (« Plus » is then active on that page). On a phone the brand bar sits above the tabs and only the tabs stick to the top. From 1024 px the brand bar and the tabs share one sticky bar (`.masthead` in the layout): brand on the left, tabs centred on the page. `nav_tab_to(label, path, section)` renders a tab and marks it active (gold, underlined, `aria-current="page"`) when the page declared that section. « Plus » is a `<details>` menu with no JS. Each item is gated by its policy in the partial: add a page by adding a link inside `if policy(...).action?`, never a role check.
 
 ## Tokens
 
@@ -317,10 +317,10 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 
 `timesheets/show` (`application/_timesheet.scss`, `TimesheetsHelper`), from `Timesheet`: the signed-in staff member's timesheet for one pay period.
 
-- The top card: the name, the period picker (`.period-picker`: ‹ and › as `pager__step` links, stopping at 20/12/2026 and at the current period, around a `?periode=` select that submits on change) and four `.stats--4` tiles (period total, week 1, week 2, non confirmées).
+- The top card: the name, the period picker (`.period-picker`: ‹ and › as `pager__step` links, stopping at 20/12/2026 and at the current period, around a `?periode=` select that submits on change) and `.stats` tiles (period total, week 1, week 2, and for admins « non confirmées » as a fourth, `.stats--4`).
 - The grid (`.timesheet`): per week a `.ts-week` with its 7 days (`timesheets/_day`) and a subtotal row, then the period total (`timesheets/_row`, modifier `day`, `subtotal` or `total`). Columns follow `TimesheetsHelper::TIMESHEET_GROUPS`: Admin, CEG, Comptoir, Entraînement privé (Dossiers, Présent, Absent), Semi-privé and Services spéciaux (Présent, Absent), Total, Notes.
 - On a phone each day is a card: the day and its total, then only the columns with hours, labelled (« Entraînement privé · Présent 1,5 »). From 1024 px the rows line up under the two-level `.ts-head` (shared `--ts-columns`); a day's empty cells stay blank, subtotals show « 0 ».
-- A day with séances or consultations is a `<details class="ts-day">` whose summary is the row; it opens on `.ts-detail` (time, client linking to the service or « Consultation · prospect », pay category and duration, the outcome badge, « Non confirmée »). Its row carries « N non confirmée(s) ».
+- A day with séances or consultations is a `<details class="ts-day">` whose summary is the row; it opens on `.ts-detail` (time, client linking to the service or « Consultation · prospect », pay category and duration, the outcome badge). Admins only (`TimesheetPolicy#show_unconfirmed?`, `#show_category_to_define?`) also see « Non confirmée », « N non confirmée(s) » on the row, and « Catégorie à définir » where an allocation has no category; others see Entraînement privé there.
 - Hours show through `timesheet_hours` (« 1,5 », « 2 »).
 
 ### Synchronisation Fliip
