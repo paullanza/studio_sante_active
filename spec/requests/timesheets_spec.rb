@@ -66,26 +66,51 @@ RSpec.describe "Feuille de temps", type: :request do
       expect(Timesheet.where(user: me).pluck(:starts_on)).to eq([ Date.new(2026, 12, 20) ])
     end
 
-    it "lists a day's séances and consultations, without unconfirmed markers" do
+    it "puts every total in the top bar, by pay category, with each week" do
+      prive = create(:fliip_service)
+      semi = create(:fliip_service, service_definition: create(:service_definition, pay_category: :semi_prive))
+      create(:session, user: me, fliip_service: prive).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
+      create(:session, user: me, fliip_service: semi, duration: 0.5).update_columns(occurred_at: Time.zone.local(2027, 1, 12, 9, 0))
+      create(:consultation, user: me, occurred_at: Time.zone.local(2027, 1, 12, 10, 0))
+
+      get timesheet_path
+
+      expect(tiles["Ent. privé"]).to eq([ "2", "1", "1" ])
+      expect(tiles["Semi-privé"]).to eq([ "0,5", "0", "0,5" ])
+      expect(tiles["Admin"]).to eq([ "0", "0", "0" ])
+      expect(tiles["Total"]).to eq([ "2,5", "1", "1,5" ])
+    end
+
+    it "lists all 14 days in order under a band per week" do
+      get timesheet_path
+
+      sheet = Nokogiri::HTML(response.body).at_css("table.ts")
+      expect(sheet.css(".ts__week span").map { |band| band.text.squish })
+        .to eq([ "Semaine 1 du 03/01/2027 au 09/01/2027", "Semaine 2 du 10/01/2027 au 16/01/2027" ])
+      expect(sheet.css("tbody.ts__day th.ts__date").map { |date| date.text.squish })
+        .to eq((Date.new(2027, 1, 3)..Date.new(2027, 1, 16)).map { |d| "#{I18n.l(d, format: '%a')} #{d.strftime('%d/%m')}" })
+    end
+
+    it "lists a day's séances and consultations in the row under it, without unconfirmed markers" do
       service = create(:fliip_service)
       create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
       create(:consultation, user: me, first_name: "Prospère", occurred_at: Time.zone.local(2027, 1, 5, 10, 0))
 
       get timesheet_path
 
-      expect(day_detail).to include(service.fliip_user.full_name, "Consultation · Prospère")
-      expect(response.body).not_to include("non confirmée", "Non confirmée")
+      expect(day_detail("2027-01-05")).to include(service.fliip_user.full_name, "Consultation · Prospère")
+      expect(Nokogiri::HTML(response.body).css("[title='Non confirmée']")).to be_empty
     end
 
-    it "shows a séance with no pay category as Entraînement privé" do
+    it "shows a séance with no pay category as Privé" do
       service = create(:fliip_service)
       create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
       service.service_definition.update_columns(pay_category: nil)
 
       get timesheet_path
 
-      expect(day_detail).to include("Entraînement privé · 1 h")
-      expect(day_detail).not_to include("Catégorie à définir")
+      expect(day_detail("2027-01-05")).to include("Privé · 1 h")
+      expect(day_detail("2027-01-05")).not_to include("À définir")
     end
   end
 
@@ -101,11 +126,19 @@ RSpec.describe "Feuille de temps", type: :request do
 
       get timesheet_path
 
-      expect(day_detail).to include("Catégorie à définir", "Non confirmée")
+      expect(day_detail("2027-01-05")).to include("À définir", "NC")
+      expect(Nokogiri::HTML(response.body).css("#jour-2027-01-05 [title='Non confirmée']").size).to eq(1)
     end
   end
 
-  def day_detail
-    Nokogiri::HTML(response.body).css("details.ts-day .ts-item").map(&:text).join(" ")
+  def day_detail(date)
+    Nokogiri::HTML(response.body).css("#jour-#{date} .ts-item").map(&:text).join(" ").squish
+  end
+
+  # { label => [period, week 1, week 2] } from the top bar.
+  def tiles
+    Nokogiri::HTML(response.body).css(".timesheet-tile").to_h do |tile|
+      [ tile.at_css(".timesheet-tile__label").text, [ tile.at_css(".timesheet-tile__value").text ] + tile.css(".timesheet-tile__weeks dd").map(&:text) ]
+    end
   end
 end

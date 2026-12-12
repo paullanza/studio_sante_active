@@ -14,12 +14,30 @@ RSpec.describe TimesheetsHelper, type: :helper do
     end
   end
 
-  it "labels a day with its French short name" do
-    expect(helper.timesheet_day_label(Date.new(2026, 12, 20))).to eq("dim. 20/12")
+  it "reads a day as its French short name and dd/mm" do
+    expect(helper.timesheet_weekday(Date.new(2026, 12, 20))).to eq("dim.")
+    expect(helper.timesheet_short_date(Date.new(2026, 12, 20))).to eq("20/12")
   end
 
-  it "labels every column for the phone cards" do
-    expect(described_class::TIMESHEET_COLUMN_LABELS.keys).to eq(Timesheet::COLUMNS)
-    expect(described_class::TIMESHEET_COLUMN_LABELS[:prive_present]).to eq("Entraînement privé · Présent")
+  it "covers every column in the header and every pay category in the top bar" do
+    expect(described_class::TIMESHEET_GROUPS.flat_map { |_, columns| columns.map(&:first) }).to eq(Timesheet::COLUMNS)
+    expect(described_class::TIMESHEET_CATEGORY_LABELS.keys).to eq(Timesheet::PAY_CATEGORIES.keys)
+  end
+
+  describe "#timesheet_item_category" do
+    let(:session) { build(:session) }
+
+    it "names the séance's pay category" do
+      session.fliip_service.service_definition.pay_category = :semi_prive
+
+      expect(helper.timesheet_item_category(session, show_to_define: false)).to eq("Semi-privé")
+    end
+
+    it "reads a missing category as Privé, or « À définir » for those who can set it" do
+      session.fliip_service.service_definition.pay_category = nil
+
+      expect(helper.timesheet_item_category(session, show_to_define: false)).to eq("Privé")
+      expect(helper.timesheet_item_category(session, show_to_define: true)).to eq("À définir")
+    end
   end
 end

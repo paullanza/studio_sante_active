@@ -29,6 +29,17 @@ class Timesheet < ApplicationRecord
 
   CONSULTATION_HOURS = 1.0
 
+  # Pay category totals (the spreadsheet's Total row, the period page and the
+  # payroll CSV): each category and the columns it adds up.
+  PAY_CATEGORIES = {
+    admin: %i[admin],
+    ceg: %i[ceg],
+    comptoir: %i[comptoir],
+    entrainement_prive: %i[dossiers prive_present prive_absent],
+    semi_prive: %i[semi_present semi_absent],
+    services_speciaux: %i[speciaux_present speciaux_absent]
+  }.freeze
+
   # Hours by column, with the total across them. Missing columns are 0.
   class Hours
     def self.sum(list)
@@ -49,6 +60,11 @@ class Timesheet < ApplicationRecord
 
     def +(other)
       self.class.new(COLUMNS.index_with { |column| self[column] + other[column] })
+    end
+
+    # Hours by pay category (PAY_CATEGORIES), in that order.
+    def by_category
+      PAY_CATEGORIES.transform_values { |columns| columns.sum { |column| self[column] } }
     end
   end
 

@@ -152,6 +152,23 @@ RSpec.describe Timesheet do
     end
   end
 
+  describe "pay category totals" do
+    it "adds each category's columns, week by week and for the period" do
+      seance(prive, Time.zone.local(2026, 12, 21, 9, 0))
+      seance(prive, Time.zone.local(2026, 12, 21, 10, 0), present: false)
+      seance(semi, Time.zone.local(2026, 12, 22, 9, 0), duration: 0.5)
+      seance(speciaux, Time.zone.local(2026, 12, 28, 9, 0))
+      consultation(Time.zone.local(2026, 12, 29, 9, 0))
+
+      week1, week2 = timesheet.weeks
+
+      expect(week1.hours.by_category).to eq(admin: 0.0, ceg: 0.0, comptoir: 0.0,
+                                            entrainement_prive: 2.0, semi_prive: 0.5, services_speciaux: 0.0)
+      expect(week2.hours.by_category).to include(entrainement_prive: 1.0, services_speciaux: 1.0)
+      expect(timesheet.hours.by_category).to include(entrainement_prive: 3.0, semi_prive: 0.5, services_speciaux: 1.0)
+    end
+  end
+
   describe "periods" do
     it "opens on the first kept period while today is before it" do
       travel_to Time.zone.local(2026, 12, 12, 12, 0)

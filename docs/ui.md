@@ -315,12 +315,14 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 
 ### Feuille de temps
 
-`timesheets/show` (`application/_timesheet.scss`, `TimesheetsHelper`), from `Timesheet`: the signed-in staff member's timesheet for one pay period.
+`timesheets/show` (`application/_timesheet.scss`, `TimesheetsHelper`), from `Timesheet`: the signed-in staff member's timesheet for one pay period. The layout was picked from three prototypes (branch `paullanza/79-timesheet-prototype`, variant B).
 
-- The top card: the name, the period picker (`.period-picker`: ‹ and › as `pager__step` links, stopping at 20/12/2026 and at the current period, around a `?periode=` select that submits on change) and `.stats` tiles (period total, week 1, week 2, and for admins « non confirmées » as a fourth, `.stats--4`).
-- The grid (`.timesheet`): per week a `.ts-week` with its 7 days (`timesheets/_day`) and a subtotal row, then the period total (`timesheets/_row`, modifier `day`, `subtotal` or `total`). Columns follow `TimesheetsHelper::TIMESHEET_GROUPS`: Admin, CEG, Comptoir, Entraînement privé (Dossiers, Présent, Absent), Semi-privé and Services spéciaux (Présent, Absent), Total, Notes.
-- On a phone each day is a card: the day and its total, then only the columns with hours, labelled (« Entraînement privé · Présent 1,5 »). From 1024 px the rows line up under the two-level `.ts-head` (shared `--ts-columns`); a day's empty cells stay blank, subtotals show « 0 ».
-- A day with séances or consultations is a `<details class="ts-day">` whose summary is the row; it opens on `.ts-detail` (time, client linking to the service or « Consultation · prospect », pay category and duration, the outcome badge). Admins only (`TimesheetPolicy#show_unconfirmed?`, `#show_category_to_define?`) also see « Non confirmée », « N non confirmée(s) » on the row, and « Catégorie à définir » where an allocation has no category; others see Entraînement privé there.
+- The header: the name, and the period picker (`.period-picker`: ‹ and › as `pager__step` links, stopping at 20/12/2026 and at the current period, around a `?periode=` select that submits on change).
+- The top bar (`timesheets/_totals`, `.timesheet-totals`): every total on the page. One `.timesheet-tile` per pay category (`Timesheet::PAY_CATEGORIES`, labels in `TIMESHEET_CATEGORY_LABELS`), then the total: the period's hours, and « Semaine 1 » / « Semaine 2 » each on their own shaded line. Three tiles a row on a phone (the total spans the row, its weeks beside it), seven from 768 px. The sheet has no subtotal rows.
+- The sheet (`timesheets/_sheet`, `table.ts`): one table for the 14 days, a band per week (`.ts__week`: « Semaine 1 du … au … »), then each day in its own `<tbody>` (`timesheets/_day`). Columns follow `TimesheetsHelper::TIMESHEET_GROUPS`: Date, Admin, CEG, Comptoir, Ent. privé (Doss., Prés., Abs.), Semi-privé and Serv. spéciaux (Prés., Abs.), Total, then a wide Notes. Hour columns are 52 px; vertical rules between every column; a day's empty cells stay blank.
+- On a phone the sheet scrolls sideways in its own box (`.timesheet-sheet`), its header and date column fixed. From 1024 px it takes the page's width and its two-level header sticks under the nav.
+- A day with séances or consultations has its date as a button (`disclosure_controller.js`) that shows the row under it (`.ts__detail`, id `jour-YYYY-MM-DD`): one line each (time, client linking to the service or « Consultation · prospect », short pay category and duration, the outcome badge), in columns when the sheet is wide, so a long day stays a few lines tall.
+- Admins only (`TimesheetPolicy#show_unconfirmed?`, `#show_category_to_define?`): « NC » (`abbr`, « Non confirmée ») after an unconfirmed séance or consultation, and « À définir » for a séance whose allocation has no pay category; others see « Privé » there.
 - Hours show through `timesheet_hours` (« 1,5 », « 2 »).
 
 ### Synchronisation Fliip
