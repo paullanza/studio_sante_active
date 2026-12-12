@@ -170,6 +170,14 @@ Rails.application.routes.draw do
   # One of a semi-privé's other clients on Saisir (a Turbo Frame).
   get "seances/semi-prive/client", to: "bookings#member", as: :semi_prive_member
 
+  # =====================================================================
+  # FEUILLE DE TEMPS — THE SIGNED-IN STAFF MEMBER'S TIMESHEET
+  # ---------------------------------------------------------------------
+  # Always the current user's, for the period in `?periode=` (the current
+  # one by default). Behind the `timesheet` feature switch (TimesheetPolicy).
+  # =====================================================================
+  get "feuille-de-temps", to: "timesheets#show", as: :timesheet
+
   # Mes services: the services the signed-in staff member works on.
   get "mes-services", to: "my_services#index", as: :my_services
 

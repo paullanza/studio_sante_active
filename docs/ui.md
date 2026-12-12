@@ -39,7 +39,7 @@ Every page, Devise's included, uses `layouts/application`; a controller declares
 <%= back_link_to "Clients", fliip_users_path %>
 ```
 
-Nav sections: `dashboard`, `clients`, `saisir`, `mes_services`, `plus` (every page reached from the « Plus » menu). The browser tab reads « Ysolde Brisebois · GEKO ». The page sits in `<main class="page">`: a 16 px gutter on mobile and a 960 px column from tablet up. A list with many columns declares `content_for :page_wide, true` to use the screen's width (up to 1680 px). Signed-out forms use `auth-split` (see Forms); other short signed-out pages (« Mot de passe oublié ») use `<div class="page-narrow auth">`. Pages don't repeat the app's name: the brand bar carries it.
+Nav sections: `dashboard`, `clients`, `saisir`, `mes_services`, `feuille_de_temps`, `plus` (every page reached from the « Plus » menu). The browser tab reads « Ysolde Brisebois · GEKO ». The page sits in `<main class="page">`: a 16 px gutter on mobile and a 960 px column from tablet up. A list with many columns declares `content_for :page_wide, true` to use the screen's width (up to 1680 px). Signed-out forms use `auth-split` (see Forms); other short signed-out pages (« Mot de passe oublié ») use `<div class="page-narrow auth">`. Pages don't repeat the app's name: the brand bar carries it.
 
 ## Brand and full-screen web app
 
@@ -54,7 +54,7 @@ GEKO can be added to a phone's home screen and opens full screen:
 
 ## Top nav
 
-Five tabs on every width, icon above label: Dashboard, Clients, Saisir, Mes services, Plus. On a phone the brand bar sits above the tabs and only the tabs stick to the top. From 1024 px the brand bar and the tabs share one sticky bar (`.masthead` in the layout): brand on the left, tabs centred on the page. `nav_tab_to(label, path, section)` renders a tab and marks it active (gold, underlined, `aria-current="page"`) when the page declared that section. « Plus » is a `<details>` menu with no JS. Each item is gated by its policy in the partial: add a page by adding a link inside `if policy(...).action?`, never a role check.
+Five tabs on every width, icon above label: Dashboard, Clients, Saisir, Mes services, Plus. Where `policy(Timesheet).mine?` allows it, « Feuille de temps » takes « Mes services »'s tab and « Mes services » moves to the top of the « Plus » menu (« Plus » is then active on that page). Its label is the one that wraps to two lines on a phone (`nav_tab_to …, wrap: true`); tabs are top-aligned so the icons stay level. On a phone the brand bar sits above the tabs and only the tabs stick to the top. From 1024 px the brand bar and the tabs share one sticky bar (`.masthead` in the layout): brand on the left, tabs centred on the page. `nav_tab_to(label, path, section)` renders a tab and marks it active (gold, underlined, `aria-current="page"`) when the page declared that section. « Plus » is a `<details>` menu with no JS. Each item is gated by its policy in the partial: add a page by adding a link inside `if policy(...).action?`, never a role check.
 
 ## Tokens
 
@@ -313,6 +313,18 @@ The search bar stacks on a phone and sits beside its button from 768 px. Its fie
 - Trainer cards (`dashboards/_trainer_card`, `.trainer-cards`, `.trainer-card`): the whole card is a link. One column on a phone, two from 768 px, three from 1280 px. `health_bar(health)` (`.health`) stacks the trainer's services as en retard, se terminent, sans séance, à l'heure; `.health-legend` explains the colours once above the cards.
 - Administration (`dashboards/_administration`, admins, not on one trainer's page): above the tabs, four `.count-tile` links (`.count-tiles--admin`): this pay period's séances and consultations to confirm, allocations « à définir », consultations to link; then « Synchronisation Fliip » as a secondary link to that page.
 - Client names are preloaded for the page's lines only (`ServiceWatch.preload_clients`), not for the whole scope.
+
+### Feuille de temps
+
+`timesheets/show` (`application/_timesheet.scss`, `TimesheetsHelper`), from `Timesheet`: the signed-in staff member's timesheet for one pay period. The layout was picked from three prototypes (branch `paullanza/79-timesheet-prototype`, variant B).
+
+- The header: the name, and the period picker (`.period-picker`: ‹ and › as `pager__step` links, stopping at 20/12/2026 and at the current period, around a `?periode=` select that submits on change).
+- The top bar (`timesheets/_totals`, `.timesheet-totals`): every total on the page. One `.timesheet-tile` per pay category (`Timesheet::PAY_CATEGORIES`, labels in `TIMESHEET_CATEGORY_LABELS`), then the total: the period's hours, and « Semaine 1 » / « Semaine 2 » each on their own shaded line. Three tiles a row on a phone (the total spans the row, its weeks beside it), seven from 768 px. The sheet has no subtotal rows.
+- The sheet (`timesheets/_sheet`, `table.ts`): one table for the 14 days, a band per week (`.ts__week`: « Semaine 1 du … au … »), then each day in its own `<tbody>` (`timesheets/_day`). An « Ajustements » row (`.ts__adjust`) comes first, above week 1, empty until hours corrections fill it (ENG-228). Columns follow `TimesheetsHelper::TIMESHEET_GROUPS`: Date, Admin, CEG, Comptoir, Ent. privé (Doss., Prés., Abs.), Semi-privé and Serv. spéciaux (Prés., Abs.), Total, then a wide Notes. Hour columns are 52 px; vertical rules between every column; a day's empty cells stay blank.
+- On a phone the sheet scrolls sideways in its own box (`.timesheet-sheet`), its header and date column fixed. From 1024 px it takes the page's width and its two-level header sticks under the nav.
+- A day with séances or consultations has its date as a button (`disclosure_controller.js`) that shows the row under it (`.ts__detail`, id `jour-YYYY-MM-DD`): one line each in time order (`Timesheet::Day#items`: time, client linking to the service or « Consultation · prospect », short pay category and duration, the outcome badge). They are split into three lists (`in_groups(3)`, so 13 items read 1–5, 6–9, 10–13 down the columns), side by side from 1024 px and stacked into one list on a phone, so a long day stays a few lines tall.
+- Admins only (`TimesheetPolicy#show_unconfirmed?`, `#show_category_to_define?`): « NC » (`abbr`, « Non confirmée ») after an unconfirmed séance or consultation, and « À définir » for a séance whose allocation has no pay category; others see « Privé » there.
+- Hours show through `timesheet_hours` (« 1,5 », « 2 »).
 
 ### Synchronisation Fliip
 

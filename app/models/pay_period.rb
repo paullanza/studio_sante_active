@@ -4,6 +4,9 @@
 class PayPeriod
   ANCHOR = Date.new(2026, 11, 8) # a Sunday: the period 8–21 Nov 2026
   LENGTH = 14
+  # The first period kept in the app (ADR 0004): 20 Dec 2026 – 2 Jan 2027.
+  # Earlier periods were paid from the spreadsheet and have no timesheet.
+  FIRST_KEPT = Date.new(2026, 12, 20)
 
   MONTHS = %w[janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.].freeze
 

@@ -1,0 +1,57 @@
+# « Feuille de temps » (timesheets/show): the grid's column groups, the top
+# bar's pay categories, and how hours and days read.
+module TimesheetsHelper
+  # The grid's header: each group with its columns, in Timesheet::COLUMNS
+  # order, as [column, short label, full label]. A group of one column has no
+  # sub-label.
+  TIMESHEET_GROUPS = [
+    [ "Admin", [ [ :admin, nil, nil ] ] ],
+    [ "CEG", [ [ :ceg, nil, nil ] ] ],
+    [ "Comptoir", [ [ :comptoir, nil, nil ] ] ],
+    [ "Ent. privé", [ [ :dossiers, "Doss.", "Dossiers" ], [ :prive_present, "Prés.", "Présent" ], [ :prive_absent, "Abs.", "Absent (-24h)" ] ] ],
+    [ "Semi-privé", [ [ :semi_present, "Prés.", "Présent" ], [ :semi_absent, "Abs.", "Absent (-24h)" ] ] ],
+    [ "Serv. spéciaux", [ [ :speciaux_present, "Prés.", "Présent" ], [ :speciaux_absent, "Abs.", "Absent (-24h)" ] ] ]
+  ].freeze
+
+  # The top bar's tiles, in Timesheet::PAY_CATEGORIES order.
+  TIMESHEET_CATEGORY_LABELS = {
+    admin: "Admin",
+    ceg: "CEG",
+    comptoir: "Comptoir",
+    entrainement_prive: "Ent. privé",
+    semi_prive: "Semi-privé",
+    services_speciaux: "Serv. spéciaux"
+  }.freeze
+
+  # A séance's pay category in a day's detail, short.
+  TIMESHEET_ITEM_CATEGORIES = {
+    "entrainement_prive" => "Privé",
+    "semi_prive" => "Semi-privé",
+    "services_speciaux" => "Spéciaux"
+  }.freeze
+
+  # Hours French style: 1.5 → « 1,5 », 2.0 → « 2 », 0.25 → « 0,25 ».
+  # Zero reads « 0 », or nothing with `blank_zero: true` (a day's cells).
+  def timesheet_hours(value, blank_zero: false)
+    return "" if blank_zero && value.to_f.zero?
+
+    format_count(value)
+  end
+
+  # « dim. » and « 20/12 », for the date column.
+  def timesheet_weekday(date)
+    l(date, format: "%a")
+  end
+
+  def timesheet_short_date(date)
+    l(date, format: "%d/%m")
+  end
+
+  # The category a séance counts in, for a day's detail. A séance whose
+  # allocation has no category counts in Entraînement privé; only those who
+  # can set the category (show_to_define, TimesheetPolicy) see « À définir ».
+  def timesheet_item_category(session, show_to_define:)
+    category = session.fliip_service.service_definition&.pay_category
+    TIMESHEET_ITEM_CATEGORIES[category] || (show_to_define ? "À définir" : TIMESHEET_ITEM_CATEGORIES.fetch("entrainement_prive"))
+  end
+end

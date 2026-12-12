@@ -42,6 +42,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_174731) do
     t.index ["user_id"], name: "index_consultations_on_user_id"
   end
 
+  create_table "feature_switches", force: :cascade do |t|
+    t.string "name", null: false
+    t.datetime "enabled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_feature_switches_on_name", unique: true
+  end
+
   create_table "fliip_contracts", force: :cascade do |t|
     t.bigint "remote_contract_id", null: false
     t.bigint "fliip_user_id", null: false
@@ -315,6 +323,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_174731) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
+  create_table "timesheets", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "starts_on", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "starts_on"], name: "index_timesheets_on_user_id_and_starts_on", unique: true
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
@@ -358,4 +374,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_174731) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "timesheets", "users"
 end

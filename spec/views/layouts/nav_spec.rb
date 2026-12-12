@@ -27,6 +27,33 @@ RSpec.describe "layouts/_nav", type: :view do
     expect(tab["href"]).to eq(my_services_path)
   end
 
+  context "with « Feuille de temps »" do
+    it "replaces « Mes services » with it for an employee once the timesheet switch is on" do
+      FeatureSwitch.turn_on!(:timesheet)
+      html = render_nav_for(create(:user))
+
+      expect(html.css(".top-nav__inner > .nav-tab, .nav-more > summary").map(&:text).map(&:strip))
+        .to eq([ "Dashboard", "Clients", "Saisir", "Feuille de temps", "Plus" ])
+      expect(html.at_css(".top-nav__inner > .nav-tab[href='#{timesheet_path}']")).to be_present
+      expect(plus_items(html)).to eq([ "Mon profil", "Mes services", "Mode clair", "Mode sombre", "Se déconnecter" ])
+      expect(html.at_css(".nav-more__item[href='#{my_services_path}']")).to be_present
+    end
+
+    it "shows it to an admin with the switch off" do
+      html = render_nav_for(create(:user, :admin))
+
+      expect(html.css(".top-nav__inner > .nav-tab").map(&:text).map(&:strip)).to include("Feuille de temps")
+      expect(html.css(".top-nav__inner > .nav-tab").map(&:text).map(&:strip)).not_to include("Mes services")
+    end
+
+    it "marks « Plus » active on Mes services" do
+      FeatureSwitch.turn_on!(:timesheet)
+      view.content_for(:nav_section, "mes_services")
+
+      expect(render_nav_for(create(:user)).at_css(".nav-more > summary")["class"].split).to include("is-active")
+    end
+  end
+
   it "gives an employee only their profile and sign out" do
     expect(plus_items(render_nav_for(create(:user)))).to eq([ "Mon profil", "Mode clair", "Mode sombre", "Se déconnecter" ])
   end
@@ -37,7 +64,7 @@ RSpec.describe "layouts/_nav", type: :view do
   end
 
   it "adds the admin pages for an admin and the super admin" do
-    expected = [ "Mon profil", "Confirmations",
+    expected = [ "Mon profil", "Mes services", "Confirmations",
                  "Personnel", "Consultations", "Lier les consultations", "Échéances", "Séances récentes", "Allocations", "Synchronisation Fliip", "Mode clair", "Mode sombre", "Se déconnecter" ]
 
     expect(plus_items(render_nav_for(create(:user, :admin)))).to eq(expected)
