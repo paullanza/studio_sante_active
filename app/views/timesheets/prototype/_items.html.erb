@@ -1,0 +1,27 @@
+<%# PROTOTYPE: a day's séances and consultations as one-line items
+    (time, who, category · duration, outcome), for the variants to arrange.
+    Locals: day, admin, css (the list's class). %>
+<ul class="<%= css %>">
+  <% day.sessions.each do |session| %>
+    <li class="tsp-item">
+      <span class="tsp-item__time"><%= l(session.occurred_at, format: "%H:%M") %></span>
+      <%= link_to session.fliip_user.full_name, fliip_service_path(session.fliip_service), class: "tsp-item__who", title: session.fliip_service.service_name %>
+      <span class="tsp-item__meta"><%= timesheet_item_category(session, show_to_define: admin[:category_to_define]) %> · <%= session.duration_short %></span>
+      <span class="tsp-item__outcome tsp-item__outcome--<%= session.outcome %>"><%= session.outcome_label %></span>
+      <% if admin[:unconfirmed] && !session.confirmed %><span class="tsp-item__flag" title="Non confirmée">NC</span><% end %>
+    </li>
+  <% end %>
+  <% day.consultations.each do |consultation| %>
+    <li class="tsp-item">
+      <span class="tsp-item__time"><%= l(consultation.occurred_at, format: "%H:%M") %></span>
+      <span class="tsp-item__who">Consult. · <%= consultation.first_name %> <%= consultation.last_name %></span>
+      <span class="tsp-item__meta">Privé · 1 h</span>
+      <% if consultation.present == false %>
+        <span class="tsp-item__outcome tsp-item__outcome--absence">Absent·e</span>
+      <% else %>
+        <span class="tsp-item__outcome tsp-item__outcome--chargee">Présent·e</span>
+      <% end %>
+      <% if admin[:unconfirmed] && !consultation.confirmed %><span class="tsp-item__flag" title="Non confirmée">NC</span><% end %>
+    </li>
+  <% end %>
+</ul>

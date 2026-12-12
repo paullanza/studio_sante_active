@@ -30,4 +30,30 @@ module TimesheetsHelper
   def timesheet_day_label(date)
     l(date, format: "%a %d/%m")
   end
+
+  # PROTOTYPE: the spreadsheet's Total row, by pay category.
+  TIMESHEET_CATEGORY_TOTALS = [
+    [ "Admin", %i[admin] ],
+    [ "CEG", %i[ceg] ],
+    [ "Comptoir", %i[comptoir] ],
+    [ "Ent. privé", %i[dossiers prive_present prive_absent] ],
+    [ "Semi-privé", %i[semi_present semi_absent] ],
+    [ "Serv. spéciaux", %i[speciaux_present speciaux_absent] ]
+  ].freeze
+
+  # [[label, hours], …] for one Timesheet::Hours, the total last.
+  def timesheet_category_totals(hours)
+    TIMESHEET_CATEGORY_TOTALS.map { |label, columns| [ label, columns.sum { |c| hours[c] } ] } + [ [ "Total", hours.total ] ]
+  end
+
+  # PROTOTYPE: « Ent. privé », « Semi-privé »… for a séance's column.
+  def timesheet_item_category(session, show_to_define:)
+    short = { "entrainement_prive" => "Privé", "semi_prive" => "Semi-privé", "services_speciaux" => "Spéciaux" }
+    short[session.fliip_service.service_definition&.pay_category] || (show_to_define ? "À définir" : "Privé")
+  end
+
+  # PROTOTYPE: « mer. » / « mercredi »
+  def timesheet_weekday(date, long: false)
+    l(date, format: long ? "%A" : "%a")
+  end
 end

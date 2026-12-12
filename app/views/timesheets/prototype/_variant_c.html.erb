@@ -1,0 +1,110 @@
+<%# PROTOTYPE variant C, « Feuilles par semaine ».
+    Plan: the spreadsheet's own shape, one sheet per week. Desktop: each week
+    its own table with a sticky header, vertical rules, Sous-total and a Total
+    row by category (like the spreadsheet), the period's Total row on top; a
+    day's séances open in a popover over the sheet, never pushing rows.
+    Mobile: week-first, « Semaine 1 / Semaine 2 » tabs; each day a compact
+    card with its total and one chip per category (Privé, Semi, Spéc.…),
+    tap for a one-line-per-séance list. Locals: timesheet, admin. %>
+<% weeks = timesheet.weeks %>
+<section class="tsc-period" aria-label="Total de la période">
+  <span class="tsc-period__label">Total de la période</span>
+  <% timesheet_category_totals(timesheet.hours).each do |label, value| %>
+    <span class="<%= class_names('tsc-period__cell', 'is-total' => label == 'Total') %>"><small><%= label %></small><strong><%= timesheet_hours(value) %></strong></span>
+  <% end %>
+</section>
+
+<div class="tsc-tabs">
+  <% weeks.each do |week| %>
+    <input type="radio" name="tsc-week" id="tsc-week-<%= week.number %>" class="tsc-tabs__input" <%= "checked" if week.number == 1 %>>
+    <label for="tsc-week-<%= week.number %>" class="tsc-tabs__tab">Semaine <%= week.number %> <small><%= timesheet_hours(week.hours.total) %> h</small></label>
+  <% end %>
+
+  <% weeks.each do |week| %>
+    <section class="tsc-week tsc-week--<%= week.number %>" aria-labelledby="tsc-title-<%= week.number %>">
+      <h2 class="tsc-week__title" id="tsc-title-<%= week.number %>">Semaine <%= week.number %> <span>du <%= l(week.days.first.date) %> au <%= l(week.days.last.date) %></span></h2>
+
+      <%# Desktop: the week's sheet. %>
+      <table class="tsc-sheet">
+        <colgroup>
+          <col class="tsc-col-day"><col class="tsc-col-date">
+          <% 10.times do %><col class="tsc-col-hours"><% end %>
+          <col class="tsc-col-total"><col>
+        </colgroup>
+        <thead>
+          <tr>
+            <th rowspan="2" colspan="2" scope="col">Date</th>
+            <th rowspan="2" scope="col">Admin</th><th rowspan="2" scope="col">CEG</th><th rowspan="2" scope="col">Comptoir</th>
+            <th colspan="3" scope="colgroup">Ent. privé</th><th colspan="2" scope="colgroup">Semi-privé</th><th colspan="2" scope="colgroup">Services spéciaux</th>
+            <th rowspan="2" scope="col">Total</th><th rowspan="2" scope="col" class="tsc-notes">Notes</th>
+          </tr>
+          <tr><th>Dossiers</th><th>Présent</th><th>Absent (-24h)</th><th>Présent</th><th>Absent (-24h)</th><th>Présent</th><th>Absent (-24h)</th></tr>
+        </thead>
+        <tbody>
+          <% if week.number == 1 %>
+            <tr class="tsc-adjust"><th colspan="2" scope="row">Ajustements</th><% 10.times do %><td></td><% end %><td class="tsc-total">0</td><td class="tsc-notes"></td></tr>
+          <% end %>
+          <% week.days.each do |day| %>
+            <tr>
+              <th scope="row" class="tsc-dayname"><%= timesheet_weekday(day.date, long: true).capitalize %></th>
+              <td class="tsc-date">
+                <% if day.items? %>
+                  <details class="tsc-pop">
+                    <summary><%= l(day.date, format: "%d/%m") %> <span class="tsc-pop__count"><%= day.sessions.size + day.consultations.size %></span></summary>
+                    <div class="tsc-pop__card">
+                      <p class="tsc-pop__title"><%= timesheet_weekday(day.date, long: true).capitalize %> <%= l(day.date) %> · <%= timesheet_hours(day.hours.total) %> h</p>
+                      <%= render "timesheets/prototype/items", day: day, admin: admin, css: "tsc-items" %>
+                    </div>
+                  </details>
+                <% else %>
+                  <%= l(day.date, format: "%d/%m") %>
+                <% end %>
+              </td>
+              <% Timesheet::COLUMNS.each do |column| %><td><%= timesheet_hours(day.hours[column], blank_zero: true) %></td><% end %>
+              <td class="tsc-total"><%= timesheet_hours(day.hours.total) %></td>
+              <td class="tsc-notes"></td>
+            </tr>
+          <% end %>
+        </tbody>
+        <tfoot>
+          <tr class="tsc-subtotal">
+            <th colspan="2" scope="row">Sous-total</th>
+            <% Timesheet::COLUMNS.each do |column| %><td><%= timesheet_hours(week.hours[column]) %></td><% end %>
+            <td class="tsc-total" rowspan="2"><%= timesheet_hours(week.hours.total) %></td><td class="tsc-notes tsc-shade" rowspan="2"></td>
+          </tr>
+          <% cats = timesheet_category_totals(week.hours) %>
+          <tr class="tsc-weektotal">
+            <th colspan="2" scope="row">Total</th>
+            <td><%= timesheet_hours(cats[0][1]) %></td><td><%= timesheet_hours(cats[1][1]) %></td><td><%= timesheet_hours(cats[2][1]) %></td>
+            <td colspan="3"><%= timesheet_hours(cats[3][1]) %></td><td colspan="2"><%= timesheet_hours(cats[4][1]) %></td><td colspan="2"><%= timesheet_hours(cats[5][1]) %></td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <%# Mobile: day cards with one chip per category. %>
+      <ul class="tsc-cards">
+        <% week.days.each do |day| %>
+          <% chips = timesheet_category_totals(day.hours)[0..-2].reject { |_, v| v.zero? } %>
+          <li>
+            <details class="<%= class_names('tsc-card', 'is-empty' => !day.items?) %>" <%= "inert" unless day.items? %>>
+              <summary class="tsc-card__summary">
+                <span class="tsc-card__day"><%= timesheet_weekday(day.date) %> <%= l(day.date, format: "%d/%m") %></span>
+                <span class="tsc-card__chips">
+                  <% chips.each do |label, value| %><span class="tsc-chip"><%= label %> <strong><%= timesheet_hours(value) %></strong></span><% end %>
+                </span>
+                <span class="tsc-card__total"><%= timesheet_hours(day.hours.total) %> h</span>
+              </summary>
+              <% if day.items? %><%= render "timesheets/prototype/items", day: day, admin: admin, css: "tsc-items tsc-items--card" %><% end %>
+            </details>
+          </li>
+        <% end %>
+      </ul>
+      <div class="tsc-cardtotal">
+        <span>Total semaine <%= week.number %></span>
+        <% timesheet_category_totals(week.hours).each do |label, value| %>
+          <span class="<%= class_names('tsc-chip', 'tsc-chip--total' => label == 'Total') %>"><%= label %> <strong><%= timesheet_hours(value) %></strong></span>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+</div>

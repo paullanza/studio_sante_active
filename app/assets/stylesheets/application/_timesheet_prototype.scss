@@ -1,0 +1,1121 @@
+// PROTOTYPE (throwaway branch paullanza/79-timesheet-prototype, never merges):
+// three layouts of « Feuille de temps » (timesheets/prototype/*). Shared:
+// header, totals table, item lines and the switcher; each variant (tsa-,
+// tsb-, tsc-) owns its layout.
+
+.tsp {
+  // Where sticky headers stop: under the sticky nav.
+  --ts-sticky-top: calc(var(--safe-top) + 61px);
+  --ts-rule: var(--border);
+  --ts-hours-width: 52px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 72px; // room for the switcher
+}
+
+@media (min-width: 1024px) {
+  .tsp {
+    --ts-sticky-top: calc(var(--safe-top) + 61px);
+  }
+}
+
+.tsp-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tsp-header__name {
+  margin: 2px 0 0;
+  font-size: 22px;
+}
+
+@media (min-width: 768px) {
+  .tsp-header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .tsp-header .period-picker__form {
+    flex: 0 1 300px;
+  }
+}
+
+// The totals by category (Semaine 1, Semaine 2, Période).
+.tsp-totals {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.tsp-totals th,
+.tsp-totals td {
+  padding: 6px 8px;
+  border-right: 1px solid var(--ts-rule);
+  border-bottom: 1px solid var(--ts-rule);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tsp-totals thead th {
+  color: var(--text-muted);
+  font-size: 12px;
+  background: var(--surface-2);
+}
+
+.tsp-totals tbody th {
+  text-align: left;
+  font-weight: 700;
+}
+
+.tsp-totals tr > :last-child {
+  border-right: 0;
+  font-weight: 700;
+}
+
+.tsp-totals tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.tsp-totals .is-period {
+  background: var(--surface-2);
+  font-weight: 700;
+}
+
+// One séance or consultation on one line.
+.tsp-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.tsp-item__time {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tsp-item__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.tsp-item__meta {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.tsp-item__outcome {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tsp-item__outcome--chargee {
+  background: var(--badge-chargee-bg);
+  color: var(--badge-chargee-fg);
+}
+
+.tsp-item__outcome--absence {
+  background: var(--badge-absence-bg);
+  color: var(--badge-absence-fg);
+}
+
+.tsp-item__outcome--moins24 {
+  background: var(--badge-moins24-bg);
+  color: var(--badge-moins24-fg);
+}
+
+.tsp-item__flag {
+  flex: none;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--badge-unconfirmed-bg);
+  color: var(--badge-unconfirmed-fg);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+// The switcher: obviously not part of the design.
+.proto-switcher {
+  position: fixed;
+  bottom: calc(16px + var(--safe-bottom));
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-pill);
+  background: #111;
+  color: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+.proto-switcher__arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 22px;
+  text-decoration: none;
+}
+
+.proto-switcher__arrow:hover {
+  background: #333;
+  color: #fff;
+}
+
+.proto-switcher__label {
+  padding: 0 8px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+// =====================================================================
+// A · Tableur continu
+// =====================================================================
+.tsa-totals {
+  overflow-x: auto;
+}
+
+.tsa-totals .tsp-totals {
+  width: auto;
+}
+
+.tsa-totals .tsp-totals td,
+.tsa-totals .tsp-totals thead th {
+  min-width: 84px;
+}
+
+// Phone: the sheet scrolls inside its own box, header and date sticky.
+.tsa-scroll {
+  max-height: calc(100dvh - var(--ts-sticky-top) - 90px);
+  overflow: auto;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tsa {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tsa-col-date { width: 108px; }
+.tsa-col-hours { width: var(--ts-hours-width); }
+.tsa-col-total { width: 56px; }
+.tsa-col-notes { width: auto; }
+
+.tsa th,
+.tsa td {
+  height: 30px;
+  padding: 0 6px;
+  border-right: 1px solid var(--ts-rule);
+  border-bottom: 1px solid var(--ts-rule);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tsa thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 26px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.tsa thead .tsa-group {
+  color: var(--text);
+}
+
+.tsa thead .tsa-subhead th {
+  top: 26px;
+}
+
+.tsa .tsa-date {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  text-align: left;
+  font-weight: 700;
+}
+
+.tsa thead .tsa-date {
+  z-index: 3;
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.tsa .tsa-notes {
+  text-align: left;
+  border-right: 0;
+}
+
+.tsa-total {
+  font-weight: 700;
+  background: var(--surface-2);
+}
+
+.tsa-adjust > * {
+  background: var(--badge-unconfirmed-bg);
+}
+
+.tsa-adjust .tsa-date {
+  background: var(--badge-unconfirmed-bg);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.tsa-date__button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-light);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tsa-date__button::before {
+  content: "▸";
+  font-size: 11px;
+}
+
+.tsa-date__button[aria-expanded="true"]::before {
+  content: "▾";
+}
+
+.tsa-date__day {
+  display: inline-block;
+  width: 3.2em;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.tsa-date__plain {
+  display: flex;
+  gap: 4px;
+  padding-left: 14px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.tsa-date__count {
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.tsa-daybody.is-weekend .tsa-day > * {
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+}
+
+.tsa-daybody.is-weekend .tsa-day .tsa-total {
+  background: var(--surface-2);
+}
+
+.tsa-detail > td {
+  height: auto;
+  padding: 0;
+  background: var(--bg);
+  text-align: left;
+  border-right: 0;
+}
+
+// Items flow in columns: a long day stays a few lines tall.
+.tsa-items {
+  position: sticky;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 2px 18px;
+  width: min(100%, calc(100vw - 2 * 16px - 2px));
+  margin: 0;
+  padding: 6px 10px 8px 22px;
+  list-style: none;
+}
+
+.tsa-subtotal > * {
+  background: var(--surface-2);
+  font-weight: 700;
+  border-bottom-color: var(--border-strong);
+}
+
+@media (min-width: 1024px) {
+  // Desktop: no box; the header sticks under the nav.
+  .tsa-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .tsa thead th {
+    top: var(--ts-sticky-top);
+  }
+
+  .tsa thead .tsa-subhead th {
+    top: calc(var(--ts-sticky-top) + 26px);
+  }
+
+  .tsa-items {
+    position: static;
+    width: auto;
+    padding-left: 114px;
+  }
+}
+
+// =====================================================================
+// B · Grille et tiroir
+// =====================================================================
+.tsb-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tsb-tile--total {
+  grid-column: 1 / -1;
+}
+
+.tsb-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 10px;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.tsb-tile--total {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.tsb-tile__label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tsb-tile__value {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tsb-tile__weeks {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.tsb-sheet {
+  --tsb-columns: 1fr 64px 76px;
+
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tsb-head {
+  display: none;
+}
+
+.tsb-dayctl {
+  display: contents;
+}
+
+// Phone: one line per day, Date | Total | Notes.
+.tsb-row {
+  display: grid;
+  grid-template-columns: var(--tsb-columns);
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ts-rule);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.tsb-row > * {
+  display: none;
+  padding: 0 10px;
+}
+
+.tsb-row > .tsb-date,
+.tsb-row > .tsb-total,
+.tsb-row > .tsb-notes {
+  display: block;
+}
+
+.tsb-row:hover {
+  background: var(--surface-2);
+}
+
+.tsb-row.is-empty {
+  color: var(--text-muted);
+}
+
+.tsb-date {
+  text-align: left;
+  font-weight: 700;
+}
+
+.tsb-date__day {
+  display: inline-block;
+  width: 3.2em;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.tsb-total {
+  font-weight: 700;
+}
+
+.tsb-notes {
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: left;
+}
+
+.tsb-row--adjust {
+  cursor: default;
+  background: var(--badge-unconfirmed-bg);
+}
+
+.tsb-row--adjust .tsb-date {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.tsb-row--subtotal {
+  cursor: default;
+  background: var(--surface-2);
+  border-bottom-color: var(--border-strong);
+}
+
+.tsb-row--adjust:hover,
+.tsb-row--subtotal:hover {
+  background: var(--surface-2);
+}
+
+// The drawer: a bottom sheet on a phone, a right panel from 1024 px.
+.tsb-drawer {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 75dvh;
+  margin: 0;
+  padding: 16px 16px calc(16px + var(--safe-bottom));
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-top-card) var(--radius-top-card) 0 0;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.tsb-drawer::backdrop {
+  background: var(--backdrop);
+}
+
+.tsb-drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.tsb-drawer__head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.tsb-breakdown {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin: 0 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tsb-breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--ts-rule);
+  font-size: 14px;
+}
+
+.tsb-breakdown dt {
+  color: var(--text-muted);
+}
+
+.tsb-breakdown dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.tsb-breakdown__total {
+  border-bottom: 0 !important;
+}
+
+.tsb-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0;
+  list-style: none;
+  border-top: 1px solid var(--ts-rule);
+}
+
+.tsb-drawer__notes {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+@media (min-width: 768px) {
+  .tsb-totals {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .tsb-tile--total {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tsb-sheet {
+    --tsb-columns: 112px repeat(10, var(--ts-hours-width)) 60px minmax(200px, 1fr);
+
+    font-size: 13px;
+  }
+
+  .tsb-head {
+    position: sticky;
+    top: var(--ts-sticky-top);
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 112px repeat(3, var(--ts-hours-width)) calc(3 * var(--ts-hours-width)) calc(2 * var(--ts-hours-width)) calc(2 * var(--ts-hours-width)) 60px minmax(200px, 1fr);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border-strong);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .tsb-head > span {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 6px;
+    border-right: 1px solid var(--ts-rule);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .tsb-head__group {
+    color: var(--text) !important;
+  }
+
+  .tsb-head__group small {
+    color: var(--text-muted);
+    font-size: 10px;
+    word-spacing: 0.6em;
+  }
+
+  .tsb-head__date,
+  .tsb-head__notes {
+    text-align: left !important;
+  }
+
+  .tsb-head__notes {
+    border-right: 0 !important;
+  }
+
+  .tsb-row {
+    min-height: 30px;
+  }
+
+  .tsb-row > * {
+    display: block;
+    align-self: stretch;
+    padding: 6px;
+    border-right: 1px solid var(--ts-rule);
+  }
+
+  .tsb-row > .tsb-notes {
+    border-right: 0;
+  }
+
+  .tsb-row > .tsb-total {
+    background: var(--surface-2);
+  }
+
+  .tsb-drawer {
+    inset: var(--ts-sticky-top) 0 0 auto;
+    width: 420px;
+    max-height: none;
+    height: calc(100dvh - var(--ts-sticky-top));
+    border-radius: var(--radius-top-card) 0 0 var(--radius-top-card);
+  }
+
+  .tsb-drawer::backdrop {
+    background: transparent;
+  }
+}
+
+// =====================================================================
+// C · Feuilles par semaine
+// =====================================================================
+.tsc-period {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.tsc-period__label {
+  grid-column: 1 / -1;
+  padding: 6px 10px;
+  background: var(--surface-2);
+  font-family: var(--font-heading);
+  font-weight: 600;
+}
+
+.tsc-period__cell {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  border-right: 1px solid var(--ts-rule);
+  border-top: 1px solid var(--ts-rule);
+}
+
+.tsc-period__cell small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.tsc-period__cell.is-total {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: space-between;
+  background: var(--surface-2);
+}
+
+.tsc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+.tsc-tabs__input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tsc-tabs__tab {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-bottom: 3px solid transparent;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tsc-tabs__tab small {
+  color: var(--text-muted);
+  font-family: var(--font-body);
+}
+
+.tsc-tabs__input:checked + .tsc-tabs__tab {
+  color: var(--accent-text);
+  border-bottom-color: var(--accent-text);
+}
+
+.tsc-tabs__input:focus-visible + .tsc-tabs__tab {
+  outline: 2px solid var(--accent-text);
+}
+
+.tsc-week {
+  display: none;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.tsc-tabs:has(#tsc-week-1:checked) .tsc-week--1,
+.tsc-tabs:has(#tsc-week-2:checked) .tsc-week--2 {
+  display: flex;
+}
+
+.tsc-week__title,
+.tsc-sheet {
+  display: none;
+}
+
+.tsc-cards {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ts-rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tsc-cards > li + li {
+  border-top: 1px solid var(--ts-rule);
+}
+
+.tsc-card__summary {
+  display: grid;
+  grid-template-columns: 76px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.tsc-card__summary::-webkit-details-marker {
+  display: none;
+}
+
+.tsc-card.is-empty .tsc-card__summary {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.tsc-card__day {
+  font-weight: 700;
+}
+
+.tsc-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tsc-chip {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tsc-chip strong {
+  color: var(--text);
+}
+
+.tsc-chip--total {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.tsc-chip--total strong {
+  color: var(--on-brand);
+}
+
+.tsc-card__total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tsc-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 10px 10px;
+  list-style: none;
+}
+
+.tsc-items--card {
+  border-top: 1px dashed var(--ts-rule);
+  background: var(--bg);
+}
+
+.tsc-cardtotal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-weight: 700;
+}
+
+.tsc-cardtotal > span:first-child {
+  flex-basis: 100%;
+  margin-bottom: 2px;
+}
+
+@media (min-width: 768px) {
+  .tsc-period {
+    grid-template-columns: 160px repeat(7, minmax(0, 1fr));
+  }
+
+  .tsc-period__label {
+    grid-column: auto;
+    display: flex;
+    align-items: center;
+  }
+
+  .tsc-period__cell {
+    border-top: 0;
+  }
+
+  .tsc-period__cell.is-total {
+    grid-column: auto;
+    flex-direction: column;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tsc-tabs__tab {
+    display: none;
+  }
+
+  .tsc-week {
+    display: flex !important;
+    gap: 6px;
+    padding-top: 0;
+  }
+
+  .tsc-week + .tsc-week {
+    margin-top: 18px;
+  }
+
+  .tsc-cards,
+  .tsc-cardtotal {
+    display: none;
+  }
+
+  .tsc-week__title {
+    display: block;
+    margin: 0;
+    font-size: 17px;
+  }
+
+  .tsc-week__title span {
+    margin-left: 6px;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .tsc-sheet {
+    display: table;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+    border: 1px solid var(--ts-rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tsc-sheet th,
+  .tsc-sheet td {
+    height: 28px;
+    padding: 0 6px;
+    border-right: 1px solid var(--ts-rule);
+    border-bottom: 1px solid var(--ts-rule);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .tsc-sheet thead th {
+    position: sticky;
+    top: var(--ts-sticky-top);
+    z-index: 3;
+    height: 24px;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: 11px;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  .tsc-sheet thead tr:nth-child(2) th {
+    top: calc(var(--ts-sticky-top) + 24px);
+  }
+
+  .tsc-sheet thead tr:first-child th:first-child {
+    text-align: left;
+  }
+
+  .tsc-col-day { width: 88px; }
+  .tsc-col-date { width: 76px; }
+  .tsc-col-hours { width: var(--ts-hours-width); }
+  .tsc-col-total { width: 58px; }
+
+  .tsc-sheet .tsc-notes {
+    width: auto;
+    border-right: 0;
+    text-align: left;
+  }
+
+  .tsc-dayname {
+    text-align: left !important;
+    font-weight: 700;
+  }
+
+  .tsc-date {
+    position: relative;
+    text-align: left !important;
+  }
+
+  .tsc-total {
+    background: var(--surface-2);
+    font-weight: 700;
+  }
+
+  .tsc-adjust > * {
+    background: var(--badge-unconfirmed-bg);
+    color: var(--text-muted);
+    font-weight: 400;
+    text-align: center;
+  }
+
+  .tsc-subtotal > *,
+  .tsc-weektotal > * {
+    background: var(--surface-2);
+    font-weight: 700;
+  }
+
+  .tsc-subtotal > th,
+  .tsc-weektotal > th {
+    text-align: center;
+  }
+
+  .tsc-weektotal td[colspan] {
+    text-align: center;
+  }
+
+  .tsc-shade {
+    background: var(--surface-2);
+  }
+
+  .tsc-sheet tfoot tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  // The popover: over the sheet, never pushing rows.
+  .tsc-pop > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--brand-light);
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .tsc-pop > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .tsc-pop__count {
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
+  .tsc-pop__card {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    z-index: 1;
+    width: 520px;
+    max-height: 320px;
+    overflow: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 12px 32px var(--shadow-menu);
+    white-space: normal;
+  }
+
+  .tsc-pop__title {
+    margin: 0;
+    padding: 8px 10px 0;
+    font-weight: 700;
+  }
+}

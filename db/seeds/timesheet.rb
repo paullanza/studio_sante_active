@@ -96,4 +96,55 @@ module TimesheetSeed
   end
 end
 
+# Prototype branch only (ENG-79 timesheet prototype): one long day on c@c.c's
+# timesheet, 10 séances across the pay categories and 2 consultations, so
+# the variants show how a busy day expands. Idempotent. Remove with:
+#   Session.where(note: "[seed timesheet long day]").delete_all
+#   Consultation.where(note: "[seed timesheet long day]").delete_all
+module TimesheetLongDaySeed
+  SEED_NOTE = "[seed timesheet long day]".freeze
+  OFFSET = 3 # Wednesday of week 1
+
+  # [hour, minute, pay category, duration, outcome]
+  SEANCES = [
+    [ 6, 0, :entrainement_prive, 1.0, :present ],
+    [ 7, 0, :entrainement_prive, 1.0, :present ],
+    [ 8, 0, :semi_prive, 1.0, :present ],
+    [ 9, 0, :entrainement_prive, 0.5, :absence ],
+    [ 9, 30, :services_speciaux, 0.5, :present ],
+    [ 10, 0, :services_speciaux, 1.0, :present ],
+    [ 12, 0, :entrainement_prive, 1.0, :moins24 ],
+    [ 16, 0, :semi_prive, 1.0, :present ],
+    [ 17, 0, :entrainement_prive, 1.0, :present ],
+    [ 18, 0, :semi_prive, 0.5, :moins24 ]
+  ].freeze
+
+  module_function
+
+  def run
+    return puts("Timesheet long day seed: already there") if Session.exists?(note: SEED_NOTE)
+
+    user = User.find_by(email: "c@c.c")
+    services = TimesheetSeed.pick_services
+    return puts("Timesheet long day seed: no c@c.c or services") unless user && services.size == 3
+
+    day = Timesheet.default_period.starts_on + OFFSET
+    now = Time.current
+    at = ->(hour, minute) { Time.zone.local(day.year, day.month, day.day, hour, minute) }
+    rows = SEANCES.map do |hour, minute, category, duration, outcome|
+      service = services.fetch(category)
+      { user_id: user.id, created_by_id: user.id, fliip_service_id: service.id, fliip_user_id: service.fliip_user_id,
+        session_type: (outcome == :absence ? 1 : 0), present: (outcome == :present), duration: duration,
+        occurred_at: at.call(hour, minute), confirmed: false, note: SEED_NOTE, created_at: now, updated_at: now }
+    end
+    Session.insert_all!(rows)
+    Consultation.insert_all!([ [ 11, true, %w[Julien Lavoie] ], [ 14, false, %w[Marie Bouchard] ] ].each_with_index.map do |(hour, present, (first, last)), i|
+      { user_id: user.id, created_by_id: user.id, first_name: first, last_name: last, phone_number: "514555090#{i}",
+        present: present, occurred_at: at.call(hour, 0), confirmed: false, note: SEED_NOTE, created_at: now, updated_at: now }
+    end)
+    puts "Timesheet long day seed: #{rows.size} séances and 2 consultations for c@c.c on #{day}"
+  end
+end
+
 TimesheetSeed.run
+TimesheetLongDaySeed.run

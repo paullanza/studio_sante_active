@@ -1,0 +1,49 @@
+<%# PROTOTYPE (throwaway branch paullanza/79-timesheet-prototype, never merges).
+    Plan: three layouts of « Feuille de temps », switchable via ?variant=A|B|C on
+    the existing /feuille-de-temps route, development only. Shared here: the
+    header (name and period picker) and the data; each variant owns its layout.
+    Locals: timesheet, periods, variant. %>
+<% content_for :nav_section, "feuille_de_temps" %>
+<% content_for :title, "Feuille de temps" %>
+<% content_for :page_wide, true %>
+<% period = timesheet.period %>
+<% admin = { unconfirmed: policy(timesheet).show_unconfirmed?, category_to_define: policy(timesheet).show_category_to_define? } %>
+
+<div class="tsp">
+  <header class="tsp-header">
+    <div>
+      <p class="eyebrow">Feuille de temps</p>
+      <h1 class="tsp-header__name"><%= timesheet.user.full_name %></h1>
+    </div>
+    <nav class="period-picker" aria-label="Période de paie">
+      <% if (previous_period = timesheet.previous_period) %>
+        <%= link_to timesheet_path(periode: previous_period.to_param, variant: variant), class: "pager__item pager__step", rel: "prev", aria: { label: "Période précédente" } do %>
+          <%= icon_svg(LayoutHelper::BACK_ICON, size: 20, stroke_width: 2.2) %>
+        <% end %>
+      <% else %>
+        <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::BACK_ICON, size: 20, stroke_width: 2.2) %></span>
+      <% end %>
+      <%= form_with url: timesheet_path, method: :get, class: "period-picker__form",
+            data: { controller: "autosubmit", action: "change->autosubmit#submit" } do %>
+        <%= hidden_field_tag :variant, variant, id: nil %>
+        <div class="field field--compact">
+          <label class="field__box" for="periode">
+            <span class="field__label">Période</span>
+            <%= select_tag :periode, options_for_select(periods.map { |p| [ p.label, p.to_param ] }, period.to_param), id: "periode", class: "field__input" %>
+          </label>
+        </div>
+      <% end %>
+      <% if (next_period = timesheet.next_period) %>
+        <%= link_to timesheet_path(periode: next_period.to_param, variant: variant), class: "pager__item pager__step", rel: "next", aria: { label: "Période suivante" } do %>
+          <%= icon_svg(LayoutHelper::NEXT_ICON, size: 20, stroke_width: 2.2) %>
+        <% end %>
+      <% else %>
+        <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::NEXT_ICON, size: 20, stroke_width: 2.2) %></span>
+      <% end %>
+    </nav>
+  </header>
+
+  <%= render "timesheets/prototype/variant_#{variant.downcase}", timesheet: timesheet, admin: admin %>
+</div>
+
+<%= render "timesheets/prototype/switcher", variants: TimesheetsController::PROTOTYPE_VARIANTS, current: variant %>

@@ -11,5 +11,10 @@ class TimesheetsController < ApplicationController
     @timesheet = Timesheet.for(current_user, Timesheet.period_from_param(params[:periode]))
     authorize @timesheet
     @periods = Timesheet.periods
+    # PROTOTYPE (throwaway branch): layout variants, development only.
+    @variant = (params[:variant].presence_in(PROTOTYPE_VARIANTS.keys) || "A") if Rails.env.development?
   end
+
+  # PROTOTYPE: ?variant= key => name shown in the switcher.
+  PROTOTYPE_VARIANTS = { "A" => "Tableur continu", "B" => "Grille et tiroir", "C" => "Feuilles par semaine" }.freeze
 end

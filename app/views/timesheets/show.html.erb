@@ -6,6 +6,9 @@
 <% content_for :title, "Feuille de temps" %>
 <% content_for :page_wide, true %>
 
+<% if @variant %>
+  <%= render "timesheets/prototype/page", timesheet: @timesheet, periods: @periods, variant: @variant %>
+<% else %>
 <% period = @timesheet.period %>
 <% previous_period = @timesheet.previous_period %>
 <% next_period = @timesheet.next_period %>
@@ -104,3 +107,4 @@
     <%= render "timesheets/row", label: "Total de la période", hours: @timesheet.hours, modifier: "total" %>
   </div>
 </div>
+<% end %>
