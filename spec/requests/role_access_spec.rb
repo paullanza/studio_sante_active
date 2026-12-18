@@ -95,6 +95,14 @@ RSpec.describe "Role-based access", type: :request do
       response.status == 403 || REFUSALS.include?(flash[:alert])
     end
 
+    # Runs the request with these feature switches on, then turns them off.
+    def with_switches(*names)
+      names.each { |name| FeatureSwitch.turn_on!(name) }
+      yield
+    ensure
+      names.each { |name| FeatureSwitch.turn_off!(name) }
+    end
+
     # Each row's request runs against records owned by someone else, so
     # "allowed" means the role itself is allowed, not the record's owner.
     def rows
@@ -161,13 +169,24 @@ RSpec.describe "Role-based access", type: :request do
         "X6 GET /mes-services"               => [ALL, -> { get my_services_path }],
         "W1 GET /feuille-de-temps (switch off)" => [ADMINS, -> { get timesheet_path }],
         "W1 GET /feuille-de-temps (switch on)"  => [ALL, -> { FeatureSwitch.turn_on!(:timesheet); get timesheet_path; FeatureSwitch.turn_off!(:timesheet) }],
-        "W2 PATCH someone else's entered hours" => [[], -> { FeatureSwitch.turn_on!(:timesheet); patch timesheet_entries_path(others_timesheet), params: { timesheet_entry: { worked_on: PayPeriod::FIRST_KEPT.iso8601, column: "admin", hours: "1" } }; FeatureSwitch.turn_off!(:timesheet) }],
-        # Notes on someone else's timesheet: nobody yet; managers and admins come with ENG-82.
-        "W3 POST /feuille-de-temps/notes"         => [[], -> { FeatureSwitch.turn_on!(:timesheet); post timesheet_notes_path, params: { timesheet_note: { timesheet_id: others_timesheet.id, day: others_timesheet.starts_on, body: "x" } }; FeatureSwitch.turn_off!(:timesheet) }],
-        "W4 DELETE /feuille-de-temps/notes/:id"   => [[], -> { FeatureSwitch.turn_on!(:timesheet); delete timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)); FeatureSwitch.turn_off!(:timesheet) }],
-        "W5 GET /feuille-de-temps/notes/:id"      => [[], -> { FeatureSwitch.turn_on!(:timesheet); get timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)); FeatureSwitch.turn_off!(:timesheet) }],
-        "W6 GET /feuille-de-temps/notes/:id/edit" => [[], -> { FeatureSwitch.turn_on!(:timesheet); get edit_timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)); FeatureSwitch.turn_off!(:timesheet) }],
-        "W7 PATCH /feuille-de-temps/notes/:id"    => [[], -> { FeatureSwitch.turn_on!(:timesheet); patch timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)), params: { timesheet_note: { body: "x" } }; FeatureSwitch.turn_off!(:timesheet) }],
+        "W2 PATCH someone else's entered hours" => [ADMINS, -> { with_switches(:timesheet) { patch timesheet_entries_path(others_timesheet), params: { timesheet_entry: { worked_on: PayPeriod::FIRST_KEPT.iso8601, column: "admin", hours: "1" } } } }],
+        "W2 PATCH someone else's entered hours (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { patch timesheet_entries_path(others_timesheet), params: { timesheet_entry: { worked_on: PayPeriod::FIRST_KEPT.iso8601, column: "admin", hours: "1" } } } }],
+        # Notes on someone else's timesheet: admins, and managers once timesheet_transmission is on (ENG-82).
+        "W3 POST /feuille-de-temps/notes"         => [ADMINS, -> { with_switches(:timesheet) { post timesheet_notes_path, params: { timesheet_note: { timesheet_id: others_timesheet.id, day: others_timesheet.starts_on, body: "x" } } } }],
+        "W3 POST /feuille-de-temps/notes (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { post timesheet_notes_path, params: { timesheet_note: { timesheet_id: others_timesheet.id, day: others_timesheet.starts_on, body: "x" } } } }],
+        # The owner's note: only admins delete someone else's note.
+        "W4 DELETE /feuille-de-temps/notes/:id (transmission on)" => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { delete timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)) } }],
+        "W5 GET /feuille-de-temps/notes/:id"      => [ADMINS, -> { with_switches(:timesheet) { get timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)) } }],
+        "W5 GET /feuille-de-temps/notes/:id (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { get timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)) } }],
+        # Editing the owner's note: only its author.
+        "W6 GET /feuille-de-temps/notes/:id/edit (transmission on)" => [[], -> { with_switches(:timesheet, :timesheet_transmission) { get edit_timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)) } }],
+        "W7 PATCH /feuille-de-temps/notes/:id (transmission on)"    => [[], -> { with_switches(:timesheet, :timesheet_transmission) { patch timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)), params: { timesheet_note: { body: "x" } } } }],
+        "W8 GET /feuilles-de-temps (switches off)" => [ADMINS, -> { get timesheets_path }],
+        "W8 GET /feuilles-de-temps (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { get timesheets_path } }],
+        "W9 GET /feuilles-de-temps/personnel/:user_id (switches off)" => [ADMINS, -> { get staff_timesheet_path(other_employee) }],
+        # Super admins are apart: nobody else opens their timesheet.
+        "W10 GET a super admin's timesheet (transmission on)" => [[], -> { with_switches(:timesheet, :timesheet_transmission) { get staff_timesheet_path(create(:user, :super_admin)) } }],
+        "W9 GET /feuilles-de-temps/personnel/:user_id (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { get staff_timesheet_path(other_employee) } }],
         "P1 GET /mot-de-passe-oublie"        => [ALL, -> { get password_help_path }],
         "P2 GET /profil"                     => [ALL, -> { get profile_path }],
         "P2 PATCH /profil"                   => [ALL, -> { patch profile_path, params: { user: { phone: "514-555-0000" } } }],

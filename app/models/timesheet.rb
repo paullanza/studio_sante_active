@@ -21,6 +21,9 @@ class Timesheet < ApplicationRecord
   has_many :entries, class_name: "TimesheetEntry", dependent: :delete_all
   # Day notes (TimesheetNote), several per day.
   has_many :notes, class_name: "TimesheetNote", inverse_of: :timesheet, dependent: :destroy
+  # The log (TimesheetLogEntry): changes someone made to another person's
+  # timesheet.
+  has_many :log_entries, class_name: "TimesheetLogEntry", dependent: :delete_all
 
   # The grid's columns, in display order. The first four are entered hours,
   # the rest computed.
@@ -158,6 +161,47 @@ class Timesheet < ApplicationRecord
     Array.new(count) { |i| PayPeriod.new(first.starts_on - (i * PayPeriod::LENGTH)) }
   end
 
+  # The period before `period`, or nil at the first kept period.
+  def self.period_before(period)
+    previous = period.previous
+    previous unless previous.starts_on < PayPeriod::FIRST_KEPT
+  end
+
+  # The period after `period`, or nil once at the default period.
+  def self.period_after(period, today: Date.current)
+    following = period.next
+    following unless following.starts_on > default_period(today: today).starts_on
+  end
+
+  # The staff a period has timesheets for (« Feuilles de temps »): everyone
+  # who was an active staff member at any time during it, and anyone with
+  # séances or consultations in it, even if deactivated since. Someone
+  # deactivated before the period, or whose account came after it, is left
+  # out unless they have work in it. An account deactivated before
+  # User#deactivated_at existed has no date, so it stays listed: nobody is
+  # dropped from a period on a guess.
+  def self.staff_in(period)
+    starts_at = period.starts_on.in_time_zone
+    ends_at = period.ends_on.in_time_zone.end_of_day
+    users = User.arel_table
+    active_then = User.where(created_at: ..ends_at)
+                      .where(users[:active].eq(true).or(users[:deactivated_at].eq(nil)).or(users[:deactivated_at].gteq(starts_at)))
+    with_work = User.where(id: Session.in_period(period).select(:user_id))
+                    .or(User.where(id: Consultation.in_period(period).select(:user_id)))
+    active_then.or(with_work)
+  end
+
+  # The period's timesheets (Timesheet.staff_in), created for those who have
+  # none yet, in the period page's order: by last name, then first name.
+  def self.for_staff_in(period)
+    staff_ids = staff_in(period).pluck(:id)
+    now = Time.current
+    rows = staff_ids.map { |id| { user_id: id, starts_on: period.starts_on, created_at: now, updated_at: now } }
+    insert_all(rows, unique_by: %i[user_id starts_on]) if rows.any?
+    where(starts_on: period.starts_on, user_id: staff_ids).joins(:user)
+      .order(User.arel_table[:last_name], User.arel_table[:first_name], User.arel_table[:id])
+  end
+
   # The staff member's timesheet for the period, created on first use.
   def self.for(user, period)
     find_or_create_by!(user: user, starts_on: period.starts_on)
@@ -171,14 +215,12 @@ class Timesheet < ApplicationRecord
 
   # The period before, or nil at the first kept period.
   def previous_period
-    previous = period.previous
-    previous unless previous.starts_on < PayPeriod::FIRST_KEPT
+    self.class.period_before(period)
   end
 
   # The period after, or nil once at the default period.
   def next_period(today: Date.current)
-    following = period.next
-    following unless following.starts_on > self.class.default_period(today: today).starts_on
+    self.class.period_after(period, today: today)
   end
 
   # The one lock on a timesheet: open for its staff member until the end of
@@ -219,6 +261,14 @@ class Timesheet < ApplicationRecord
     end
   end
 
+  # For pages that read only the hours (« Feuilles de temps »): skips loading
+  # the clients the days' detail names.
+  def totals_only!
+    @totals_only = true
+    @days = nil
+    self
+  end
+
   def weeks
     days.each_slice(7).with_index(1).map { |week_days, number| Week.new(number: number, days: week_days) }
   end
@@ -240,12 +290,20 @@ class Timesheet < ApplicationRecord
 
   # Sets one day's hours in one entered column (« 1,5 », « 0.25 »). Blank or
   # zero clears the cell. Returns the entry, with its errors when refused.
-  def enter_hours(worked_on:, column:, hours:)
+  # A change `by` someone other than the owner goes in the log.
+  def enter_hours(worked_on:, column:, hours:, by: nil)
     entry = entries.find_or_initialize_by(worked_on: worked_on, column: column.to_s)
+    before = entry.persisted? ? entry.hours : BigDecimal(0)
     entry.hours = hours.presence || "0"
     return entry unless entry.valid?
 
-    entry.hours.zero? ? (entry.destroy! if entry.persisted?) : entry.save!
+    transaction do
+      entry.hours.zero? ? (entry.destroy! if entry.persisted?) : entry.save!
+      if entry.hours != before
+        TimesheetLogEntry.record!(timesheet: self, by: by, kind: :hours, day: worked_on, column: column,
+                                  before: before.to_d.to_s("F"), after: entry.hours.to_d.to_s("F"))
+      end
+    end
     @days = nil
     entry
   rescue ActiveRecord::RecordNotUnique
@@ -269,8 +327,9 @@ class Timesheet < ApplicationRecord
   # and the days' detail read (Session.in_period: Sunday 00:00 to Saturday
   # 23:59:59, Eastern time).
   def sessions
-    Session.where(user_id: user_id).in_period(period)
-           .includes(:fliip_user, fliip_service: :service_definition).order(:occurred_at, :id).to_a
+    relation = Session.where(user_id: user_id).in_period(period)
+                      .includes(fliip_service: :service_definition).order(:occurred_at, :id)
+    (@totals_only ? relation : relation.includes(:fliip_user)).to_a
   end
 
   def consultations

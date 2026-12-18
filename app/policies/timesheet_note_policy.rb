@@ -1,21 +1,19 @@
 # frozen_string_literal: true
 
-# Day notes on a timesheet (TimesheetNote). For now the staff member adds
-# notes to their own timesheet, and edits and deletes the notes they wrote,
-# while it is open (Timesheet#open?: until the end of the Sunday after the
-# period). Managers' and admins' rights on others' notes come with ENG-82.
+# Day notes on a timesheet (TimesheetNote). Whoever may enter hours on a
+# timesheet (TimesheetPolicy#enter_hours?: the owner and managers while it is
+# open, admins at any time) adds notes to it, and edits and deletes the notes
+# they wrote. Admins and super admins also delete anyone's note.
 #
-# Released with the timesheet: TimesheetPolicy#show? checks the `timesheet`
-# feature switch.
+# Released with the timesheet: TimesheetPolicy checks the feature switches.
 class TimesheetNotePolicy < ApplicationPolicy
   # One note as shown in its cell (« Annuler » in its edit form).
   def show?
-    timesheet = record.timesheet
-    timesheet.present? && TimesheetPolicy.new(user, timesheet).show?
+    timesheet_policy&.show? || false
   end
 
   def create?
-    show? && record.timesheet.open?
+    timesheet_policy&.enter_hours? || false
   end
 
   def update?
@@ -23,7 +21,7 @@ class TimesheetNotePolicy < ApplicationPolicy
   end
 
   def destroy?
-    update?
+    update? || (admin_or_above? && show?)
   end
 
   def permitted_attributes_for_create
@@ -32,5 +30,11 @@ class TimesheetNotePolicy < ApplicationPolicy
 
   def permitted_attributes_for_update
     %i[body]
+  end
+
+  private
+
+  def timesheet_policy
+    record.timesheet && TimesheetPolicy.new(user, record.timesheet)
   end
 end

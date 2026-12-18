@@ -21,14 +21,42 @@ class TimesheetNote < ApplicationRecord
   validate :day_in_timesheet_period
 
   # Saves a new body. Marks the note edited, by `by` now, only when the text
-  # actually changed (spaces around it don't count).
+  # actually changed (spaces around it don't count). An edit on someone
+  # else's timesheet goes in its log.
   def revise(body, by:)
     self.body = body
     if body_changed?
       self.editor = by
       self.edited_at = Time.current
     end
-    save
+    transaction do
+      next false unless save
+
+      if saved_change_to_body?
+        before, after = saved_change_to_body
+        log!(:note_edited, by: by, before: before, after: after)
+      end
+      true
+    end
+  end
+
+  # Writes a new note `by` its author, logged when the timesheet is someone
+  # else's. Returns whether it saved.
+  def add(by:)
+    transaction do
+      next false unless save
+
+      log!(:note_added, by: by, after: body)
+      true
+    end
+  end
+
+  # Deletes the note, logged when the timesheet is someone else's.
+  def remove(by:)
+    transaction do
+      destroy!
+      log!(:note_deleted, by: by, before: body)
+    end
   end
 
   def edited?
@@ -36,6 +64,10 @@ class TimesheetNote < ApplicationRecord
   end
 
   private
+
+  def log!(kind, by:, before: nil, after: nil)
+    TimesheetLogEntry.record!(timesheet: timesheet, by: by, kind: kind, day: day, before: before, after: after)
+  end
 
   def day_in_timesheet_period
     return if day.blank? || timesheet.nil?

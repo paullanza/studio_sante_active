@@ -8,7 +8,7 @@
 class FeatureSwitch < ApplicationRecord
   # Every switch the app knows, one per Timesheet milestone so far. Add a name
   # here when a slice needs its own switch.
-  NAMES = %w[timesheet timesheet_hhmm].freeze
+  NAMES = %w[timesheet timesheet_transmission timesheet_hhmm].freeze
 
   validates :name, presence: true, uniqueness: true, inclusion: { in: NAMES }
 

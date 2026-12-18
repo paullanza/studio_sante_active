@@ -17,8 +17,10 @@ RSpec.describe TimesheetPolicy, type: :policy do
         expect(described_class.new(user, Timesheet)).to permit_action(:mine)
         expect(described_class.new(user, own_timesheet(user))).to permit_action(:show)
       end
+    end
 
-      it "keeps a#{'n' if %i[employee admin].include?(role)} #{role} out of someone else's" do
+    %i[employee manager].each do |role|
+      it "keeps a#{'n' if role == :employee} #{role} out of someone else's while timesheet_transmission is off" do
         expect(described_class.new(user_for(role), own_timesheet(create(:user)))).to forbid_action(:show)
       end
     end
@@ -85,8 +87,10 @@ RSpec.describe TimesheetPolicy, type: :policy do
           expect(policy.enter_hours_on?(Date.new(2026, 12, 23))).to be(true)
           expect(policy.enter_hours_on?(Date.new(2026, 12, 24))).to be(false)
         end
+      end
 
-        it "keeps a#{'n' if %i[employee admin].include?(role)} #{role} from entering hours on someone else's" do
+      %i[employee manager].each do |role|
+        it "keeps a#{'n' if role == :employee} #{role} from entering hours on someone else's while timesheet_transmission is off" do
           policy = described_class.new(user_for(role), own_timesheet(create(:user)))
 
           expect(policy).to forbid_action(:enter_hours)
@@ -120,13 +124,124 @@ RSpec.describe TimesheetPolicy, type: :policy do
     end
   end
 
-  describe "Scope" do
-    it "gives every role only their own timesheets" do
-      mine = create(:user, :manager)
-      own = create(:timesheet, user: mine)
-      create(:timesheet)
+  # « Feuilles de temps » and others' timesheets (ENG-82).
+  describe "someone else's timesheet" do
+    # Inside the first kept period: 20 Dec 2026 – 2 Jan 2027.
+    before do
+      travel_to Time.zone.local(2026, 12, 23, 12, 0)
+      FeatureSwitch.turn_on!(:timesheet)
+    end
 
-      expect(described_class::Scope.new(mine, Timesheet).resolve).to contain_exactly(own)
+    let(:others) { own_timesheet(create(:user)) }
+
+    def closed(timesheet)
+      allow(timesheet).to receive(:open?).and_return(false)
+      timesheet
+    end
+
+    context "with the timesheet_transmission switch off" do
+      it "keeps a manager off the period page and others' timesheets" do
+        policy = described_class.new(user_for(:manager), others)
+
+        expect(described_class.new(user_for(:manager), Timesheet)).to forbid_action(:index)
+        expect(policy).to forbid_actions(%i[show enter_hours])
+      end
+
+      %i[admin super_admin].each do |role|
+        it "lets a#{'n' if role == :admin} #{role} see the period page and change anyone's entered hours, even once closed" do
+          policy = described_class.new(user_for(role), closed(others))
+
+          expect(described_class.new(user_for(role), Timesheet)).to permit_action(:index)
+          expect(policy).to permit_actions(%i[show enter_hours])
+          expect(policy.enter_hours_on?(Date.new(2026, 12, 23))).to be(true)
+          expect(policy.enter_hours_on?(Date.new(2026, 12, 24))).to be(false)
+        end
+      end
+
+      # Super admins are apart: nobody else sees their timesheets.
+      %i[admin super_admin].each do |role|
+        it "keeps a#{'n' if role == :admin} #{role} out of a super admin's timesheet" do
+          expect(described_class.new(user_for(role), own_timesheet(user_for(:super_admin)))).to forbid_actions(%i[show enter_hours])
+        end
+      end
+    end
+
+    context "with the timesheet_transmission switch on" do
+      before { FeatureSwitch.turn_on!(:timesheet_transmission) }
+
+      it "lets a manager see the period page and change others' entered hours while open" do
+        manager = user_for(:manager)
+
+        expect(described_class.new(manager, Timesheet)).to permit_action(:index)
+        expect(described_class.new(manager, others)).to permit_actions(%i[show enter_hours])
+      end
+
+      it "keeps a manager from changing others' entered hours once closed" do
+        policy = described_class.new(user_for(:manager), closed(others))
+
+        expect(policy).to permit_action(:show)
+        expect(policy).to forbid_action(:enter_hours)
+      end
+
+      it "keeps a manager out of the super admin's timesheet" do
+        expect(described_class.new(user_for(:manager), own_timesheet(user_for(:super_admin)))).to forbid_action(:show)
+      end
+
+      it "still keeps an employee off the period page and others' timesheets" do
+        employee = user_for(:employee)
+
+        expect(described_class.new(employee, Timesheet)).to forbid_action(:index)
+        expect(described_class.new(employee, others)).to forbid_actions(%i[show enter_hours])
+      end
+
+      it "needs the timesheet switch too" do
+        FeatureSwitch.turn_off!(:timesheet)
+
+        expect(described_class.new(user_for(:manager), Timesheet)).to forbid_action(:index)
+      end
+    end
+  end
+
+  describe "Scope" do
+    let!(:employee) { create(:user) }
+    let!(:manager) { create(:user, :manager) }
+    let!(:boss) { create(:user, :super_admin) }
+    let!(:employees) { create(:timesheet, user: employee) }
+    let!(:managers) { create(:timesheet, user: manager) }
+    let!(:bosses) { create(:timesheet, user: boss) }
+
+    def resolve(user)
+      described_class::Scope.new(user, Timesheet).resolve
+    end
+
+    it "gives employees only their own timesheets" do
+      FeatureSwitch.turn_on!(:timesheet_transmission)
+
+      expect(resolve(employee)).to contain_exactly(employees)
+    end
+
+    it "gives managers only their own while timesheet_transmission is off" do
+      expect(resolve(manager)).to contain_exactly(managers)
+    end
+
+    it "gives managers everyone's but the super admin's once timesheet_transmission is on" do
+      FeatureSwitch.turn_on!(:timesheet)
+      FeatureSwitch.turn_on!(:timesheet_transmission)
+
+      expect(resolve(manager)).to contain_exactly(employees, managers)
+    end
+
+    it "gives admins everyone's but the super admins', switches off" do
+      admin = create(:user, :admin)
+      admins = create(:timesheet, user: admin)
+
+      expect(resolve(admin)).to contain_exactly(employees, managers, admins)
+    end
+
+    it "gives a super admin everyone's and their own, but not another super admin's" do
+      create(:timesheet, user: create(:user, :super_admin))
+
+      expect(resolve(boss)).to contain_exactly(employees, managers, bosses)
     end
   end
 

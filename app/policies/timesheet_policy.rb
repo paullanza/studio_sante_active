@@ -1,27 +1,42 @@
 # frozen_string_literal: true
 
-# Timesheets (« Feuille de temps »). For now every staff member sees only
-# their own; managers and admins get others' timesheets in a later ticket.
+# Timesheets (« Feuille de temps », « Feuilles de temps »).
 #
-# Released behind the `timesheet` feature switch: while it is off, only
-# admins and super admins see the page and its nav link. Nothing else checks
-# the switch: controllers and views ask this policy.
+# - Everyone sees their own timesheet, behind the `timesheet` switch.
+# - Managers and above see everyone's (the period page and each timesheet),
+#   behind the `timesheet_transmission` switch. Super admins are apart:
+#   nobody but the super admin themself sees a super admin's timesheet, on
+#   the period page or anywhere else.
+# - Entered hours and notes: the owner, and a manager on someone else's,
+#   while the timesheet is open (Timesheet#open?); admins and super admins on
+#   any timesheet, at any time. Computed hours are never typed.
+#
+# While a switch is off, only admins and super admins see what it hides.
+# Nothing else checks the switches: controllers and views ask this policy.
 class TimesheetPolicy < ApplicationPolicy
   # The « Feuille de temps » nav link: the signed-in staff member's own
-  # timesheet (authorize Timesheet, :mine?).
+  # timesheet.
   def mine?
     user.present? && released?
   end
 
-  def show?
-    mine? && record.user_id == user.id
+  # « Feuilles de temps »: every staff member's totals for a period.
+  def index?
+    user.present? && (admin_or_above? || (manager? && released? && FeatureSwitch.on?(:timesheet_transmission)))
   end
 
-  # Typing entered hours (Admin, CEG, Comptoir, Dossiers): the owner, while
-  # the timesheet is open (Timesheet#open?, the one lock, which timesheet
-  # statuses replace in ENG-83). Managers and admins get others' later.
+  def show?
+    return false unless user && record.user_id
+
+    record.user_id == user.id ? mine? : others_visible?
+  end
+
+  # Typing entered hours (Admin, CEG, Comptoir, Dossiers) and adding notes:
+  # admins and super admins at any time, everyone else while the timesheet is
+  # open (Timesheet#open?, the one lock, which timesheet statuses replace in
+  # ENG-83).
   def enter_hours?
-    show? && record.open?
+    show? && (admin_or_above? || record.open?)
   end
 
   # One day's entered cells: as enter_hours?, for a day that has happened.
@@ -43,9 +58,16 @@ class TimesheetPolicy < ApplicationPolicy
     mine? && (admin_or_above? || FeatureSwitch.on?(:timesheet_hhmm))
   end
 
+  # The timesheets each role may see: their own, plus, for those who see the
+  # period page, everyone's but the super admins'.
   class Scope < ApplicationPolicy::Scope
     def resolve
-      user ? scope.where(user_id: user.id) : scope.none
+      return scope.none unless user
+
+      own = scope.where(user_id: user.id)
+      return own unless TimesheetPolicy.new(user, Timesheet).index?
+
+      scope.where.not(user_id: User.super_admin.select(:id)).or(own)
     end
   end
 
@@ -53,5 +75,9 @@ class TimesheetPolicy < ApplicationPolicy
 
   def released?
     admin_or_above? || FeatureSwitch.on?(:timesheet)
+  end
+
+  def others_visible?
+    index? && !record.user&.super_admin?
   end
 end

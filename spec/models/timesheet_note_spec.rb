@@ -56,4 +56,38 @@ RSpec.describe TimesheetNote do
       expect(note.reload).to have_attributes(body: "Formation CEG", edited_at: nil)
     end
   end
+
+  # The timesheet's log (ENG-82): only changes someone else makes.
+  describe "the log" do
+    let(:admin) { create(:user, :admin) }
+
+    def log
+      timesheet.log_entries.order(:id).map { |e| [ e.kind, e.author, e.day, e.before, e.after ] }
+    end
+
+    it "logs a note someone else adds, edits and deletes" do
+      note = build(:timesheet_note, timesheet: timesheet, author: admin, body: "Vérifié")
+      expect(note.add(by: admin)).to be(true)
+      note.revise("Vérifié avec Marc", by: admin)
+      note.remove(by: admin)
+
+      day = timesheet.starts_on
+      expect(log).to eq([
+        [ "note_added", admin, day, nil, "Vérifié" ],
+        [ "note_edited", admin, day, "Vérifié", "Vérifié avec Marc" ],
+        [ "note_deleted", admin, day, "Vérifié avec Marc", nil ]
+      ])
+      expect(TimesheetNote.exists?(note.id)).to be(false)
+    end
+
+    it "logs nothing for the owner's own notes, or a note that didn't save" do
+      note = build(:timesheet_note, timesheet: timesheet)
+      note.add(by: timesheet.user)
+      note.revise("Autre texte", by: timesheet.user)
+      note.remove(by: timesheet.user)
+
+      expect(build(:timesheet_note, timesheet: timesheet, author: admin, body: " ").add(by: admin)).to be(false)
+      expect(log).to be_empty
+    end
+  end
 end

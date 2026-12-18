@@ -1,0 +1,35 @@
+<%# The period picker: ‹ and › around a select of the periods that submits
+    on change, stopping at 20/12/2026 and at the current period.
+    Locals: period, periods, path (a lambda: a PayPeriod, or nil for the
+    form's own URL, to a path). %>
+<% previous_period = Timesheet.period_before(period) %>
+<% next_period = Timesheet.period_after(period) %>
+<nav class="period-picker" aria-label="Période de paie">
+  <% if previous_period %>
+    <%= link_to path.call(previous_period), class: "pager__item pager__step", rel: "prev", aria: { label: "Période précédente" } do %>
+      <%= icon_svg(LayoutHelper::BACK_ICON, size: 20, stroke_width: 2.2) %>
+    <% end %>
+  <% else %>
+    <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::BACK_ICON, size: 20, stroke_width: 2.2) %></span>
+  <% end %>
+
+  <%= form_with url: path.call(nil), method: :get, class: "period-picker__form",
+        data: { controller: "autosubmit", action: "change->autosubmit#submit" } do %>
+    <div class="field field--compact">
+      <label class="field__box" for="periode">
+        <span class="field__label">Période</span>
+        <%= select_tag :periode, options_for_select(periods.map { |p| [ p.label, p.to_param ] }, period.to_param),
+              id: "periode", class: "field__input" %>
+      </label>
+    </div>
+    <noscript><button type="submit" class="btn btn--ghost">Afficher</button></noscript>
+  <% end %>
+
+  <% if next_period %>
+    <%= link_to path.call(next_period), class: "pager__item pager__step", rel: "next", aria: { label: "Période suivante" } do %>
+      <%= icon_svg(LayoutHelper::NEXT_ICON, size: 20, stroke_width: 2.2) %>
+    <% end %>
+  <% else %>
+    <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::NEXT_ICON, size: 20, stroke_width: 2.2) %></span>
+  <% end %>
+</nav>

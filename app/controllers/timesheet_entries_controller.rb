@@ -1,7 +1,8 @@
 # Entered hours on « Feuille de temps »: one day's hours in one column
 # (Admin, CEG, Comptoir, Dossiers), saved in place as the staff member leaves
 # the cell. Who may type, and until when, is TimesheetPolicy#enter_hours?;
-# the day and the value are checked by TimesheetEntry.
+# the day and the value are checked by TimesheetEntry. A change to someone
+# else's timesheet goes in its log (Timesheet#enter_hours).
 #
 # Turbo Stream answers replace the cell, the day's total and the top bar of
 # totals; a refused value stays in its cell, marked, with the reason in the
@@ -15,7 +16,7 @@ class TimesheetEntriesController < ApplicationController
 
     attributes = entry_params
     @entry = @timesheet.enter_hours(worked_on: parse_date(attributes[:worked_on]), column: attributes[:column].to_s,
-                                    hours: attributes[:hours].to_s)
+                                    hours: attributes[:hours].to_s, by: current_user)
     @entry.errors.any? ? refused : saved
   end
 
@@ -38,10 +39,11 @@ class TimesheetEntriesController < ApplicationController
           cell_stream,
           turbo_stream.update(helpers.timesheet_day_total_id(@entry.worked_on), helpers.timesheet_hours(day.hours.total)),
           turbo_stream.replace("timesheet_totals", partial: "timesheets/totals", locals: { timesheet: @timesheet, weeks: @timesheet.weeks }),
+          turbo_stream.replace("timesheet_log", partial: "timesheets/log", locals: { timesheet: @timesheet }),
           turbo_stream.update("flash", "")
         ].compact
       end
-      format.html { redirect_to timesheet_path(periode: @timesheet.period.to_param), status: :see_other }
+      format.html { redirect_to helpers.timesheet_page_path(@timesheet), status: :see_other }
     end
   end
 
@@ -52,7 +54,7 @@ class TimesheetEntriesController < ApplicationController
         flash.now[:alert] = message
         render turbo_stream: [ cell_stream, turbo_stream.update("flash", partial: "shared/flash") ].compact, status: :unprocessable_entity
       end
-      format.html { redirect_to timesheet_path(periode: @timesheet.period.to_param), alert: message, status: :see_other }
+      format.html { redirect_to helpers.timesheet_page_path(@timesheet), alert: message, status: :see_other }
     end
   end
 

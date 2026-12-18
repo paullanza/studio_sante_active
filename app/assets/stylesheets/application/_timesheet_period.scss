@@ -1,0 +1,146 @@
+// « Feuilles de temps » (timesheets/index): a row per staff member and week,
+// the name spanning both weeks. Scrolls sideways on a phone with the names
+// fixed on the left.
+
+.timesheet-period {
+  min-width: 760px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timesheet-period td,
+.timesheet-period th {
+  vertical-align: middle;
+}
+
+.timesheet-period .numeric {
+  text-align: right;
+}
+
+.timesheet-period__name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 130px;
+  background: var(--bg);
+  text-align: left;
+}
+
+.timesheet-period tbody .timesheet-period__name {
+  font-weight: 600;
+}
+
+.timesheet-period__sub {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.timesheet-period__week {
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.timesheet-period__total {
+  font-weight: 700;
+}
+
+// Week 1's row has no rule under it, so each staff member reads as one block.
+.timesheet-period__staff tr:first-child td {
+  border-bottom-color: transparent;
+}
+
+@media (min-width: 768px) {
+  .timesheet-period__name {
+    min-width: 160px;
+  }
+}
+
+.timesheet-period__staff:hover {
+  background: var(--surface);
+}
+
+.timesheet-period tbody tr:hover {
+  background: none;
+}
+
+// ---------------------------------------------------------------------
+// The timesheet's log (timesheets/_log), under the sheet on
+// timesheets/show: changes others made, newest first.
+// ---------------------------------------------------------------------
+.timesheet-log__title {
+  margin: 6px 0 8px;
+  font-size: 16px;
+}
+
+.timesheet-log__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.timesheet-log__entry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.timesheet-log__entry:first-child {
+  border-top: 0;
+}
+
+.timesheet-log__change {
+  overflow-wrap: anywhere;
+}
+
+.timesheet-log__meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (min-width: 768px) {
+  .timesheet-log__entry {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .timesheet-log__meta {
+    flex-shrink: 0;
+  }
+}
+
+// ---------------------------------------------------------------------
+// « ‹ Précédent » / « Suivant › » (timesheets/_staff_pager) on a timesheet
+// opened from the period page: one row, the position between the buttons.
+// ---------------------------------------------------------------------
+.staff-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.staff-pager__step {
+  flex: 1;
+  max-width: 180px;
+  justify-content: center;
+}
+
+.staff-pager__step.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.staff-pager__position {
+  white-space: nowrap;
+}
