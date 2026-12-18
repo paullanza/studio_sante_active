@@ -98,6 +98,26 @@ RSpec.describe "Entered hours on « Feuille de temps »", type: :request do
     end
   end
 
+  context "with hh:mm chosen (timesheet_hhmm on)" do
+    # « 1 h 06 » as the helper writes it, with narrow no-break spaces.
+    def hhmm(text) = text.tr(" ", TimesheetsHelper::HHMM_SPACE)
+
+    before do
+      FeatureSwitch.turn_on!(:timesheet)
+      FeatureSwitch.turn_on!(:timesheet_hhmm)
+      sign_in me
+      patch timesheet_hours_format_path, params: { format_heures: "hhmm" }
+    end
+
+    it "redraws the day's total as hh:mm and keeps the cell decimal" do
+      enter(timesheet, "2027-01-05", "1,1")
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("turbo-stream[target='ts-total-2027-01-05'] template").text).to eq(hhmm("1 h 06"))
+      expect(page.at_css("turbo-stream[target='ts-cell-2027-01-05-admin'] input.grid-cell")["value"]).to eq("1,1")
+    end
+  end
+
   context "with the timesheet switch off" do
     it "refuses an employee" do
       sign_in me

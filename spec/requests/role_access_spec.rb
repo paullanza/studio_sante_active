@@ -170,6 +170,8 @@ RSpec.describe "Role-based access", type: :request do
         "W5 GET /feuille-de-temps/notes/:id"      => [[], -> { FeatureSwitch.turn_on!(:timesheet); get timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)); FeatureSwitch.turn_off!(:timesheet) }],
         "W6 GET /feuille-de-temps/notes/:id/edit" => [[], -> { FeatureSwitch.turn_on!(:timesheet); get edit_timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)); FeatureSwitch.turn_off!(:timesheet) }],
         "W7 PATCH /feuille-de-temps/notes/:id"    => [[], -> { FeatureSwitch.turn_on!(:timesheet); patch timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)), params: { timesheet_note: { body: "x" } }; FeatureSwitch.turn_off!(:timesheet) }],
+        "W8 PATCH /feuille-de-temps/affichage (switch off)" => [ADMINS, -> { FeatureSwitch.turn_on!(:timesheet); patch timesheet_hours_format_path, params: { format_heures: "hhmm" }; FeatureSwitch.turn_off!(:timesheet) }],
+        "W8 PATCH /feuille-de-temps/affichage (switch on)"  => [ALL, -> { FeatureSwitch.turn_on!(:timesheet); FeatureSwitch.turn_on!(:timesheet_hhmm); patch timesheet_hours_format_path, params: { format_heures: "hhmm" }; FeatureSwitch.turn_off!(:timesheet); FeatureSwitch.turn_off!(:timesheet_hhmm) }],
         "P1 GET /mot-de-passe-oublie"        => [ALL, -> { get password_help_path }],
         "P2 GET /profil"                     => [ALL, -> { get profile_path }],
         "P2 PATCH /profil"                   => [ALL, -> { patch profile_path, params: { user: { phone: "514-555-0000" } } }],

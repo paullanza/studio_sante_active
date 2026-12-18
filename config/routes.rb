@@ -181,6 +181,8 @@ Rails.application.routes.draw do
   get "feuille-de-temps", to: "timesheets#show", as: :timesheet
   # One day's entered hours in one column, saved in place (TimesheetEntriesController).
   patch "feuilles-de-temps/:timesheet_id/heures", to: "timesheet_entries#update", as: :timesheet_entries
+  # « Décimal / hh:mm »: how hours read on timesheets, saved per device (ENG-231).
+  patch "feuille-de-temps/affichage", to: "timesheet_hours_formats#update", as: :timesheet_hours_format
   # Day notes on a timesheet (TimesheetNotePolicy).
   resources :timesheet_notes, only: %i[show create edit update destroy], path: "feuille-de-temps/notes"
 

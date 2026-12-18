@@ -14,6 +14,54 @@ RSpec.describe TimesheetsHelper, type: :helper do
     end
   end
 
+  describe "#timesheet_hhmm" do
+    # « 1 h 06 » as the helper writes it, with narrow no-break spaces.
+    def hhmm(text) = text.tr(" ", TimesheetsHelper::HHMM_SPACE)
+
+    it "reads decimal hours as hours and minutes, to the nearest minute" do
+      expect(helper.timesheet_hhmm(1.1)).to eq(hhmm("1 h 06"))
+      expect(helper.timesheet_hhmm(0.25)).to eq(hhmm("0 h 15"))
+      expect(helper.timesheet_hhmm(2.0)).to eq(hhmm("2 h 00"))
+      expect(helper.timesheet_hhmm(0.33)).to eq(hhmm("0 h 20"))
+      expect(helper.timesheet_hhmm(0.999)).to eq(hhmm("1 h 00"))
+      expect(helper.timesheet_hhmm(12.75)).to eq(hhmm("12 h 45"))
+      expect(helper.timesheet_hhmm(0)).to eq(hhmm("0 h 00"))
+      expect(helper.timesheet_hhmm(-1.5)).to eq(hhmm("-1 h 30"))
+    end
+  end
+
+  describe "#timesheet_hours with the « Décimal / hh:mm » switch" do
+    # « 1 h 06 » as the helper writes it, with narrow no-break spaces.
+    def hhmm(text) = text.tr(" ", TimesheetsHelper::HHMM_SPACE)
+
+    def choose(format, allowed: true)
+      helper.request.cookies[:timesheet_hours] = format
+      # Pundit's `policy` is a controller helper method, not on the helper spec's view.
+      policy = instance_double(TimesheetPolicy, choose_hours_format?: allowed)
+      helper.define_singleton_method(:policy) { |_record| policy }
+    end
+
+    it "reads hh:mm where it was chosen" do
+      choose("hhmm")
+
+      expect(helper.timesheet_hours(1.1)).to eq(hhmm("1 h 06"))
+      expect(helper.timesheet_hours(0.0, blank_zero: true)).to eq("")
+      expect(helper.timesheet_decimal_hours(1.1)).to eq("1,1")
+    end
+
+    it "stays decimal where decimal was chosen" do
+      choose("decimal")
+
+      expect(helper.timesheet_hours(1.1)).to eq("1,1")
+    end
+
+    it "stays decimal for someone who may not use the switch" do
+      choose("hhmm", allowed: false)
+
+      expect(helper.timesheet_hours(1.1)).to eq("1,1")
+    end
+  end
+
   describe "#timesheet_cell_label" do
     it "names an entered cell by its column and day" do
       expect(helper.timesheet_cell_label(:dossiers, Date.new(2026, 12, 21))).to eq("Dossiers, lun. 21/12")

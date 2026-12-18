@@ -38,7 +38,7 @@
       <tr class="ts__adjust">
         <th scope="row" class="ts__date">Ajustements</th>
         <% Timesheet::COLUMNS.each do %><td></td><% end %>
-        <td class="ts__total">0</td>
+        <td class="ts__total"><%= timesheet_hours(0) %></td>
         <td class="ts__notes"></td>
       </tr>
     </tbody>

@@ -42,6 +42,13 @@ class TimesheetPolicy < ApplicationPolicy
     admin_or_above?
   end
 
+  # The « Décimal / hh:mm » display switch (ENG-231), and hh:mm hours where
+  # it was chosen. Behind its own `timesheet_hhmm` switch: while it is off,
+  # only admins and super admins have it.
+  def choose_hours_format?
+    mine? && (admin_or_above? || FeatureSwitch.on?(:timesheet_hhmm))
+  end
+
   class Scope < ApplicationPolicy::Scope
     def resolve
       user ? scope.where(user_id: user.id) : scope.none

@@ -14,7 +14,7 @@
       <%= f.hidden_field :worked_on, value: date.iso8601, id: nil %>
       <%= f.hidden_field :column, value: column, id: nil %>
       <%= f.cell :hours, label: timesheet_cell_label(column, date), id: nil, inputmode: "decimal",
-            value: invalid ? entry.hours_before_type_cast.to_s.tr(".", ",") : timesheet_hours(hours, blank_zero: true) %>
+            value: invalid ? entry.hours_before_type_cast.to_s.tr(".", ",") : (hours.to_f.zero? ? "" : timesheet_decimal_hours(hours)) %>
     <% end %>
   <% else %>
     <%= timesheet_hours(hours, blank_zero: true) %>

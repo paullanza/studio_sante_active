@@ -50,12 +50,41 @@ module TimesheetsHelper
     date ? "#{name}, #{timesheet_weekday(date)} #{timesheet_short_date(date)}" : name
   end
 
-  # Hours French style: 1.5 → « 1,5 », 2.0 → « 2 », 0.25 → « 0,25 ».
-  # Zero reads « 0 », or nothing with `blank_zero: true` (a day's cells).
+  # Hours as the viewer reads them: decimal (timesheet_decimal_hours), or
+  # hh:mm (timesheet_hhmm) where they chose it with the « Décimal / hh:mm »
+  # switch. Zero reads « 0 » (« 0 h 00 »), or nothing with `blank_zero: true`
+  # (a day's cells). Inputs use timesheet_decimal_hours: entry stays decimal.
   def timesheet_hours(value, blank_zero: false)
     return "" if blank_zero && value.to_f.zero?
 
+    timesheet_hhmm? ? timesheet_hhmm(value) : timesheet_decimal_hours(value)
+  end
+
+  # Hours French style: 1.5 → « 1,5 », 2.0 → « 2 », 0.25 → « 0,25 ».
+  def timesheet_decimal_hours(value)
     format_count(value)
+  end
+
+  # Hours and minutes, to the nearest minute: 1.1 → « 1 h 06 »,
+  # 0.25 → « 0 h 15 », -1.5 → « -1 h 30 » (an hours correction). The spaces
+  # are narrow no-break spaces (U+202F, French style), so a value never
+  # breaks over two lines in a narrow tile or cell.
+  HHMM_SPACE = "\u202F".freeze
+
+  def timesheet_hhmm(value)
+    minutes = (value.to_f * 60).round
+    sign = minutes.negative? ? "-" : ""
+    hours, rest = minutes.abs.divmod(60)
+    [ "#{sign}#{hours}", "h", rest.to_s.rjust(2, "0") ].join(HHMM_SPACE)
+  end
+
+  # Whether hours read hh:mm: the viewer chose it on this device
+  # (TimesheetHoursFormatsController) and may use the switch.
+  def timesheet_hhmm?
+    return @timesheet_hhmm if defined?(@timesheet_hhmm)
+
+    @timesheet_hhmm = cookies[TimesheetHoursFormatsController::COOKIE] == "hhmm" &&
+      policy(Timesheet).choose_hours_format?
   end
 
   # « dim. » and « 20/12 », for the date column.

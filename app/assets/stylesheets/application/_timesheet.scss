@@ -37,6 +37,18 @@
   min-width: 0;
 }
 
+// « Décimal / hh:mm » (timesheets/_hours_format): a compact segmented pair.
+.hours-format__field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hours-format .segmented__text {
+  padding: 0 14px;
+  font-size: 14px;
+}
+
 // ---------------------------------------------------------------------
 // Top bar: a tile per pay category, then the total.
 // ---------------------------------------------------------------------
@@ -545,6 +557,11 @@
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
+  }
+
+  // Name on the left; the period picker and « Décimal / hh:mm » on the right.
+  .timesheet-header > :first-child {
+    margin-right: auto;
   }
 
   .period-picker__form {

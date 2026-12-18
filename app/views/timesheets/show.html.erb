@@ -47,6 +47,8 @@
         <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::NEXT_ICON, size: 20, stroke_width: 2.2) %></span>
       <% end %>
     </nav>
+
+    <%= render "timesheets/hours_format" %>
   </header>
 
   <%= render "timesheets/totals", timesheet: @timesheet, weeks: weeks %>
