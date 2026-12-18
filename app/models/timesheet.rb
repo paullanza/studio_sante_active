@@ -19,6 +19,8 @@
 class Timesheet < ApplicationRecord
   belongs_to :user
   has_many :entries, class_name: "TimesheetEntry", dependent: :delete_all
+  # Day notes (TimesheetNote), several per day.
+  has_many :notes, class_name: "TimesheetNote", inverse_of: :timesheet, dependent: :destroy
 
   # The grid's columns, in display order. The first four are entered hours,
   # the rest computed.
@@ -188,6 +190,28 @@ class Timesheet < ApplicationRecord
     following unless following.starts_on > self.class.default_period(today: today).starts_on
   end
 
+  # The one lock on a timesheet: open for its staff member until the end of
+  # the Sunday after the period (Eastern time). While open they type their
+  # entered hours (TimesheetPolicy#enter_hours?) and add, edit and delete
+  # their notes (TimesheetNotePolicy). Timesheet statuses (ENG-83) replace
+  # this date rule here, in one place.
+  def open_until
+    (period.ends_on + 1).in_time_zone.end_of_day
+  end
+
+  def open?(now: Time.current)
+    now <= open_until
+  end
+
+  # ---------------------------------------------------------------------
+  # Notes
+  # ---------------------------------------------------------------------
+
+  # The day's notes, oldest first, with their authors and editors.
+  def notes_on(date)
+    notes_by_day.fetch(date, [])
+  end
+
   # ---------------------------------------------------------------------
   # Hours
   # ---------------------------------------------------------------------
@@ -220,15 +244,7 @@ class Timesheet < ApplicationRecord
   # Entered hours
   # ---------------------------------------------------------------------
 
-  # The staff member types their hours until the end of the Sunday after the
-  # period (Eastern time). Timesheet statuses replace this date lock later.
-  def entry_deadline
-    (period.ends_on + 1).in_time_zone.end_of_day
-  end
-
-  def entry_open?(now: Time.current)
-    now <= entry_deadline
-  end
+  # Entered hours are typed while the timesheet is open (#open?).
 
   # A day hours can be entered for: in the period, and today or before.
   def enterable_day?(date, today: Date.current)
@@ -250,6 +266,10 @@ class Timesheet < ApplicationRecord
   end
 
   private
+
+  def notes_by_day
+    @notes_by_day ||= notes.chronological.includes(:author, :editor).group_by(&:day)
+  end
 
   # Read from the table, not the association, which may hold a refused entry.
   def entered_hours_by_day

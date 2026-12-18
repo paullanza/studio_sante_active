@@ -53,4 +53,10 @@ RSpec.describe TimesheetsHelper, type: :helper do
       expect(helper.timesheet_item_category(session, show_to_define: true)).to eq("À définir")
     end
   end
+
+  describe "#timesheet_notes_cell_id" do
+    it "names a day's Notes cell by its date" do
+      expect(helper.timesheet_notes_cell_id(Date.new(2027, 1, 5))).to eq("notes-2027-01-05")
+    end
+  end
 end

@@ -17,11 +17,11 @@ class TimesheetPolicy < ApplicationPolicy
     mine? && record.user_id == user.id
   end
 
-  # Typing entered hours (Admin, CEG, Comptoir, Dossiers): the owner, until
-  # the end of the Sunday after the period. Timesheet statuses (ENG-83)
-  # replace this date lock, and managers and admins get others' timesheets.
+  # Typing entered hours (Admin, CEG, Comptoir, Dossiers): the owner, while
+  # the timesheet is open (Timesheet#open?, the one lock, which timesheet
+  # statuses replace in ENG-83). Managers and admins get others' later.
   def enter_hours?
-    show? && record.entry_open?
+    show? && record.open?
   end
 
   # One day's entered cells: as enter_hours?, for a day that has happened.

@@ -94,14 +94,12 @@ RSpec.describe TimesheetPolicy, type: :policy do
         end
       end
 
-      it "locks the timesheet at the end of the Sunday after the period" do
+      it "refuses once the timesheet is no longer open (Timesheet#open?)" do
         user = user_for(:employee)
+        timesheet = own_timesheet(user)
+        allow(timesheet).to receive(:open?).and_return(false)
 
-        travel_to Time.zone.local(2027, 1, 3, 23, 59)
-        expect(described_class.new(user, own_timesheet(user))).to permit_action(:enter_hours)
-
-        travel_to Time.zone.local(2027, 1, 4, 0, 0)
-        expect(described_class.new(user, own_timesheet(user))).to forbid_action(:enter_hours)
+        expect(described_class.new(user, timesheet)).to forbid_action(:enter_hours)
       end
     end
 

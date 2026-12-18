@@ -27,7 +27,7 @@
       <td><%= timesheet_hours(day.hours[column], blank_zero: true) %></td>
     <% end %>
     <td class="ts__total" id="<%= timesheet_day_total_id(day.date) %>"><%= timesheet_hours(day.hours.total) %></td>
-    <td class="ts__notes"></td>
+    <%= render "timesheets/notes", timesheet: timesheet, date: day.date, failed: nil %>
   </tr>
   <% if day.items? %>
     <tr class="ts__detail" id="<%= detail_id %>" hidden data-disclosure-target="panel">

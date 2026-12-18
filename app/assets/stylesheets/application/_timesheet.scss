@@ -134,7 +134,8 @@
 
 .ts {
   width: 100%;
-  min-width: 950px;
+  // Leaves the Notes column about 220 px when the sheet scrolls sideways.
+  min-width: 1000px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -403,6 +404,140 @@
   flex: none;
   gap: 4px;
   margin-left: auto;
+}
+
+// A day's Notes cell (timesheets/_notes): its notes as a short list, each
+// with its author and time, then « Ajouter une note », which opens a small
+// form in the cell.
+.ts td.ts__notes {
+  min-width: 0;
+  padding: 3px 8px;
+  white-space: normal;
+  vertical-align: top;
+}
+
+.ts-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ts-note {
+  padding: 2px 0;
+  line-height: 1.35;
+}
+
+.ts-note + .ts-note {
+  border-top: 1px dashed var(--ts-rule);
+}
+
+// The note's frame (timesheets/_note): the text, then its author line, the
+// « Modifiée par » line under it, and the author's actions on the right.
+.ts-note__frame {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+
+.ts-note__body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ts-note__meta {
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ts-note__edited {
+  flex-basis: 100%;
+  font-style: italic;
+  white-space: normal;
+}
+
+.ts-note__actions {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.ts .ts-note__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-light);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ts .ts-note__action:hover {
+  color: var(--text);
+}
+
+.ts .ts-note__delete {
+  color: var(--danger);
+}
+
+.ts-note__frame > .ts-note-form {
+  flex-basis: 100%;
+  padding-top: 2px;
+}
+
+.ts-note-form .ts-note__actions {
+  margin-left: 0;
+}
+
+.ts-note-add > summary {
+  display: inline-block;
+  padding: 3px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ts-note-add > summary:hover {
+  color: var(--brand-light);
+}
+
+.ts-note-add > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ts-note-add > summary::before {
+  content: "+ ";
+}
+
+.ts-note-add[open] > summary {
+  color: var(--text-muted);
+}
+
+.ts-note-add > summary:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.ts-note-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-bottom: 6px;
+}
+
+.ts-note-form .field {
+  width: 100%;
+}
+
+.ts-note-form textarea {
+  resize: vertical;
 }
 
 @media (min-width: 768px) {

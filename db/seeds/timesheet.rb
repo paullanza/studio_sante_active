@@ -191,6 +191,39 @@ module TimesheetGroupSeed
   end
 end
 
+# Day notes on c@c.c's timesheet: two on the first Monday, one on the
+# Wednesday, edited. Idempotent: written only while that timesheet has no notes.
+# Remove with: Timesheet.find_by(user: User.find_by(email: "c@c.c"))&.notes&.delete_all
+module TimesheetNotesSeed
+  # [day of the period, minutes after its 18:00, body]
+  NOTES = [
+    [ 1, 0, "Formation CEG de 13 h à 15 h." ],
+    [ 1, 20, "Remplacé Marc au comptoir pendant 30 min." ],
+    [ 3, 0, "Longue journée : deux clients déplacés à l'après-midi." ]
+  ].freeze
+
+  module_function
+
+  def run
+    user = User.find_by(email: "c@c.c")
+    return puts("Timesheet notes seed: no c@c.c") unless user
+
+    timesheet = Timesheet.for(user, Timesheet.default_period)
+    return puts("Timesheet notes seed: already there") if timesheet.notes.exists?
+
+    NOTES.each do |offset, minutes, body|
+      day = timesheet.starts_on + offset
+      at = Time.zone.local(day.year, day.month, day.day, 18, 0) + minutes.minutes
+      timesheet.notes.create!(author: user, day: day, body: body, created_at: at, updated_at: at)
+    end
+    # The last one edited the next morning, so « Modifiée par » shows.
+    edited = timesheet.notes.chronological.last
+    edited.update!(body: "#{edited.body} Rattrapé le lendemain.", editor: user, edited_at: edited.created_at + 15.hours)
+    puts "Timesheet notes seed: #{NOTES.size} notes for c@c.c"
+  end
+end
+
 TimesheetSeed.run
 TimesheetLongDaySeed.run
 TimesheetGroupSeed.run
+TimesheetNotesSeed.run

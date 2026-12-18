@@ -181,6 +181,8 @@ Rails.application.routes.draw do
   get "feuille-de-temps", to: "timesheets#show", as: :timesheet
   # One day's entered hours in one column, saved in place (TimesheetEntriesController).
   patch "feuilles-de-temps/:timesheet_id/heures", to: "timesheet_entries#update", as: :timesheet_entries
+  # Day notes on a timesheet (TimesheetNotePolicy).
+  resources :timesheet_notes, only: %i[show create edit update destroy], path: "feuille-de-temps/notes"
 
   # Mes services: the services the signed-in staff member works on.
   get "mes-services", to: "my_services#index", as: :my_services

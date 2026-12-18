@@ -1,0 +1,30 @@
+<%# One day's Notes cell: its notes oldest first (timesheets/_note, each in
+    its own frame for « Modifier »), then « Ajouter une note » (a <details>,
+    no JS) while the staff member may add one. TimesheetNotesController
+    draws it again after each change. Locals: timesheet, date, failed (a
+    new note that didn't save, shown back in the open form with its error,
+    or nil). %>
+<% notes = timesheet.notes_on(date) %>
+<% new_note = failed || TimesheetNote.new(timesheet: timesheet, day: date) %>
+<td class="ts__notes" id="<%= timesheet_notes_cell_id(date) %>">
+  <% if notes.any? %>
+    <ul class="ts-notes">
+      <% notes.each do |note| %>
+        <li class="ts-note"><%= render "timesheets/note", note: note %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% if policy(new_note).create? %>
+    <details class="ts-note-add" <%= "open" if failed %>>
+      <summary>Ajouter une note</summary>
+      <%= form_with model: new_note, url: timesheet_notes_path, builder: StudioFormBuilder,
+            namespace: "note_#{date.iso8601}", class: "ts-note-form" do |f| %>
+        <%= f.hidden_field :timesheet_id %>
+        <%= f.hidden_field :day %>
+        <%= f.field :body, label: "Note du #{l(date)}", as: :textarea, rows: 2, required: true,
+              maxlength: TimesheetNote::BODY_MAX_LENGTH, autofocus: failed.present? %>
+        <%= f.submit "Ajouter", variant: :secondary %>
+      <% end %>
+    </details>
+  <% end %>
+</td>
