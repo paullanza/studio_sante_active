@@ -124,16 +124,21 @@ class StudioFormBuilder < ActionView::Helpers::FormBuilder
     ))
   end
 
-  # Radio buttons styled as a toggle. `choices` is a list of [label, value].
+  # Radio buttons styled as a toggle. `choices` is a list of [label, value],
+  # or [label, value, html] where html goes on the option's <label>; an option
+  # with `hidden: true` is also disabled and never checked (Saisir's « Durée »,
+  # swapped by seance_duration_controller.js).
   # A boolean attribute can use "1"/"0" values: the option matching the
   # current value is checked either way.
   def segmented(attribute, choices, label:, icon: nil)
     error = error_for(attribute)
     current = object.public_send(attribute) if object.respond_to?(attribute)
-    options = choices.map do |text, value|
-      @template.tag.label(class: "segmented__option") do
+    options = choices.map do |text, value, html|
+      hidden = html&.dig(:hidden) || false
+      @template.tag.label(class: "segmented__option", **(html || {})) do
         @template.safe_join([
-          radio_button(attribute, value, class: "segmented__input", checked: segmented_checked?(current, value)),
+          radio_button(attribute, value, class: "segmented__input", disabled: hidden,
+                                         checked: !hidden && segmented_checked?(current, value)),
           @template.tag.span(text, class: "segmented__text")
         ])
       end
