@@ -4,9 +4,9 @@
     absent asks « Confirmer l'absence » first, as on Saisir. SessionsController
     answers « Enregistrer » and « Supprimer » with Turbo Streams.
     A séance in a semi-privé names the group's other clients, with their
-    notes (read only: each note is edited on its own séance): its trainer,
-    time, duration and presence are saved on all of them (Session#save_with_group),
-    and the card offers « Retirer du groupe » (3 or 4 clients) and
+    notes (read only: each note is edited on its own séance), and warns
+    (.alert--warning) that its trainer, date, time, duration and presence are
+    saved on all of them (Session#save_with_group). The card offers « Retirer du groupe » (3 or 4 clients) and
     « Supprimer le groupe ».
     Locals: session, context ("saisir" or nil), trainer_id (Saisir's list trainer). %>
 <% preview = seance_outcome_preview(session, editing: true) %>
@@ -43,7 +43,13 @@
             </li>
           <% end %>
         </ul>
-        <p class="text-muted text-small">L'heure, la durée, la présence<%= " et l'entraîneur·e" if staff.any? %> changent pour les <%= partners.size + 1 %> séances du groupe. Chaque séance garde son résultat selon son propre service.</p>
+        <p class="text-muted text-small">Chaque séance garde son résultat selon son propre service, et sa propre note.</p>
+      </div>
+      <%# Shown before the fields: a change here reaches every client of the
+          group (Session#save_with_group), not only this one. %>
+      <div class="alert alert--warning seance-edit__group-warning" role="note">
+        <%= icon_svg(LayoutHelper::WARNING_ICON, size: 22) %>
+        <strong>Cette séance fait partie d'un semi-privé : la date, l'heure, la durée, la présence<%= " et l'entraîneur·e" if staff.any? %> changent pour les <%= partners.size + 1 %> client·es du groupe.</strong>
       </div>
     <% end %>
 

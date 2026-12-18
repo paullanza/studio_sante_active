@@ -52,19 +52,19 @@ RSpec.describe TimesheetPolicy, type: :policy do
 
   describe "admin details" do
     %i[admin super_admin].each do |role|
-      it "shows a#{'n' if role == :admin} #{role} the unconfirmed markers and « Catégorie à définir »" do
+      it "shows a#{'n' if role == :admin} #{role} « Catégorie à définir »" do
         user = user_for(role)
 
-        expect(described_class.new(user, own_timesheet(user))).to permit_actions(%i[show_unconfirmed show_category_to_define])
+        expect(described_class.new(user, own_timesheet(user))).to permit_action(:show_category_to_define)
       end
     end
 
     %i[employee manager].each do |role|
-      it "hides them from a#{'n' if role == :employee} #{role}, switch on" do
+      it "hides it from a#{'n' if role == :employee} #{role}, switch on" do
         FeatureSwitch.turn_on!(:timesheet)
         user = user_for(role)
 
-        expect(described_class.new(user, own_timesheet(user))).to forbid_actions(%i[show_unconfirmed show_category_to_define])
+        expect(described_class.new(user, own_timesheet(user))).to forbid_action(:show_category_to_define)
       end
     end
   end

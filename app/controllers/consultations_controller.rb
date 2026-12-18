@@ -60,7 +60,7 @@ class ConsultationsController < ApplicationController
   # The consultation's card (« Annuler » in the edit card).
   def row
     authorize @consultation
-    render partial: "consultations/card", locals: { consultation: @consultation, context: params[:context] }
+    render partial: card_partial, locals: { consultation: @consultation, context: params[:context] }
   end
 
   # The pages answer with Turbo Streams; a plain HTML request is sent back
@@ -84,7 +84,7 @@ class ConsultationsController < ApplicationController
     if request.format.turbo_stream?
       return render_edit_card(status: :unprocessable_content) unless saved
 
-      card = turbo_stream.replace(helpers.dom_id(@consultation), partial: "consultations/card",
+      card = turbo_stream.replace(helpers.dom_id(@consultation), partial: card_partial,
                                                                  locals: { consultation: @consultation, context: params[:context] })
       # On a staff page, the totals of the trainer it was listed under.
       listed_under = User.find_by(id: @consultation.user_id_before_last_save) || @consultation.user
@@ -132,7 +132,7 @@ class ConsultationsController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream do
-        render turbo_stream: turbo_stream.replace(helpers.dom_id(@consultation), partial: "consultations/card",
+        render turbo_stream: turbo_stream.replace(helpers.dom_id(@consultation), partial: card_partial,
                                                                                  locals: { consultation: @consultation, context: params[:context] })
       end
       format.html { redirect_back fallback_location: associations_consultations_path, notice: "Liaison retirée." }
@@ -231,7 +231,7 @@ class ConsultationsController < ApplicationController
       ]
     end
 
-    turbo_stream.replace(helpers.dom_id(@consultation), partial: "consultations/card",
+    turbo_stream.replace(helpers.dom_id(@consultation), partial: card_partial,
                                                          locals: { consultation: @consultation, context: params[:context] })
   end
 
@@ -254,14 +254,19 @@ class ConsultationsController < ApplicationController
   end
 
   def removed_confirmation_streams
-    period = PayPeriod.containing(@consultation.occurred_at.to_date)
-    left = Consultation.unconfirmed.in_period(period).where(user_id: @consultation.user_id).count
+    left = ConfirmationList.left_for(@consultation.user, PayPeriod.containing(@consultation.occurred_at.to_date))
     return turbo_stream.remove(helpers.dom_id(@consultation.user, :confirm_section)) if left.zero?
 
     [
       turbo_stream.remove(helpers.dom_id(@consultation, :item)),
-      turbo_stream.update(helpers.dom_id(@consultation.user, :confirm_count), "#{left} consultation(s)")
+      turbo_stream.update(helpers.dom_id(@consultation.user, :confirm_count), helpers.confirmations_count(left))
     ]
+  end
+
+  # The consultation as each page shows it: a row in Confirmations' list, a
+  # card everywhere else.
+  def card_partial
+    params[:context] == "confirmations" ? "confirmations/consultation" : "consultations/card"
   end
 
   # The edit card, in the consultation's frame (or as a stream after a failed save).

@@ -158,15 +158,16 @@ RSpec.describe "Feuille de temps", type: :request do
 
     before { sign_in admin }
 
-    it "marks unconfirmed séances and a missing pay category" do
+    it "marks a missing pay category, never an unconfirmed séance" do
       service = create(:fliip_service)
       create(:session, user: admin, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
       service.service_definition.update_columns(pay_category: nil)
 
       get timesheet_path
 
-      expect(day_detail("2027-01-05")).to include("À définir", "NC")
-      expect(Nokogiri::HTML(response.body).css("#jour-2027-01-05 [title='Non confirmée']").size).to eq(1)
+      expect(day_detail("2027-01-05")).to include("À définir")
+      expect(day_detail("2027-01-05")).not_to include("NC")
+      expect(Nokogiri::HTML(response.body).css("[title='Non confirmée']")).to be_empty
     end
 
     it "shows a semi-privé group as one line with its clients, without unconfirmed markers" do
