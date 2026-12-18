@@ -8,8 +8,8 @@ RSpec.describe SemiPriveGroup, type: :model do
     Session.new(user: trainer, created_by: trainer, occurred_at: Time.current.change(min: 0), duration: 1.0, present: true, note: "Groupe")
   end
 
-  def clients_for(list)
-    list.map { |service| { fliip_user_id: service.fliip_user_id, fliip_service_id: service.id } }
+  def clients_for(list, notes: [])
+    list.each_with_index.map { |service, i| { fliip_user_id: service.fliip_user_id, fliip_service_id: service.id, note: notes[i] } }
   end
 
   def book(list, from: template)
@@ -17,13 +17,20 @@ RSpec.describe SemiPriveGroup, type: :model do
   end
 
   describe "creating a group" do
-    it "saves one séance per client, sharing the trainer, time, duration, presence and note" do
+    it "saves one séance per client, sharing the trainer, time, duration and presence" do
       group = book(services.first(3))
 
       expect { group.save! }.to change(Session, :count).by(3)
       expect(group.sessions.map(&:fliip_user_id)).to eq(services.first(3).map(&:fliip_user_id))
-      shared = group.sessions.map { |s| [ s.user_id, s.occurred_at, s.duration, s.present, s.note, s.confirmed ] }.uniq
-      expect(shared).to eq([ [ trainer.id, template.occurred_at, 1.0, true, "Groupe", false ] ])
+      shared = group.sessions.map { |s| [ s.user_id, s.occurred_at, s.duration, s.present, s.confirmed ] }.uniq
+      expect(shared).to eq([ [ trainer.id, template.occurred_at, 1.0, true, false ] ])
+    end
+
+    it "gives each client's séance their own note, not the template's" do
+      group = described_class.build_from(template, clients_for(services.first(3), notes: [ "Genou", "", nil ]))
+      group.save!
+
+      expect(group.sessions.map(&:note)).to eq([ "Genou", nil, nil ])
     end
 
     it "takes 2 to 4 clients" do

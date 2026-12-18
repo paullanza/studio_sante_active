@@ -41,6 +41,9 @@
     <% else %>
       <p class="empty-state">Aucun service semi-privé pour ce·tte client·e.</p>
     <% end %>
+
+    <%= render "bookings/semi_prive_note", name: "semi_prive[members][#{row.index}][note]",
+          id: "semi_prive_member_#{row.index}_note", value: row.session&.note %>
   <% else %>
     <div class="client-picker" data-controller="client-search"
          data-client-search-url-value="<%= suggest_fliip_users_path(member: row.index) %>"

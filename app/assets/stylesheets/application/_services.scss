@@ -395,6 +395,46 @@
   flex-wrap: wrap;
 }
 
+// A séance in a semi-privé: the group's other clients, as a tile like the
+// fields, then « Retirer du groupe » and « Supprimer le groupe » under the form.
+.seance-edit__group {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.seance-edit__group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.seance-edit__partners {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seance-edit__partner-note {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.seance-edit__group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
 // A consultation (consultations/_card). Stacked in a narrow frame (Saisir's
 // side column): the prospect and the presence on top, then when, people,
 // note and buttons. A row from 860 px of frame (Client and Service pages), in

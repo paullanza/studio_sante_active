@@ -127,11 +127,13 @@ Rails.application.routes.draw do
   # SESSIONS — BOOKING / CREATION FLOW
   # ---------------------------------------------------------------------
   # Create/Destroy/Edit/Update for session records (the form lives on the
-  # booking page, seances/new). Member `row` renders the séance's card.
+  # booking page, seances/new). Member `row` renders the séance's card;
+  # member `group` (DELETE) deletes the séance's whole semi-privé.
   # =====================================================================
   resources :sessions, only: [:create, :destroy, :edit, :update] do
     member do
       get :row
+      delete :group, action: :destroy_group
     end
   end
 

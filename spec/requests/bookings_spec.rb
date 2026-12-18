@@ -233,6 +233,26 @@ RSpec.describe "Bookings", type: :request do
       expect(page.at_css("button[form=seance_form]").text).to include("Enregistrer le semi-privé")
     end
 
+    it "gives each client of the semi-privé their own note, and turns the séance's note off" do
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: semi_prive_service.id)
+
+      page = Nokogiri::HTML(response.body)
+      first_note = page.at_css(".client-group__member fieldset.semi-prive__first-note")
+      expect(first_note["hidden"]).to be_nil
+      expect(first_note.at_css("textarea[name='semi_prive[first_note]']")).to be_present
+      expect(page.at_css("fieldset.semi-prive__shared-note")["disabled"]).not_to be_nil
+    end
+
+    it "keeps the séance's own note for another service" do
+      private_service = create(:fliip_service, fliip_user: client)
+
+      get new_seance_path(fliip_user_id: client.id, fliip_service_id: private_service.id)
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("fieldset.semi-prive__shared-note")["disabled"]).to be_nil
+      expect(page.at_css("fieldset.semi-prive__first-note")["disabled"]).not_to be_nil
+    end
+
     it "keeps the rows closed for another service" do
       private_service = create(:fliip_service, fliip_user: client)
 
@@ -259,6 +279,7 @@ RSpec.describe "Bookings", type: :request do
         radios = frame.css("input[name='semi_prive[members][1][fliip_service_id]']")
         expect(radios.map { |r| r["value"] }).to eq([ semi_prive_service.id.to_s ])
         expect(radios.first["checked"]).to eq("checked")
+        expect(frame.at_css("textarea[name='semi_prive[members][1][note]']")).to be_present
       end
     end
   end

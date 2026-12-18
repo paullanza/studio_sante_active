@@ -12,11 +12,18 @@
       <%= link_to "Modifier", edit_session_path(session, context: context, trainer_id: trainer_id),
             class: "btn btn--secondary btn--small" %>
     <% end %>
-    <% if can_delete %>
+    <%# In a semi-privé of 2, deleting one séance would leave a semi-privé of
+        one (Session#keep_semi_prive_of_two): the group is deleted instead. %>
+    <% if can_delete && session.last_semi_prive_pair? %>
+      <%= button_to "Supprimer le groupe", group_session_path(session), method: :delete,
+            params: { context: context, trainer_id: trainer_id }.compact,
+            class: "btn btn--danger btn--small",
+            form: { data: { turbo_confirm: "Supprimer ce semi-privé et ses #{session.semi_prive_group.sessions.size} séances? Cette action est irréversible." } } %>
+    <% elsif can_delete %>
       <%= button_to "Supprimer", session_path(session), method: :delete,
             params: { context: context, trainer_id: trainer_id }.compact,
             class: "btn btn--danger btn--small",
-            form: { data: { turbo_confirm: "Supprimer cette séance? Cette action est irréversible." } } %>
+            form: { data: { turbo_confirm: session.semi_prive_group ? "Retirer #{session.fliip_user&.full_name.presence || 'ce·tte client·e'} du semi-privé? Sa séance sera supprimée." : "Supprimer cette séance? Cette action est irréversible." } } %>
     <% end %>
   </div>
 <% end %>

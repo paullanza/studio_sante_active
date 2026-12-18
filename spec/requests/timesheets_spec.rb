@@ -168,6 +168,16 @@ RSpec.describe "Feuille de temps", type: :request do
       expect(day_detail("2027-01-05")).to include("À définir", "NC")
       expect(Nokogiri::HTML(response.body).css("#jour-2027-01-05 [title='Non confirmée']").size).to eq(1)
     end
+
+    it "shows a semi-privé group as one line with its clients, without unconfirmed markers" do
+      group = create(:semi_prive_group, size: 3, trainer: admin, occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
+
+      get timesheet_path
+
+      expect(Nokogiri::HTML(response.body).css("#jour-2027-01-05 .ts-item").size).to eq(1)
+      expect(day_detail("2027-01-05")).to include(*group.sessions.map { |s| s.fliip_user.full_name }, "Semi-privé · 3 client·es · 1 h")
+      expect(day_detail("2027-01-05")).not_to include("NC")
+    end
   end
 
   def day_detail(date)

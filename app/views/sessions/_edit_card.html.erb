@@ -3,12 +3,19 @@
     back (seance_outcome_preview editing: true), and making a present séance
     absent asks « Confirmer l'absence » first, as on Saisir. SessionsController
     answers « Enregistrer » and « Supprimer » with Turbo Streams.
+    A séance in a semi-privé names the group's other clients, with their
+    notes (read only: each note is edited on its own séance): its trainer,
+    time, duration and presence are saved on all of them (Session#save_with_group),
+    and the card offers « Retirer du groupe » (3 or 4 clients) and
+    « Supprimer le groupe ».
     Locals: session, context ("saisir" or nil), trainer_id (Saisir's list trainer). %>
 <% preview = seance_outcome_preview(session, editing: true) %>
 <% staff = @staff.to_a %>
 <% staff += [ session.user ] if staff.any? && session.user && staff.exclude?(session.user) %>
 <% was_absent = session.persisted? && session.attribute_in_database(:present) == false %>
 <% cancel_path = row_session_path(session, context: context, trainer_id: trainer_id) %>
+<% partners = session.semi_prive_partners %>
+<% group_params = { context: context, trainer_id: trainer_id }.compact %>
 <%= turbo_frame_tag dom_id(session), class: "seance-frame" do %>
   <article class="card seance-card seance-edit"
            data-controller="seance-outcome confirm-dialog"
@@ -24,6 +31,21 @@
             data-seance-outcome-target="badge"><%= Session::OUTCOME_LABELS.fetch(preview[:outcome], "—") %></span>
     </div>
     <p class="text-muted text-small"><%= session.fliip_user&.full_name.presence || "—" %> · <%= session.fliip_service&.service_name.presence || "Service" %></p>
+
+    <% if partners.any? %>
+      <div class="seance-edit__group">
+        <p class="seance-edit__group-title"><span class="badge badge--neutral">Semi-privé</span> avec</p>
+        <ul class="seance-edit__partners">
+          <% partners.each do |partner| %>
+            <li>
+              <strong><%= partner.fliip_user&.full_name.presence || "—" %></strong> <span class="text-muted text-small">· <%= partner.fliip_service&.service_name.presence || "Service" %></span>
+              <% if partner.note.present? %><span class="seance-edit__partner-note text-small"><span class="seance-card__note-label">Note :</span> <%= partner.note %></span><% end %>
+            </li>
+          <% end %>
+        </ul>
+        <p class="text-muted text-small">L'heure, la durée, la présence<%= " et l'entraîneur·e" if staff.any? %> changent pour les <%= partners.size + 1 %> séances du groupe. Chaque séance garde son résultat selon son propre service.</p>
+      </div>
+    <% end %>
 
     <%= form_with model: session, url: session_path(session), method: :patch, builder: StudioFormBuilder,
           namespace: dom_id(session), class: "form seance-edit__form",
@@ -70,6 +92,21 @@
       </div>
 
       <%= render "sessions/confirm_dialog", title_id: dom_id(session, :confirm_title) %>
+    <% end %>
+
+    <% if partners.any? && policy(session).destroy_group? %>
+      <div class="seance-edit__group-actions">
+        <% if session.last_semi_prive_pair? %>
+          <p class="text-muted text-small seance-edit__hint">Un semi-privé compte au moins 2 client·es : pour retirer un·e client·e, supprimez le groupe.</p>
+        <% else %>
+          <%= button_to "Retirer du groupe", session_path(session), method: :delete, params: group_params,
+                class: "btn btn--danger btn--small",
+                form: { data: { turbo_confirm: "Retirer #{session.fliip_user&.full_name.presence || 'ce·tte client·e'} du semi-privé? Sa séance sera supprimée." } } %>
+        <% end %>
+        <%= button_to "Supprimer le groupe", group_session_path(session), method: :delete, params: group_params,
+              class: "btn btn--danger btn--small",
+              form: { data: { turbo_confirm: "Supprimer ce semi-privé et ses #{partners.size + 1} séances? Cette action est irréversible." } } %>
+      </div>
     <% end %>
   </article>
 <% end %>

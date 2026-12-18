@@ -1,7 +1,8 @@
 <%# One day of the sheet, in its own <tbody>. With séances or consultations
     its date is a button that shows the row under it, one line per séance or
-    consultation, in time order. Its entered cells take hours
-    (timesheets/_entry_cell). Locals: timesheet, day (Timesheet::Day), admin. %>
+    consultation (a semi-privé group is one line listing its clients), in
+    time order. Its entered cells take hours (timesheets/_entry_cell).
+    Locals: timesheet, day (Timesheet::Day), admin. %>
 <% detail_id = "jour-#{day.date.iso8601}" %>
 <tbody class="<%= class_names("ts__day", "is-weekend" => day.date.sunday? || day.date.saturday?) %>"
        <%= tag.attributes(data: { controller: ("disclosure" if day.items?) }) %>>
@@ -12,7 +13,7 @@
                 data-disclosure-target="button" data-action="disclosure#toggle">
           <span class="ts__weekday"><%= timesheet_weekday(day.date) %></span>
           <%= timesheet_short_date(day.date) %>
-          <span class="ts__count" aria-label="<%= pluralize(day.sessions.size + day.consultations.size, "séance ou consultation", plural: "séances ou consultations") %>"><%= day.sessions.size + day.consultations.size %></span>
+          <span class="ts__count" aria-label="<%= pluralize(day.items.size, "séance ou consultation", plural: "séances ou consultations") %>"><%= day.items.size %></span>
         </button>
       <% else %>
         <span class="ts__plain"><span class="ts__weekday"><%= timesheet_weekday(day.date) %></span> <%= timesheet_short_date(day.date) %></span>
@@ -40,7 +41,17 @@
                 <% unconfirmed = admin[:unconfirmed] && !item.confirmed %>
                 <li class="ts-item">
                   <span class="ts-item__time"><%= l(item.occurred_at, format: "%H:%M") %></span>
-                  <% if item.is_a?(Session) %>
+                  <% if item.is_a?(Timesheet::Group) %>
+                    <span class="ts-item__who" title="<%= item.sessions.map { |session| session.fliip_user.full_name }.to_sentence %>">
+                      <% item.sessions.each_with_index do |session, i| %><%= ", " if i.positive? %><%= link_to session.fliip_user.full_name, fliip_service_path(session.fliip_service), title: session.fliip_service.service_name %><% end %>
+                    </span>
+                    <span class="ts-item__meta">Semi-privé · <%= pluralize(item.sessions.size, "client·e", plural: "client·es") %> · <%= item.duration_short %></span>
+                    <span class="ts-item__badges">
+                      <% item.outcomes.each do |session| %>
+                        <span class="badge <%= outcome_badge_class(session) %>"><%= session.outcome_label %></span>
+                      <% end %>
+                    </span>
+                  <% elsif item.is_a?(Session) %>
                     <%= link_to item.fliip_user.full_name, fliip_service_path(item.fliip_service), class: "ts-item__who", title: item.fliip_service.service_name %>
                     <span class="ts-item__meta"><%= timesheet_item_category(item, show_to_define: admin[:category_to_define]) %> · <%= item.duration_short %></span>
                     <span class="ts-item__badges">

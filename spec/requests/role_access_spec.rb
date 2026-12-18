@@ -104,6 +104,7 @@ RSpec.describe "Role-based access", type: :request do
                                              fliip_service: create(:fliip_service, fliip_user: service.fliip_user))
       adjustment     = create(:service_usage_adjustment, fliip_service: service, user: other_employee)
       manager_target = create(:user, :manager)
+      grouped        = create(:semi_prive_group, size: 2, trainer: other_employee).sessions.first
       session_edit   = { session: { note: "x", present: "1", date: Date.current.iso8601, time: "15:00" } }
       consult_edit   = { consultation: { first_name: "A", last_name: "B", phone_number: "1", date: Date.current.iso8601, time: "09:00" } }
 
@@ -114,6 +115,7 @@ RSpec.describe "Role-based access", type: :request do
         "S3 GET /sessions/:id/edit (other)"  => [ADMINS, -> { get edit_session_path(session_record) }],
         "S3 PATCH /sessions/:id (other)"     => [ADMINS, -> { patch session_path(session_record), params: session_edit }],
         "S4 GET /sessions/:id/row"           => [ALL, -> { get row_session_path(session_record) }],
+        "S5 DELETE /sessions/:id/group (other)" => [ADMINS, -> { delete group_session_path(grouped) }],
         "S6 POST /refresh_clients"           => [ALL, -> { post refresh_clients_path }],
         "C3 GET /consultations/:id/edit (other)" => [ADMINS, -> { get edit_consultation_path(consultation) }],
         "C3 PATCH /consultations/:id (other)"    => [ADMINS, -> { patch consultation_path(consultation), params: consult_edit }],
