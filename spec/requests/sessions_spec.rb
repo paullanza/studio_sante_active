@@ -403,7 +403,7 @@ RSpec.describe "Sessions", type: :request do
       expect(response).to have_http_status(:ok)
 
       get edit_session_path(confirmed)
-      expect(response).to redirect_to(session_confirmations_path)
+      expect(response).to redirect_to(confirmations_path)
       expect(flash[:alert]).to eq("Non autorisé·e.")
     end
 

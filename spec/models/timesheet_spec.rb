@@ -138,7 +138,6 @@ RSpec.describe Timesheet do
       expect(tuesday.items.size).to eq(3)
       expect(line.sessions).to eq(group.sessions.to_a)
       expect(tuesday.items.drop(1)).to eq([ alone, meeting ])
-      expect(tuesday.unconfirmed_count).to eq(5)
     end
 
     it "counts days in Eastern time" do
@@ -163,7 +162,7 @@ RSpec.describe Timesheet do
       expect(Timesheet::ENTERED_COLUMNS.map { |column| timesheet.hours[column] }).to all(eq(0.0))
     end
 
-    it "lists the day's séances and consultations, counting the unconfirmed ones" do
+    it "lists the day's séances and consultations, confirmed or not" do
       confirmed = seance(prive, Time.zone.local(2026, 12, 21, 9, 0), confirmed: true)
       unconfirmed = seance(prive, Time.zone.local(2026, 12, 21, 10, 0))
       meeting = consultation(Time.zone.local(2026, 12, 21, 9, 30))
@@ -172,7 +171,6 @@ RSpec.describe Timesheet do
 
       expect(monday.sessions).to eq([ confirmed, unconfirmed ])
       expect(monday.consultations).to eq([ meeting ])
-      expect(monday.unconfirmed_count).to eq(2)
       expect(monday.items).to eq([ confirmed, meeting, unconfirmed ])
       expect(day(Date.new(2026, 12, 22)).items?).to be(false)
     end
@@ -193,7 +191,6 @@ RSpec.describe Timesheet do
       expect(week2.hours.total).to eq(2.0)
       expect(week2.hours[:prive_absent]).to eq(1.0)
       expect(timesheet.hours.total).to eq(3.5)
-      expect(timesheet.unconfirmed_count).to eq(4)
     end
   end
 

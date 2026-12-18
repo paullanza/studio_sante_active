@@ -1,56 +1,43 @@
 # « Confirmations » (admins): before payroll, an admin checks each séance and
 # consultation of a pay period against the signature sheet and confirms it.
-# Each tab lists the period's unconfirmed records by trainer; confirmed ones
-# leave the list.
+# One page lists the period's unconfirmed séances, semi-privé groups and
+# consultations by trainer (ConfirmationList); confirmed ones leave the list.
 class ConfirmationsController < ApplicationController
   before_action :authenticate_user!
-  before_action :load_period_and_filters, only: [ :sessions, :consultations ]
 
-  def sessions
-    authorize :admin, :session_confirmations?
+  def index
+    authorize :admin, :confirmations?
 
-    @groups = grouped_by_trainer(Session.in_period(@period).unconfirmed.apply_filters(@filter_params).with_associations)
-    listed = @groups.flat_map(&:last)
+    load_period_and_filters
+    @list = ConfirmationList.new(@period, @filter_params)
+    listed = @list.single_sessions
     FliipService.preload_usage(listed.map(&:fliip_service))
     @numbers = Session.numbers_for(listed)
-
-    @earlier = earlier_unconfirmed(Session)
+    @earlier = @list.earlier
   end
 
-  def consultations
-    authorize :admin, :consultation_confirmations?
+  # « Confirmer (N) »: the checked séances, semi-privé groups (every séance in
+  # each) and consultations, in one go.
+  def confirm
+    authorize :admin, :confirm?
 
-    @groups = grouped_by_trainer(Consultation.in_period(@period).unconfirmed.apply_filters(@filter_params).with_associations)
-    @earlier = earlier_unconfirmed(Consultation)
-  end
-
-  def confirm_sessions
-    authorize :admin, :confirm_sessions?
-
-    back = session_confirmations_path(params.permit(:periode, :employee_id, :q).to_h)
-    ids = Array(params[:session_ids]).compact_blank
-    return redirect_to back, alert: "Aucune séance sélectionnée." if ids.empty?
-
-    confirmed = Session.confirm(ids, by: current_user)
-    if confirmed.zero?
-      redirect_to back, alert: "Rien à confirmer : ces séances sont déjà confirmées."
-    else
-      redirect_to back, notice: "#{confirmed} séance(s) confirmée(s)."
+    back = confirmations_path(params.permit(:periode, :employee_id, :q).to_h)
+    session_ids = ids_param(:session_ids)
+    group_ids = ids_param(:semi_prive_group_ids)
+    consultation_ids = ids_param(:consultation_ids)
+    if session_ids.empty? && group_ids.empty? && consultation_ids.empty?
+      return redirect_to back, alert: "Rien de sélectionné."
     end
-  end
 
-  def confirm_consultations
-    authorize :admin, :confirm_consultations?
-
-    back = consultation_confirmations_path(params.permit(:periode, :employee_id, :q).to_h)
-    ids = Array(params[:consultation_ids]).compact_blank
-    return redirect_to back, alert: "Aucune consultation sélectionnée." if ids.empty?
-
-    confirmed = Consultation.confirm(ids, by: current_user)
-    if confirmed.zero?
-      redirect_to back, alert: "Rien à confirmer : ces consultations sont déjà confirmées."
+    counts = {
+      sessions: Session.confirm(session_ids, by: current_user),
+      groups: confirm_groups(group_ids),
+      consultations: Consultation.confirm(consultation_ids, by: current_user)
+    }
+    if counts.values.sum.zero?
+      redirect_to back, alert: "Rien à confirmer : la sélection est déjà confirmée."
     else
-      redirect_to back, notice: "#{confirmed} consultation(s) confirmée(s)."
+      redirect_to back, notice: confirmed_notice(counts)
     end
   end
 
@@ -65,23 +52,26 @@ class ConfirmationsController < ApplicationController
     @staff = User.selectable.or(User.where(id: @filter_params[:employee_id])).order(:first_name, :last_name)
   end
 
-  # Grouped by trainer (by name), oldest first in each group.
-  def grouped_by_trainer(records)
-    records.to_a
-           .sort_by { |r| [ r.occurred_at || Time.zone.at(0), r.id ] }
-           .group_by(&:user)
-           .sort_by { |trainer, _| I18n.transliterate(trainer.full_name.to_s).downcase }
+  def ids_param(name)
+    Array(params[name]).compact_blank.map(&:to_i).uniq
   end
 
-  # Unconfirmed séances or consultations left in earlier periods (with the
-  # same filters), and the period of the oldest one, for the notice above the
-  # list.
-  def earlier_unconfirmed(model)
-    earlier = model.unconfirmed.where(occurred_at: ...@period.starts_on.beginning_of_day).apply_filters(@filter_params)
-    count = earlier.count
-    return if count.zero?
+  # Every unconfirmed séance of each group. Returns how many groups had one.
+  def confirm_groups(group_ids)
+    return 0 if group_ids.empty?
 
-    oldest = earlier.minimum(:occurred_at)
-    { count: count, period: PayPeriod.containing(oldest.to_date) }
+    pending = Session.unconfirmed.where(semi_prive_group_id: group_ids)
+    groups = pending.distinct.count(:semi_prive_group_id)
+    Session.confirm(pending.ids, by: current_user)
+    groups
+  end
+
+  # « 2 séance(s), 1 semi-privé(s) et 1 consultation(s) confirmé(s). »
+  def confirmed_notice(counts)
+    parts = []
+    parts << "#{counts[:sessions]} séance(s)" if counts[:sessions].positive?
+    parts << "#{counts[:groups]} semi-privé(s)" if counts[:groups].positive?
+    parts << "#{counts[:consultations]} consultation(s)" if counts[:consultations].positive?
+    "#{parts.to_sentence} confirmé(s)."
   end
 end

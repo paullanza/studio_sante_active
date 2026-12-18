@@ -9,7 +9,7 @@
 <% previous_period = @timesheet.previous_period %>
 <% next_period = @timesheet.next_period %>
 <% weeks = @timesheet.weeks %>
-<% admin = { unconfirmed: policy(@timesheet).show_unconfirmed?, category_to_define: policy(@timesheet).show_category_to_define? } %>
+<% admin = { category_to_define: policy(@timesheet).show_category_to_define? } %>
 
 <div class="timesheet-page">
   <header class="timesheet-header">

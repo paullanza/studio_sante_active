@@ -1,0 +1,44 @@
+<%# A semi-privé group on Confirmations: one row, as it counts once on the
+    timesheet, in the sessions/_seance columns. One checkbox confirms every
+    séance in it (semi_prive_group_ids[]). « Semi-privé », the clients (each a link
+    to their service), duration, when, each client's outcome, the clients'
+    notes. No buttons: a group's séances are edited from their
+    Service page.
+    Locals: group (Timesheet::Group). %>
+<% first = group.first %>
+<% noted = group.sessions.select { |session| session.note.present? } %>
+<div class="seance-frame">
+  <article class="card seance-row seance-row--confirmations seance-row--compact">
+    <div class="seance-row__check">
+      <label class="checkbox">
+        <input type="checkbox" name="semi_prive_group_ids[]" value="<%= first.semi_prive_group_id %>" form="confirm_form"
+               class="checkbox__input" data-confirm-selection-target="item" data-group="<%= first.user_id %>">
+        <span class="visually-hidden">Sélectionner le semi-privé du <%= seance_datetime(first.occurred_at) %></span>
+      </label>
+    </div>
+    <div class="seance-row__tag">
+      <span class="badge badge--neutral">Semi-privé</span>
+    </div>
+    <div class="seance-row__who">
+      <span class="seance-row__clients">
+        <% group.sessions.each_with_index do |session, i| %><%= ", " if i.positive? %><%= link_to session.fliip_user&.full_name.presence || "—", fliip_service_path(session.fliip_service_id),
+              class: "seance-row__client", title: session.fliip_service&.service_name, data: { turbo_frame: "_top" } %><% end %>
+      </span>
+      <span class="seance-row__service text-muted text-small">Semi-privé · <%= pluralize(group.sessions.size, "client·e", plural: "client·es") %></span>
+    </div>
+    <span class="seance-row__duration numeric"><%= group.duration_short %></span>
+    <div class="seance-row__when numeric">
+      <span class="seance-row__date"><strong><%= seance_datetime(first.occurred_at) %></strong> <span class="seance-row__inline-duration">· <%= group.duration_short %></span></span>
+      <span class="seance-row__created text-muted text-small">créé : <%= first.created_at.strftime("%d/%m/%Y %H:%M") %></span>
+      <% if first.created_by_id != first.user_id %>
+        <span class="text-muted text-small">Saisi par <%= first.created_by&.full_name.presence || "—" %></span>
+      <% end %>
+    </div>
+    <div class="seance-row__usage text-small">
+      <% group.sessions.each do |session| %>
+        <span><%= session.fliip_user&.full_name.presence || "—" %> : <span class="badge <%= outcome_badge_class(session) %>"><%= session.outcome_label %></span></span>
+      <% end %>
+    </div>
+    <p class="seance-row__note"><% noted.each_with_index do |session, i| %><%= "\n" if i.positive? %><span class="seance-card__note-label"><%= session.fliip_user&.full_name %> :</span> <%= session.note %><% end %></p>
+  </article>
+</div>

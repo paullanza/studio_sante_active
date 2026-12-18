@@ -129,3 +129,6 @@ load Rails.root.join("db/seeds/semi_prive.rb") if Rails.env.development?
 load Rails.root.join("db/seeds/timesheet.rb") if Rails.env.development?
 # Entered hours on c@c.c's « Feuille de temps », for the days that have happened.
 load Rails.root.join("db/seeds/timesheet_entries.rb") if Rails.env.development?
+# Unconfirmed séances, a semi-privé and consultations in the current pay
+# period, for « Confirmations ».
+load Rails.root.join("db/seeds/confirmations.rb") if Rails.env.development?
