@@ -6,7 +6,23 @@ RSpec.describe ServiceDefinition, type: :model do
 
     it { is_expected.to validate_presence_of(:service_id) }
     it { is_expected.to validate_uniqueness_of(:service_id) }
-    it { is_expected.to validate_numericality_of(:paid_sessions).only_integer.is_greater_than_or_equal_to(0).allow_nil }
+    it { is_expected.to validate_numericality_of(:paid_sessions).is_greater_than_or_equal_to(0).allow_nil }
+
+    it "takes séances by 0.5 and refuses anything finer" do
+      expect(build(:service_definition, paid_sessions: 1.5)).to be_valid
+      expect(build(:service_definition, paid_sessions: 0.5)).to be_valid
+
+      definition = build(:service_definition, paid_sessions: 1.25)
+      expect(definition).not_to be_valid
+      expect(definition.errors[:paid_sessions]).to include("doit être un multiple de 0,5")
+    end
+
+    it "keeps absences whole" do
+      definition = build(:service_definition, free_sessions: 1.5)
+
+      expect(definition).not_to be_valid
+      expect(definition.errors[:free_sessions]).to be_present
+    end
     it { is_expected.to validate_numericality_of(:free_sessions).only_integer.is_greater_than_or_equal_to(0).allow_nil }
 
     it "requires both counts when an allocation is saved" do
@@ -177,6 +193,14 @@ RSpec.describe ServiceDefinition, type: :model do
       expect(described_class.ensure_for!(services)).to eq(1)
       expect(described_class.find_by!(service_id: 7_001)).to have_attributes(service_name: "Pilates", paid_sessions: nil, free_sessions: nil, pay_category: nil)
       expect(known.reload.paid_sessions).to eq(8)
+    end
+  end
+
+  describe "#ninety_minutes?" do
+    it "is true when the séances allocation isn't a whole number" do
+      expect(build(:service_definition, paid_sessions: 1.5)).to be_ninety_minutes
+      expect(build(:service_definition, paid_sessions: 12)).not_to be_ninety_minutes
+      expect(build(:service_definition, paid_sessions: nil)).not_to be_ninety_minutes
     end
   end
 end

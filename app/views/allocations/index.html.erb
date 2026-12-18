@@ -7,6 +7,7 @@
     <div class="page-header">
       <h1>Allocations</h1>
       <p class="text-muted text-small">Séances et absences permises pour chaque type de service.</p>
+      <p class="text-muted text-small">Les séances vont par 0,5. Un nombre de séances non entier (ex. 1,5) veut dire des séances de 1 h 30 seulement.</p>
     </div>
 
     <%= form_with url: allocations_path, method: :get, class: "search-form alloc-top__search", role: "search" do %>

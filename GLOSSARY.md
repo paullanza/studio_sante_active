@@ -21,7 +21,7 @@ A package a client bought in Fliip, with start and expiry dates. Séances are bo
 _Avoid_: Forfait, package, purchase
 
 **Allocation** (`ServiceDefinition` in code):
-The number of séances and absences allowed for one kind of service, and the pay category its séances count in. Admins set it by hand because Fliip doesn't provide it, and it doesn't change once set.
+The number of séances and absences allowed for one kind of service, and the pay category its séances count in. Admins set it by hand because Fliip doesn't provide it, and it doesn't change once set. Séances go by 0.5 (a 30 min séance counts as half); absences are whole numbers. Séances that aren't a whole number make it a 90-minute service (see Séance).
 _Avoid_: Service definition, service type (in the UI)
 
 **Abonnement** (`FliipContract` in code):
@@ -35,7 +35,7 @@ _Avoid_: Deleted, archived
 ## Séances
 
 **Séance** (`Session` in code):
-One booked slot where a staff member trains a client, logged against one of the client's services. It lasts 1 h or 30 min, and a 30 min séance counts as half.
+One booked slot where a staff member trains a client, logged against one of the client's services. It lasts 1 h or 30 min, and a 30 min séance counts as half. On a **90-minute service** it lasts 1 h 30, and only that, and counts as 1.5: a service is a 90-minute one when its allocation's séances aren't a whole number (1690 is one 90-minute séance, 1.5).
 _Avoid_: Session (in the UI), booking, appointment
 
 **Semi-privé**:

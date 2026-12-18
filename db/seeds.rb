@@ -129,3 +129,5 @@ load Rails.root.join("db/seeds/semi_prive.rb") if Rails.env.development?
 load Rails.root.join("db/seeds/timesheet.rb") if Rails.env.development?
 # Entered hours on c@c.c's « Feuille de temps », for the days that have happened.
 load Rails.root.join("db/seeds/timesheet_entries.rb") if Rails.env.development?
+# A client on allocation 1690 (90-minute séances), and a 1 h 30 séance on c@c.c's timesheet.
+load Rails.root.join("db/seeds/ninety_minutes.rb") if Rails.env.development?

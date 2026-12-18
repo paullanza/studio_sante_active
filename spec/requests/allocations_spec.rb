@@ -65,6 +65,15 @@ RSpec.describe "Allocations", type: :request do
         expect(response.body).to include("À définir (3)", "Définies (0)")
       end
 
+      it "steps séances by 0.5 and absences by 1, showing whole counts without a decimal" do
+        get allocations_path(corriger: 1)
+
+        page = Nokogiri::HTML(response.body)
+        paid = page.at_css("#allocation_#{defined.id}_paid_sessions")
+        expect([ paid["step"], paid["value"], paid["data-original"] ]).to eq(%w[0.5 48 48])
+        expect(page.at_css("#allocation_#{defined.id}_free_sessions")["step"]).to eq("1")
+      end
+
       it "turns the defined allocations into inputs in « Mode correction »" do
         get allocations_path(corriger: 1)
 
@@ -138,6 +147,21 @@ RSpec.describe "Allocations", type: :request do
 
         expect(defined.reload.paid_sessions).to eq(52)
         expect(flash[:notice]).to eq("1 correction enregistrée.")
+      end
+
+      it "takes séances by 0.5 and shows them French style" do
+        bulk({ defined.id => { paid_sessions: "1.5", free_sessions: "0" } }, mode: "correction")
+
+        expect(defined.reload.paid_sessions).to eq(1.5)
+        follow_redirect!
+        expect(Nokogiri::HTML(response.body).css(".alloc-line .alloc-line__num").map(&:text)).to include("1,5")
+      end
+
+      it "refuses séances finer than 0.5 and answers 422" do
+        bulk({ defined.id => { paid_sessions: "1.25", free_sessions: "2" } }, mode: "correction")
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(defined.reload.paid_sessions).to eq(48)
       end
 
       it "changes the pay category of a defined allocation" do
