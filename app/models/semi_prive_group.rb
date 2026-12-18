@@ -27,15 +27,16 @@ class SemiPriveGroup < ApplicationRecord
   validate :sessions_valid
 
   # Builds a group from one séance's shared values (trainer, creator, time,
-  # duration, presence, note) and one { fliip_user_id:, fliip_service_id: }
-  # per client, the first séance's client included. Not saved.
+  # duration, presence) and one { fliip_user_id:, fliip_service_id:, note: }
+  # per client, the first séance's client included: each client's séance
+  # keeps its own note. Not saved.
   def self.build_from(template, clients)
     group = new
     clients.each do |client|
       group.sessions.build(
         fliip_user_id: client[:fliip_user_id], fliip_service_id: client[:fliip_service_id],
         user: template.user, created_by: template.created_by, occurred_at: template.occurred_at,
-        duration: template.duration, present: template.present, note: template.note, confirmed: false
+        duration: template.duration, present: template.present, note: client[:note].presence, confirmed: false
       )
     end
     group

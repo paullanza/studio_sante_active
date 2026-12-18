@@ -80,6 +80,14 @@
             <p class="field__error" id="session_fliip_service_id_error">Service : <%= service_error %></p>
           <% end %>
         </fieldset>
+
+        <% if @semi_prive_booking %>
+          <%# The first client's own note in a semi-privé; disabled while the group is closed. %>
+          <fieldset class="semi-prive__first-note" data-semi-prive-target="firstNote" <%= "hidden disabled" unless @semi_prive_active %>>
+            <%= render "bookings/semi_prive_note", name: "semi_prive[first_note]", id: "semi_prive_first_note",
+                  value: (@session.note if @semi_prive_active) %>
+          </fieldset>
+        <% end %>
       </div>
 
       <% if @semi_prive_booking %>
@@ -135,7 +143,11 @@
       </div>
     </section>
 
-    <%= f.field :note, label: "Note", as: :textarea, rows: 2, placeholder: "Facultatif" %>
+    <%# A semi-privé takes one note per client, in each client's block; this
+        one is for a séance alone, disabled while the group is open. %>
+    <fieldset class="semi-prive__shared-note" data-semi-prive-target="sharedNote" <%= "hidden disabled" if @semi_prive_active %>>
+      <%= f.field :note, label: "Note", as: :textarea, rows: 2, placeholder: "Facultatif" %>
+    </fieldset>
 
     <%= render "sessions/confirm_dialog" %>
   <% end %>

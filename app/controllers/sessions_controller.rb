@@ -3,8 +3,8 @@ class SessionsController < ApplicationController
   include StaffActivityStreams
 
   before_action :authenticate_user!
-  before_action :set_session, only: [:destroy, :edit, :update, :row]
-  before_action :load_staff,  only: [:edit, :update]
+  before_action :set_session, only: [:destroy, :destroy_group, :edit, :update, :row]
+  before_action :load_staff,  only: [:edit, :update, :destroy]
 
   OWNER_REQUIRED_MESSAGE = "Veuillez choisir un·e employé·e.".freeze
 
@@ -43,8 +43,10 @@ class SessionsController < ApplicationController
   end
 
   # Session#recalculate_type picks the outcome again when presence or duration
-  # changed. The pages answer with Turbo Streams; a plain HTML request is sent
-  # back where it came from.
+  # changed. A séance in a semi-privé takes its group with it: the trainer,
+  # time, duration and presence change on every séance of the group, all or
+  # nothing (Session#save_with_group). The pages answer with Turbo Streams; a
+  # plain HTML request is sent back where it came from.
   def update
     authorize @session
 
@@ -59,7 +61,7 @@ class SessionsController < ApplicationController
       @session.created_by = current_user
     end
 
-    saved = @session.user.present? && @session.save
+    saved = @session.user.present? && @session.save_with_group
     @session.errors.add(:base, OWNER_REQUIRED_MESSAGE) if @session.user.nil?
 
     if request.format.turbo_stream?
@@ -73,13 +75,30 @@ class SessionsController < ApplicationController
     end
   end
 
+  # One séance, or one client taken out of a semi-privé of 3 or 4. A
+  # semi-privé of 2 refuses (Session#keep_semi_prive_of_two): the edit card
+  # comes back with the reason and « Supprimer le groupe ».
   def destroy
     authorize @session
 
-    @session.destroy
+    partners = @session.semi_prive_partners
+    return refuse_destroy unless @session.destroy
+
     respond_to do |format|
-      format.turbo_stream { render turbo_stream: removed_row_streams || refreshed_lists }
+      format.turbo_stream { render turbo_stream: [ *(removed_row_streams || refreshed_lists), *partner_cards(partners) ] }
       format.html { redirect_back fallback_location: session_confirmations_path, notice: "Séance supprimée." }
+    end
+  end
+
+  # « Supprimer le groupe »: the séance's semi-privé and all its séances.
+  def destroy_group
+    authorize @session
+
+    removed = @session.semi_prive_group.sessions.to_a
+    @session.semi_prive_group.destroy!
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: removed_row_streams(removed) || refreshed_lists }
+      format.html { redirect_back fallback_location: session_confirmations_path, notice: "Semi-privé supprimé : #{removed.size} séances." }
     end
   end
 
@@ -96,10 +115,13 @@ class SessionsController < ApplicationController
   private
 
   # A semi-privé service: the chosen client and the other clients' rows are
-  # saved as one group, all or nothing (SemiPriveGroup). On failure each row
-  # shows its own séance's errors, and the group's errors show above them.
+  # saved as one group, all or nothing (SemiPriveGroup), each client's séance
+  # with that client's own note. On failure each row shows its own séance's
+  # errors, and the group's errors show above them.
   def create_semi_prive_group
-    clients = [ { fliip_user_id: @session.fliip_user_id, fliip_service_id: @session.fliip_service_id }, *semi_prive_member_params ]
+    first_note = params.dig(:semi_prive, :first_note).to_s
+    clients = [ { fliip_user_id: @session.fliip_user_id, fliip_service_id: @session.fliip_service_id, note: first_note },
+                *semi_prive_member_params ]
     group = SemiPriveGroup.build_from(@session, clients)
 
     if @session.user.present? && group.save
@@ -120,11 +142,11 @@ class SessionsController < ApplicationController
 
   # The other clients' rows on Saisir; rows with no client chosen are left out.
   def semi_prive_member_params
-    members = params.fetch(:semi_prive, {}).permit(members: %i[fliip_user_id fliip_service_id]).fetch(:members, {})
+    members = params.fetch(:semi_prive, {}).permit(members: %i[fliip_user_id fliip_service_id note]).fetch(:members, {})
     members.values.filter_map do |member|
       next if member[:fliip_user_id].blank?
 
-      { fliip_user_id: member[:fliip_user_id].to_i, fliip_service_id: member[:fliip_service_id].presence&.to_i }
+      { fliip_user_id: member[:fliip_user_id].to_i, fliip_service_id: member[:fliip_service_id].presence&.to_i, note: member[:note].to_s }
     end
   end
 
@@ -141,6 +163,13 @@ class SessionsController < ApplicationController
   # Pages whose séance stays one row after an edit: nothing else on them shows it.
   def listed_context?
     %w[confirmations recentes personnel].include?(params[:context])
+  end
+
+  def refuse_destroy
+    respond_to do |format|
+      format.turbo_stream { render_edit_card(status: :unprocessable_content) }
+      format.html { redirect_back fallback_location: session_confirmations_path, alert: @session.errors.full_messages.to_sentence }
+    end
   end
 
   # One hour unless the form sends another duration.
@@ -165,11 +194,23 @@ class SessionsController < ApplicationController
     render partial: "sessions/seance", locals: frame_card_locals
   end
 
-  def frame_card_locals
+  def frame_card_locals(session = @session)
     context = params[:context].presence
-    locals = { session: @session, context: context, trainer_id: params[:trainer_id] }
-    locals[:number] = Session.numbers_for([ @session ])[@session.id] unless saisir_context? || personnel_context?
+    locals = { session: session, context: context, trainer_id: params[:trainer_id] }
+    locals[:number] = Session.numbers_for([ session ])[session.id] unless saisir_context? || personnel_context?
     locals
+  end
+
+  # The cards of a semi-privé's other séances on a list that shows each séance
+  # alone (Confirmations, Séances récentes, Activité), drawn again after an
+  # edit or a removal changed them. A card not on the page is left alone.
+  # Saisir draws its whole list again, and the Service page shows one client.
+  def partner_cards(partners)
+    return [] if partners.empty? || !listed_context?
+
+    Session.with_associations.where(id: partners.map(&:id)).map do |partner|
+      turbo_stream.replace(helpers.dom_id(partner), partial: "sessions/seance", locals: frame_card_locals(partner))
+    end
   end
 
   # After an edit or a delete: the lists, counts and bars that show the séance.
@@ -177,8 +218,8 @@ class SessionsController < ApplicationController
   # the whole list is drawn again.
   def refreshed_lists
     if listed_context?
-      card = turbo_stream.replace(helpers.dom_id(@session), partial: "sessions/seance", locals: frame_card_locals)
-      return personnel_context? ? [ card, *activity_totals_stream(listed_trainer, listed_at) ] : card
+      cards = [ turbo_stream.replace(helpers.dom_id(@session), partial: "sessions/seance", locals: frame_card_locals), *partner_cards(@session.semi_prive_partners) ]
+      return personnel_context? ? [ *cards, *activity_totals_stream(listed_trainer, listed_at) ] : cards
     end
 
     if saisir_context?
@@ -197,23 +238,20 @@ class SessionsController < ApplicationController
     ]
   end
 
-  # A séance deleted from a list that shows it alone (Confirmations, Séances
-  # récentes): its row goes. On Confirmations its trainer's count drops too,
-  # and the group goes with its last séance. Nil elsewhere.
-  def removed_row_streams
-    return turbo_stream.remove(helpers.dom_id(@session, :item)) if params[:context] == "recentes"
-    if personnel_context?
-      return [ turbo_stream.remove(helpers.dom_id(@session, :item)), *activity_totals_stream(@session.user, @session.occurred_at) ]
-    end
+  # Séances deleted from a list that shows each alone (Confirmations, Séances
+  # récentes, Activité): their rows go. On Confirmations their trainer's count
+  # drops too, and the trainer's section goes with its last séance. Nil
+  # elsewhere. A semi-privé's séances share one trainer and time.
+  def removed_row_streams(removed = [ @session ])
+    rows = removed.map { |session| turbo_stream.remove(helpers.dom_id(session, :item)) }
+    return rows if params[:context] == "recentes"
+    return [ *rows, *activity_totals_stream(@session.user, @session.occurred_at) ] if personnel_context?
     return unless confirmations_context?
 
     left = Session.unconfirmed.in_period(PayPeriod.containing(@session.occurred_at.to_date)).where(user_id: @session.user_id).count
-    return turbo_stream.remove(helpers.dom_id(@session.user, :confirm_section)) if left.zero?
+    return [ turbo_stream.remove(helpers.dom_id(@session.user, :confirm_section)) ] if left.zero?
 
-    [
-      turbo_stream.remove(helpers.dom_id(@session, :item)),
-      turbo_stream.update(helpers.dom_id(@session.user, :confirm_count), "#{left} séance(s)")
-    ]
+    [ *rows, turbo_stream.update(helpers.dom_id(@session.user, :confirm_count), "#{left} séance(s)") ]
   end
 
   # The staff page the séance was listed on (only one the viewer may see), and
@@ -263,7 +301,7 @@ class SessionsController < ApplicationController
   end
 
   def set_session
-    @session = Session.find(params[:id])
+    @session = Session.includes(semi_prive_group: { sessions: %i[fliip_user fliip_service] }).find(params[:id])
   end
 
   def parsed_occurred_at_from_params

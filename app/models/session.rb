@@ -68,6 +68,7 @@ class Session < ApplicationRecord
   ALLOCATION_TO_DEFINE_MESSAGE = "L'allocation de ce service est à définir.".freeze
   ALLOCATION_TO_DEFINE_CONTACT_MESSAGE = "L'allocation de ce service est à définir. Contactez un administrateur.".freeze
   SEMI_PRIVE_ALONE_MESSAGE = "Un semi-privé se saisit avec au moins un·e autre client·e.".freeze
+  SEMI_PRIVE_LAST_PAIR_MESSAGE = "Un semi-privé compte au moins 2 client·es : supprimez le groupe plutôt que cette séance.".freeze
   NOT_SEMI_PRIVE_MESSAGE = "n'est pas un service semi-privé.".freeze
   validates :duration, inclusion: { in: DURATIONS, message: "doit être 1 h ou 30 min" }
 
@@ -117,6 +118,10 @@ class Session < ApplicationRecord
   #   - Default created_by to the responsible user when not explicitly set
   before_validation :default_created_by, on: :create
 
+  #   - A semi-privé keeps at least 2 séances: one is removed from a larger
+  #     group only (deleting the group itself deletes them all)
+  before_destroy :keep_semi_prive_of_two, if: :semi_prive_group_id?
+
   # -----------------------------------------
   # Scopes (status)
   # -----------------------------------------
@@ -139,7 +144,7 @@ class Session < ApplicationRecord
 
   # Preload graph commonly needed by views to avoid N+1.
   scope :with_associations, -> {
-    includes(:user, :created_by, :fliip_user, fliip_service: :service_definition)
+    includes(:user, :created_by, :fliip_user, fliip_service: :service_definition, semi_prive_group: :sessions)
   }
 
   scope :recent, -> { order(created_at: :desc) }
@@ -364,6 +369,57 @@ class Session < ApplicationRecord
     "#{type} ##{formatted}"
   end
 
+  # -----------------------------------------
+  # Semi-privé groups (SemiPriveGroup)
+  # -----------------------------------------
+  # What a semi-privé's séances share and an edit changes on all of them. The
+  # note stays each séance's own.
+  GROUP_SHARED_ATTRIBUTES = %w[user_id occurred_at duration present].freeze
+
+  # The other séances of this séance's semi-privé, client by client; empty
+  # outside a group. Reads the group's séances as loaded (with_associations
+  # preloads them).
+  def semi_prive_partners
+    return [] unless semi_prive_group
+
+    semi_prive_group.sessions.reject { |other| other.id == id }
+  end
+
+  # Whether removing this séance alone would leave a semi-privé of one.
+  def last_semi_prive_pair?
+    semi_prive_group.present? && semi_prive_group.sessions.size <= SemiPriveGroup::SIZE.min
+  end
+
+  # Saves this séance. In a semi-privé, its trainer, time, duration and
+  # presence go to the group's other séances too, and they are all saved
+  # together or not at all: each one's outcome is chosen again from its own
+  # service (recalculate_type) and checked against that service's counts.
+  # Another séance's errors are added to this one's, after its client's name.
+  # Semi-privé séances logged before groups existed have no group and save
+  # alone.
+  def save_with_group
+    return save unless semi_prive_group_id
+
+    partners = Session.where(semi_prive_group_id: semi_prive_group_id).where.not(id: id)
+                      .includes(:fliip_user, fliip_service: :service_definition).order(:id).to_a
+    partners.each do |partner|
+      partner.assign_attributes(slice(*GROUP_SHARED_ATTRIBUTES))
+      partner.created_by_id = created_by_id if will_save_change_to_user_id?
+    end
+    members = [ self, *partners ]
+
+    if members.map(&:valid?).all?
+      transaction { members.each(&:save!) }
+      true
+    else
+      add_partner_errors(partners)
+      false
+    end
+  rescue ActiveRecord::RecordInvalid
+    add_partner_errors(partners)
+    false
+  end
+
   # What the service has left for this séance when it is edited: the absences
   # (or paid séances) remaining, plus what this séance used as last saved.
   def free_left_excluding_self
@@ -427,6 +483,24 @@ class Session < ApplicationRecord
 
   def usage_changed?
     will_save_change_to_session_type? || will_save_change_to_present? || will_save_change_to_duration?
+  end
+
+  def add_partner_errors(partners)
+    partners.each do |partner|
+      partner.errors.full_messages.each do |message|
+        errors.add(:base, "#{partner.fliip_user&.full_name.presence || "Autre client·e"} : #{message}")
+      end
+    end
+  end
+
+  # Refuses to delete one séance of a semi-privé of 2 (the group would be left
+  # with one client). Deleting the group (SemiPriveGroup#destroy) goes through.
+  def keep_semi_prive_of_two
+    return if destroyed_by_association
+    return if Session.where(semi_prive_group_id: semi_prive_group_id).count > SemiPriveGroup::SIZE.min
+
+    errors.add(:base, :semi_prive_last_pair, message: SEMI_PRIVE_LAST_PAIR_MESSAGE)
+    throw :abort
   end
 
   # Default creator fallback
