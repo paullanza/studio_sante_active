@@ -20,25 +20,19 @@ RSpec.describe TimesheetsHelper, type: :helper do
   end
 
   describe "#timesheet_hhmm" do
-    # « 1 h 06 » as the helper writes it, with narrow no-break spaces.
-    def hhmm(text) = text.tr(" ", TimesheetsHelper::HHMM_SPACE)
-
     it "reads decimal hours as hours and minutes, to the nearest minute" do
-      expect(helper.timesheet_hhmm(1.1)).to eq(hhmm("1 h 06"))
-      expect(helper.timesheet_hhmm(0.25)).to eq(hhmm("0 h 15"))
-      expect(helper.timesheet_hhmm(2.0)).to eq(hhmm("2 h 00"))
-      expect(helper.timesheet_hhmm(0.33)).to eq(hhmm("0 h 20"))
-      expect(helper.timesheet_hhmm(0.999)).to eq(hhmm("1 h 00"))
-      expect(helper.timesheet_hhmm(12.75)).to eq(hhmm("12 h 45"))
-      expect(helper.timesheet_hhmm(0)).to eq(hhmm("0 h 00"))
-      expect(helper.timesheet_hhmm(-1.5)).to eq(hhmm("-1 h 30"))
+      expect(helper.timesheet_hhmm(1.1)).to eq("1h06")
+      expect(helper.timesheet_hhmm(0.25)).to eq("0h15")
+      expect(helper.timesheet_hhmm(2.0)).to eq("2h00")
+      expect(helper.timesheet_hhmm(0.33)).to eq("0h20")
+      expect(helper.timesheet_hhmm(0.999)).to eq("1h00")
+      expect(helper.timesheet_hhmm(12.75)).to eq("12h45")
+      expect(helper.timesheet_hhmm(0)).to eq("0h00")
+      expect(helper.timesheet_hhmm(-1.5)).to eq("-1h30")
     end
   end
 
   describe "#timesheet_hours with the hh:mm line" do
-    # « 1 h 06 » as the helper writes it, with narrow no-break spaces.
-    def hhmm(text) = text.tr(" ", TimesheetsHelper::HHMM_SPACE)
-
     # Pundit's `policy` is a controller helper method, not on the helper spec's view.
     def shown(shown)
       policy = instance_double(TimesheetPolicy, show_hhmm?: shown)
@@ -50,7 +44,7 @@ RSpec.describe TimesheetsHelper, type: :helper do
 
       html = Nokogiri::HTML.fragment(helper.timesheet_hours(1.1))
       expect(html.children.first.text).to eq("1,1")
-      expect(html.at_css("span.ts-hhmm").text).to eq(hhmm("1 h 06"))
+      expect(html.at_css("span.ts-hhmm").text).to eq("1h06")
       expect(helper.timesheet_decimal_hours(1.1)).to eq("1,1")
     end
 
@@ -59,6 +53,12 @@ RSpec.describe TimesheetsHelper, type: :helper do
 
       expect(helper.timesheet_hours(0.0)).to eq("0")
       expect(helper.timesheet_hours(0.0, blank_zero: true)).to eq("")
+    end
+
+    it "gives zero its « 0h00 » where every figure keeps one shape (the top bar's tiles)" do
+      shown(true)
+
+      expect(Nokogiri::HTML.fragment(helper.timesheet_hours(0.0, zero_hhmm: true)).at_css("span.ts-hhmm").text).to eq("0h00")
     end
 
     it "shows decimal hours alone to those who don't see it" do

@@ -181,9 +181,6 @@ RSpec.describe "Feuille de temps", type: :request do
   end
 
   context "with hh:mm under the hours" do
-    # « 1 h 06 » as the helper writes it, with narrow no-break spaces.
-    def hhmm(text) = text.tr(" ", TimesheetsHelper::HHMM_SPACE)
-
     before do
       FeatureSwitch.turn_on!(:timesheet)
       Timesheet.for(me, PayPeriod.new(Date.new(2027, 1, 3))).enter_hours(worked_on: Date.new(2027, 1, 4), column: :admin, hours: "1,1")
@@ -210,8 +207,9 @@ RSpec.describe "Feuille de temps", type: :request do
 
       page = Nokogiri::HTML(response.body)
       expect(page.at_css(".timesheet-tile__value").children.first.text).to eq("1,1")
-      expect(page.at_css(".timesheet-tile__value .ts-hhmm").text).to eq(hhmm("1 h 06"))
-      expect(page.at_css("#ts-total-2027-01-04 .ts-hhmm").text).to eq(hhmm("1 h 06"))
+      expect(page.at_css(".timesheet-tile__value .ts-hhmm").text).to eq("1h06")
+      expect(page.css(".timesheet-tile").find { |tile| tile.text.include?("CEG") }.css(".ts-hhmm").map(&:text)).to eq(%w[0h00 0h00 0h00])
+      expect(page.at_css("#ts-total-2027-01-04 .ts-hhmm").text).to eq("1h06")
       expect(page.css("table.ts input.grid-cell").find { |input| input["aria-label"] == "Admin, lun. 04/01" }["value"]).to eq("1,1")
       expect(page.at_css("#ts-cell-2027-01-04-admin .ts-hhmm")).to be_nil
     end

@@ -99,9 +99,6 @@ RSpec.describe "Entered hours on « Feuille de temps »", type: :request do
   end
 
   context "with hh:mm under the hours (timesheet_hhmm on)" do
-    # « 1 h 06 » as the helper writes it, with narrow no-break spaces.
-    def hhmm(text) = text.tr(" ", TimesheetsHelper::HHMM_SPACE)
-
     before do
       FeatureSwitch.turn_on!(:timesheet)
       FeatureSwitch.turn_on!(:timesheet_hhmm)
@@ -113,7 +110,7 @@ RSpec.describe "Entered hours on « Feuille de temps »", type: :request do
 
       page = Nokogiri::HTML(response.body)
       total = page.at_css("turbo-stream[target='ts-total-2027-01-05'] template")
-      expect(Nokogiri::HTML.fragment(total.inner_html).at_css(".ts-hhmm").text).to eq(hhmm("1 h 06"))
+      expect(Nokogiri::HTML.fragment(total.inner_html).at_css(".ts-hhmm").text).to eq("1h06")
       expect(page.at_css("turbo-stream[target='ts-cell-2027-01-05-admin'] input.grid-cell")["value"]).to eq("1,1")
     end
   end

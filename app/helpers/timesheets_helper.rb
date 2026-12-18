@@ -53,14 +53,15 @@ module TimesheetsHelper
   # Hours French style (timesheet_decimal_hours), with the same hours as
   # hh:mm (timesheet_hhmm) on a smaller line under them for those who see it
   # (TimesheetPolicy#show_hhmm?, behind the `timesheet_hhmm` switch): « 1,1 »
-  # over « 1 h 06 ». Zero reads « 0 » alone, or nothing with
-  # `blank_zero: true` (a day's cells). Inputs show timesheet_decimal_hours
-  # only: entry stays decimal.
-  def timesheet_hours(value, blank_zero: false)
+  # over « 1h06 ». Zero reads « 0 » alone, or « 0 » over « 0h00 » with
+  # `zero_hhmm: true` (the top bar's tiles, which keep one shape), or nothing
+  # with `blank_zero: true` (a day's cells). Inputs show
+  # timesheet_decimal_hours only: entry stays decimal.
+  def timesheet_hours(value, blank_zero: false, zero_hhmm: false)
     return "" if blank_zero && value.to_f.zero?
 
     decimal = timesheet_decimal_hours(value)
-    return decimal if value.to_f.zero? || !timesheet_hhmm?
+    return decimal if (value.to_f.zero? && !zero_hhmm) || !timesheet_hhmm?
 
     safe_join([ decimal, tag.span(timesheet_hhmm(value), class: "ts-hhmm") ])
   end
@@ -70,17 +71,13 @@ module TimesheetsHelper
     format_count(value)
   end
 
-  # Hours and minutes, to the nearest minute: 1.1 → « 1 h 06 »,
-  # 0.25 → « 0 h 15 », -1.5 → « -1 h 30 » (an hours correction). The spaces
-  # are narrow no-break spaces (U+202F, French style), so a value never
-  # breaks over two lines in a narrow tile or cell.
-  HHMM_SPACE = "\u202F".freeze
-
+  # Hours and minutes, to the nearest minute, with no spaces: 1.1 → « 1h06 »,
+  # 0.25 → « 0h15 », -1.5 → « -1h30 » (an hours correction).
   def timesheet_hhmm(value)
     minutes = (value.to_f * 60).round
     sign = minutes.negative? ? "-" : ""
     hours, rest = minutes.abs.divmod(60)
-    [ "#{sign}#{hours}", "h", rest.to_s.rjust(2, "0") ].join(HHMM_SPACE)
+    "#{sign}#{hours}h#{rest.to_s.rjust(2, '0')}"
   end
 
   # Whether hours get their hh:mm line, once per request.
