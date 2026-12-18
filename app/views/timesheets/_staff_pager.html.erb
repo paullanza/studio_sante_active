@@ -1,0 +1,18 @@
+<%# « ‹ Précédent » and « Suivant › » on a timesheet opened from
+    « Feuilles de temps »: the staff members before and after it on the
+    period page, for the same period, and where it stands in the list.
+    Greyed out at the ends. Locals: neighbours (TimesheetsController
+    #load_neighbours), period. %>
+<nav class="staff-pager" aria-label="Feuilles de temps du personnel">
+  <% { previous: "‹ Précédent", next: "Suivant ›" }.each do |side, label| %>
+    <% if neighbours[side] %>
+      <%= link_to label, staff_timesheet_path(neighbours[side], periode: period.to_param),
+            class: "btn btn--secondary staff-pager__step", rel: (side == :previous ? "prev" : "next") %>
+    <% else %>
+      <span class="btn btn--secondary staff-pager__step is-disabled" aria-disabled="true"><%= label %></span>
+    <% end %>
+    <% if side == :previous && neighbours[:position] %>
+      <span class="staff-pager__position text-muted text-small numeric"><%= neighbours[:position] %> sur <%= neighbours[:count] %></span>
+    <% end %>
+  <% end %>
+</nav>

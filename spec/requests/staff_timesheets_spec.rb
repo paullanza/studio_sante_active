@@ -57,9 +57,10 @@ RSpec.describe "Feuilles de temps", type: :request do
         ])
         expect(rows.keys).to include(manager.full_name)
         expect(page.at_css("a:contains('Julie Tremblay')")["href"]).to eq(staff_timesheet_path(trainer, periode: "2027-01-03"))
+        expect(page.at_css("a:contains('#{manager.full_name}')")["href"]).to eq(staff_timesheet_path(manager, periode: "2027-01-03"))
       end
 
-      it "includes someone deactivated during the period, and leaves out the super admin (ADR 0003)" do
+      it "includes someone deactivated during the period, and leaves out the super admin" do
         trainer.update!(active: false)
         boss = create(:user, :super_admin)
 
@@ -101,16 +102,27 @@ RSpec.describe "Feuilles de temps", type: :request do
       expect(flash[:alert]).to eq("Non autorisé·e.")
     end
 
-    %i[admin super_admin].each do |role|
-      it "opens for a#{'n' if role == :admin} #{role} with the switches off, the super admin listed" do
-        boss = create(:user, :super_admin)
-        sign_in role == :admin ? create(:user, :admin) : boss
+    it "opens for an admin with the switches off, without the super admins" do
+      boss = create(:user, :super_admin)
+      trainer
+      sign_in create(:user, :admin)
 
-        get timesheets_path
+      get timesheets_path
 
-        expect(response).to have_http_status(:ok)
-        expect(rows.keys).to include(boss.full_name)
-      end
+      expect(response).to have_http_status(:ok)
+      expect(rows.keys).to include("Julie Tremblay")
+      expect(rows.keys).not_to include(boss.full_name)
+    end
+
+    it "lists a super admin only to themself" do
+      boss = create(:user, :super_admin)
+      other_boss = create(:user, :super_admin)
+      sign_in boss
+
+      get timesheets_path
+
+      expect(rows.keys).to include(boss.full_name)
+      expect(rows.keys).not_to include(other_boss.full_name)
     end
   end
 
@@ -220,6 +232,51 @@ RSpec.describe "Feuilles de temps", type: :request do
       get timesheet_path
 
       expect(page.at_css("#timesheet_log").text.strip).to be_empty
+    end
+  end
+
+  describe "« ‹ Précédent » / « Suivant › »" do
+    let!(:anne) { create(:user, first_name: "Anne", last_name: "Bégin") }
+    let!(:zoe) { create(:user, first_name: "Zoé", last_name: "Zed") }
+    let(:admin) { create(:user, :admin, first_name: "Marc", last_name: "Lavoie") }
+
+    def pager
+      nav = page.at_css("nav.staff-pager")
+      nav && { previous: nav.at_css("a[rel=prev]")&.[]("href"), next: nav.at_css("a[rel=next]")&.[]("href"),
+               position: nav.at_css(".staff-pager__position")&.text&.strip }
+    end
+
+    before { create(:user, :super_admin, first_name: "Boss", last_name: "Côté") }
+
+    it "goes through the period page's list, for the same period, greyed out at the ends" do
+      sign_in admin
+      # Bégin, Lavoie (the admin), Zed: the super admin isn't in the list.
+      get staff_timesheet_path(anne, periode: "2027-01-03")
+      expect(pager).to eq(previous: nil, next: staff_timesheet_path(admin, periode: "2027-01-03"), position: "1 sur 3")
+
+      get staff_timesheet_path(admin, periode: "2027-01-03")
+      expect(pager).to eq(previous: staff_timesheet_path(anne, periode: "2027-01-03"),
+                          next: staff_timesheet_path(zoe, periode: "2027-01-03"), position: "2 sur 3")
+
+      get staff_timesheet_path(zoe, periode: "2027-01-03")
+      expect(pager[:next]).to be_nil
+    end
+
+    it "shows for a manager once timesheet_transmission is on" do
+      switches_on
+      sign_in manager
+
+      get staff_timesheet_path(anne)
+
+      expect(pager[:next]).to be_present
+    end
+
+    it "isn't on my own « Feuille de temps »" do
+      sign_in admin
+
+      get timesheet_path
+
+      expect(pager).to be_nil
     end
   end
 end

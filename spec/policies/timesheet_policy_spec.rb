@@ -158,8 +158,11 @@ RSpec.describe TimesheetPolicy, type: :policy do
         end
       end
 
-      it "lets an admin see the super admin's timesheet" do
-        expect(described_class.new(user_for(:admin), own_timesheet(user_for(:super_admin)))).to permit_action(:show)
+      # Super admins are apart: nobody else sees their timesheets.
+      %i[admin super_admin].each do |role|
+        it "keeps a#{'n' if role == :admin} #{role} out of a super admin's timesheet" do
+          expect(described_class.new(user_for(role), own_timesheet(user_for(:super_admin)))).to forbid_actions(%i[show enter_hours])
+        end
       end
     end
 
@@ -180,7 +183,7 @@ RSpec.describe TimesheetPolicy, type: :policy do
         expect(policy).to forbid_action(:enter_hours)
       end
 
-      it "keeps a manager out of the super admin's timesheet (ADR 0003)" do
+      it "keeps a manager out of the super admin's timesheet" do
         expect(described_class.new(user_for(:manager), own_timesheet(user_for(:super_admin)))).to forbid_action(:show)
       end
 
@@ -228,8 +231,16 @@ RSpec.describe TimesheetPolicy, type: :policy do
       expect(resolve(manager)).to contain_exactly(employees, managers)
     end
 
-    it "gives admins and super admins everyone's, switches off" do
-      expect(resolve(create(:user, :admin))).to contain_exactly(employees, managers, bosses)
+    it "gives admins everyone's but the super admins', switches off" do
+      admin = create(:user, :admin)
+      admins = create(:timesheet, user: admin)
+
+      expect(resolve(admin)).to contain_exactly(employees, managers, admins)
+    end
+
+    it "gives a super admin everyone's and their own, but not another super admin's" do
+      create(:timesheet, user: create(:user, :super_admin))
+
       expect(resolve(boss)).to contain_exactly(employees, managers, bosses)
     end
   end

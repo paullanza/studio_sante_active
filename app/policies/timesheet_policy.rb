@@ -4,8 +4,9 @@
 #
 # - Everyone sees their own timesheet, behind the `timesheet` switch.
 # - Managers and above see everyone's (the period page and each timesheet),
-#   behind the `timesheet_transmission` switch. As on « Personnel »
-#   (ADR 0003), managers don't see the super admin's.
+#   behind the `timesheet_transmission` switch. Super admins are apart:
+#   nobody but the super admin themself sees a super admin's timesheet, on
+#   the period page or anywhere else.
 # - Entered hours and notes: the owner, and a manager on someone else's,
 #   while the timesheet is open (Timesheet#open?); admins and super admins on
 #   any timesheet, at any time. Computed hours are never typed.
@@ -56,15 +57,16 @@ class TimesheetPolicy < ApplicationPolicy
     admin_or_above?
   end
 
-  # The timesheets each role may see: their own, plus everyone's for those
-  # who see the period page (managers: all but the super admin's).
+  # The timesheets each role may see: their own, plus, for those who see the
+  # period page, everyone's but the super admins'.
   class Scope < ApplicationPolicy::Scope
     def resolve
       return scope.none unless user
-      return scope.all if admin_or_above?
-      return scope.where(user_id: user.id) unless TimesheetPolicy.new(user, Timesheet).index?
 
-      scope.where.not(user_id: User.super_admin.select(:id))
+      own = scope.where(user_id: user.id)
+      return own unless TimesheetPolicy.new(user, Timesheet).index?
+
+      scope.where.not(user_id: User.super_admin.select(:id)).or(own)
     end
   end
 
@@ -75,6 +77,6 @@ class TimesheetPolicy < ApplicationPolicy
   end
 
   def others_visible?
-    index? && (admin_or_above? || !record.user&.super_admin?)
+    index? && !record.user&.super_admin?
   end
 end

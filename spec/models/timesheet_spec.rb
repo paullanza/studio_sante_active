@@ -360,13 +360,31 @@ RSpec.describe Timesheet do
     end
 
     it "leaves out staff deactivated before the period, and accounts made after it" do
-      # Deactivated before User#deactivated_at existed.
-      long_gone = create(:user, :inactive).tap { |u| u.update_column(:deactivated_at, nil) }
       before_period = create(:user)
       travel_to(Time.zone.local(2026, 12, 19, 23, 0)) { before_period.update!(active: false) }
       newcomer = travel_to(Time.zone.local(2027, 1, 5, 9, 0)) { create(:user) }
 
-      expect(described_class.staff_in(period)).not_to include(long_gone, before_period, newcomer)
+      expect(described_class.staff_in(period)).not_to include(before_period, newcomer)
+    end
+
+    it "keeps listing an account deactivated with no date (before User#deactivated_at existed)" do
+      undated = create(:user, :inactive).tap { |u| u.update_column(:deactivated_at, nil) }
+
+      expect(described_class.staff_in(period)).to include(undated)
+      expect(described_class.staff_in(PayPeriod.new(Date.new(2027, 1, 3)))).to include(undated)
+    end
+  end
+
+  describe ".for_staff_in" do
+    it "gives the period's timesheets by last then first name, creating the missing ones" do
+      zoe = create(:user, first_name: "Zoé", last_name: "Bégin")
+      anne = create(:user, first_name: "Anne", last_name: "Bégin")
+      aaron = create(:user, first_name: "Aaron", last_name: "Zed")
+      described_class.for(aaron, period)
+
+      expect(described_class.for_staff_in(period).map(&:user)).to eq([ anne, zoe, aaron ])
+      expect(described_class.for_staff_in(period).count).to eq(3)
+      expect(described_class.where(starts_on: period.starts_on).count).to eq(3)
     end
 
     it "lists anyone with séances or consultations in the period, even if deactivated before it" do

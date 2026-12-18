@@ -187,15 +187,28 @@ class Timesheet < ApplicationRecord
   # séances or consultations in it, even if deactivated since. Someone
   # deactivated before the period, or whose account came after it, is left
   # out unless they have work in it. An account deactivated before
-  # User#deactivated_at existed has none and counts as inactive throughout.
+  # User#deactivated_at existed has no date, so it stays listed: nobody is
+  # dropped from a period on a guess.
   def self.staff_in(period)
     starts_at = period.starts_on.in_time_zone
     ends_at = period.ends_on.in_time_zone.end_of_day
+    users = User.arel_table
     active_then = User.where(created_at: ..ends_at)
-                      .where(User.arel_table[:active].eq(true).or(User.arel_table[:deactivated_at].gteq(starts_at)))
+                      .where(users[:active].eq(true).or(users[:deactivated_at].eq(nil)).or(users[:deactivated_at].gteq(starts_at)))
     with_work = User.where(id: Session.in_period(period).select(:user_id))
                     .or(User.where(id: Consultation.in_period(period).select(:user_id)))
     active_then.or(with_work)
+  end
+
+  # The period's timesheets (Timesheet.staff_in), created for those who have
+  # none yet, in the period page's order: by last name, then first name.
+  def self.for_staff_in(period)
+    staff_ids = staff_in(period).pluck(:id)
+    now = Time.current
+    rows = staff_ids.map { |id| { user_id: id, starts_on: period.starts_on, created_at: now, updated_at: now } }
+    insert_all(rows, unique_by: %i[user_id starts_on]) if rows.any?
+    where(starts_on: period.starts_on, user_id: staff_ids).joins(:user)
+      .order(User.arel_table[:last_name], User.arel_table[:first_name], User.arel_table[:id])
   end
 
   # The staff member's timesheet for the period, created on first use.

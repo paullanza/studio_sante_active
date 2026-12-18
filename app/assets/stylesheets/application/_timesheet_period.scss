@@ -20,7 +20,7 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 160px;
+  min-width: 130px;
   background: var(--bg);
   text-align: left;
 }
@@ -49,6 +49,12 @@
 // Week 1's row has no rule under it, so each staff member reads as one block.
 .timesheet-period__staff tr:first-child td {
   border-bottom-color: transparent;
+}
+
+@media (min-width: 768px) {
+  .timesheet-period__name {
+    min-width: 160px;
+  }
 }
 
 .timesheet-period__staff:hover {
@@ -111,4 +117,30 @@
   .timesheet-log__meta {
     flex-shrink: 0;
   }
+}
+
+// ---------------------------------------------------------------------
+// « ‹ Précédent » / « Suivant › » (timesheets/_staff_pager) on a timesheet
+// opened from the period page: one row, the position between the buttons.
+// ---------------------------------------------------------------------
+.staff-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.staff-pager__step {
+  flex: 1;
+  max-width: 180px;
+  justify-content: center;
+}
+
+.staff-pager__step.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.staff-pager__position {
+  white-space: nowrap;
 }

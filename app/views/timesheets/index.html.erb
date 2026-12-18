@@ -2,7 +2,7 @@
     every staff member of a pay period (Timesheet.staff_in) the viewer may
     see, two rows each (week 1 and week 2) with the hours by pay category
     and the total. Each name opens that staff member's timesheet for the
-    period. Scrolls sideways on a phone with the names fixed. %>
+    period, from which « ‹ Précédent » / « Suivant › » follow this list. Scrolls sideways on a phone with the names fixed. %>
 <% content_for :nav_section, "plus" %>
 <% content_for :title, "Feuilles de temps" %>
 <% content_for :page_wide, true %>
@@ -47,7 +47,7 @@
               <tr>
                 <% if week.number == 1 %>
                   <th scope="rowgroup" rowspan="2" class="timesheet-period__name">
-                    <%= link_to timesheet.user.full_name, timesheet_page_path(timesheet) %>
+                    <%= link_to timesheet.user.full_name, staff_timesheet_path(timesheet.user_id, periode: @period.to_param) %>
                     <span class="timesheet-period__sub"><%= timesheet.user.translated_role %><%= " · inactif·ve" unless timesheet.user.active? %></span>
                   </th>
                 <% end %>

@@ -186,6 +186,8 @@ RSpec.describe "Role-based access", type: :request do
         "W8 GET /feuilles-de-temps (switches off)" => [ADMINS, -> { get timesheets_path }],
         "W8 GET /feuilles-de-temps (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { get timesheets_path } }],
         "W9 GET /feuilles-de-temps/personnel/:user_id (switches off)" => [ADMINS, -> { get staff_timesheet_path(other_employee) }],
+        # Super admins are apart: nobody else opens their timesheet.
+        "W10 GET a super admin's timesheet (transmission on)" => [[], -> { with_switches(:timesheet, :timesheet_transmission) { get staff_timesheet_path(create(:user, :super_admin)) } }],
         "W9 GET /feuilles-de-temps/personnel/:user_id (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { get staff_timesheet_path(other_employee) } }],
         "P1 GET /mot-de-passe-oublie"        => [ALL, -> { get password_help_path }],
         "P2 GET /profil"                     => [ALL, -> { get profile_path }],

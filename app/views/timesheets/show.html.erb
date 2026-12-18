@@ -1,6 +1,7 @@
 <%# « Feuille de temps »: a staff member's timesheet for one pay period, the
-    signed-in one's or, from « Feuilles de temps », someone else's (with a
-    link back to the period page). Every total is in the top bar; under it
+    signed-in one's or, from « Feuilles de temps », anyone's (with a link
+    back to the period page, and « ‹ Précédent » / « Suivant › » through
+    its list). Every total is in the top bar; under it
     the 14 days in one sheet, a labelled band per week, then the log of
     changes others made. See docs/ui.md « Feuille de temps ». %>
 <% own = @timesheet.user_id == current_user.id %>
@@ -15,7 +16,7 @@
 <div class="timesheet-page">
   <header class="timesheet-header">
     <div>
-      <% if !own && policy(Timesheet).index? %>
+      <% if @neighbours[:shown] %>
         <p class="text-small"><%= link_to "‹ Feuilles de temps", timesheets_path(periode: period.to_param) %></p>
       <% end %>
       <p class="eyebrow">Feuille de temps</p>
@@ -23,8 +24,12 @@
     </div>
 
     <%= render "timesheets/period_picker", period: period, periods: @periods,
-          path: ->(p) { p ? timesheet_page_path(@timesheet, p) : (own ? timesheet_path : staff_timesheet_path(@timesheet.user_id)) } %>
+          path: ->(p) { own && !@neighbours[:shown] ? timesheet_path(periode: p&.to_param) : staff_timesheet_path(@timesheet.user_id, periode: p&.to_param) } %>
   </header>
+
+  <% if @neighbours[:shown] %>
+    <%= render "timesheets/staff_pager", neighbours: @neighbours, period: period %>
+  <% end %>
 
   <%= render "timesheets/totals", timesheet: @timesheet, weeks: weeks %>
   <%= render "timesheets/sheet", timesheet: @timesheet, weeks: weeks, admin: admin %>
