@@ -212,7 +212,7 @@ Server-rendered links with a `?tab=` param:
 
 `.until-tablet` shows only below 768 px and `.from-tablet` only from 768 px: when a page needs both, render the cards with one and the table with the other.
 
-Counts edited in bulk (Allocations) use `.cell-input`: a compact 64 px number box with a green border, gold when focused or changed (`.is-changed`), red with `.cell-input--invalid`. A `.suggest` pill next to it is a hint the user clicks to fill the box. The pay category is the same box as a select (`.cell-input--select`, blank « À définir »), under the counts in the queue and on a line's second row under the name in « Mode correction »; read-only, that row shows the category's name. See `allocations/_count_input`, `allocations/_category_select` and `application/_allocations.scss`.
+Counts edited in bulk (Allocations) use `.cell-input` (séances step by 0.5, absences by 1): a compact 64 px number box with a green border, gold when focused or changed (`.is-changed`), red with `.cell-input--invalid`. A `.suggest` pill next to it is a hint the user clicks to fill the box. The pay category is the same box as a select (`.cell-input--select`, blank « À définir »), under the counts in the queue and on a line's second row under the name in « Mode correction »; read-only, that row shows the category's name. See `allocations/_count_input`, `allocations/_category_select` and `application/_allocations.scss`.
 
 ### Search pages and client cards
 
@@ -355,7 +355,7 @@ Forms must not look like Bootstrap: no label stacked above an outlined box, no s
   <%= f.field :note, label: "Note", as: :textarea, field_class: "form-grid__wide" %>
   <%= f.code :signup_code_token, label: "Code reçu de votre gestionnaire", length: 8 %>
   <%= f.check :remember_me, label: "Se souvenir de moi" %>
-  <%= f.segmented :duration, [ [ "1 h", 1.0 ], [ "30 min", 0.5 ] ], label: "Durée" %>
+  <%= f.segmented :duration, [ [ "1 h", "1.0" ], [ "30 min", "0.5" ] ], label: "Durée" %>
   <%= f.submit "Enregistrer" %>
 <% end %>
 ```
@@ -366,7 +366,7 @@ A field is a filled tile (`.field__box`, `--surface-2`, no outline) holding its 
 - `code(attr, label:, length:, hint:, autofocus:)`: a fixed-length code typed into one cell per character, split in two halves. `code_input_controller.js` moves between cells, takes a paste, uppercases, and joins the cells into a hidden input, the only one that submits.
 - `check(attr, label:)`: a checkbox inside its label.
 - `select_field(attr, choices, label:, hint:, field_class:, include_blank:)`: a `<select>` in the same tile; `choices` is `[[label, value], …]`.
-- `segmented(attr, choices, label:)`: radio buttons as a toggle in a `<fieldset>`; `choices` is `[[label, value], …]`. The option matching the current value is checked; the checked option uses `--brand`.
+- `segmented(attr, choices, label:)`: radio buttons as a toggle in a `<fieldset>`; `choices` is `[[label, value], …]`, or `[label, value, html]` with attributes for the option's `<label>`. The option matching the current value is checked; the checked option uses `--brand`. An option with `hidden: true` is also disabled and never checked. « Durée » offers « 1 h » and « 30 min », or « 1 h 30 » alone on a 90-minute service (GLOSSARY.md « Séance »): the edit card renders only those (`seance_duration_choices`); Saisir renders all three and `seance_duration_controller.js` swaps them when the service changes (`booking_duration_choices`).
 - `submit(label, variant: :primary, block: false)`: a `<button type="submit">` with `.btn--{variant}` (`:primary`, `:secondary`, `:ghost`, `:danger`).
 - `base_errors`: errors on `:base` as a `.flash--alert` list above the fields.
 - `cell(attr, label:, **input_options)`: a bare input filling a table cell (`.grid-cell`, in `_fields.scss`), for a grid of values such as « Feuille de temps »'s entered hours. No tile: `label` becomes its `aria-label`, and an error adds `.grid-cell--invalid`, `aria-invalid` and the message as its `title`; show the message in the flash too.

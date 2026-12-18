@@ -239,6 +239,13 @@ RSpec.describe Session, type: :model do
       expect(session).not_to be_valid
       expect(session.errors[:duration]).to include("doit être 1 h ou 30 min")
     end
+
+    it "refuses 1 h 30 on a service that isn't a 90-minute one" do
+      session = build_session(duration: 1.5)
+
+      expect(session).not_to be_valid
+      expect(session.errors[:duration]).to include("doit être 1 h ou 30 min")
+    end
   end
 
   describe "status and ordering scopes" do
@@ -326,7 +333,7 @@ RSpec.describe Session, type: :model do
     it "#duration_display names full and half hours" do
       expect(build_session(duration: 1.0).duration_display).to eq("1 heure")
       expect(build_session(duration: 0.5).duration_display).to eq("Demi-heure")
-      expect(build_session(duration: 1.5).duration_display).to eq("1.5 h")
+      expect(build_session(duration: 1.5).duration_display).to eq("1 h 30")
     end
 
     it "#presence_label and #presence_badge_variant reflect presence and type" do
@@ -591,6 +598,57 @@ RSpec.describe Session, type: :model do
 
       expect(first.semi_prive_partners).to eq(others)
       expect(create(:session).semi_prive_partners).to eq([])
+    end
+  end
+
+  describe "90-minute services" do
+    let(:ninety_definition) { create(:service_definition, paid_sessions: 1.5, free_sessions: 0) }
+    let(:ninety_service)    { create(:fliip_service, service_definition: ninety_definition) }
+
+    def build_ninety(**attrs)
+      build(:session, fliip_service: ninety_service, fliip_user: ninety_service.fliip_user, user: staff, **attrs)
+    end
+
+    it "allows only 1 h 30 and defaults to it" do
+      session = build_ninety(duration: nil)
+
+      expect(session).to be_ninety_minutes
+      expect(session.allowed_durations).to eq([ 1.5 ])
+      expect(session.default_duration).to eq(1.5)
+      expect(session).to be_valid
+      expect(session.duration).to eq(1.5)
+    end
+
+    it "refuses 1 h and 30 min" do
+      [ 1.0, 0.5 ].each do |duration|
+        session = build_ninety(duration: duration)
+
+        expect(session).not_to be_valid
+        expect(session.errors[:duration]).to include("doit être 1 h 30 pour ce service")
+      end
+    end
+
+    it "uses 1.5 of the allocation" do
+      create(:session, fliip_service: ninety_service, fliip_user: ninety_service.fliip_user, duration: 1.5, present: true)
+
+      expect(ninety_service.reload.paid_used_total).to eq(1.5)
+      expect(ninety_service.remaining_paid_sessions).to eq(0)
+    end
+
+    it "checks the duration again when it changes on edit" do
+      session = create(:session, fliip_service: ninety_service, fliip_user: ninety_service.fliip_user, duration: 1.5)
+
+      session.duration = 1.0
+      expect(session).not_to be_valid
+      expect(session.errors[:duration]).to include("doit être 1 h 30 pour ce service")
+    end
+
+    it "lets an older séance save other edits after its allocation changed" do
+      session = create(:session, fliip_service: service, duration: 1.0)
+      definition.update!(paid_sessions: 2.5)
+
+      session.reload.note = "Note"
+      expect(session).to be_valid
     end
   end
 end

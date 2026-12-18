@@ -132,3 +132,5 @@ load Rails.root.join("db/seeds/timesheet_entries.rb") if Rails.env.development?
 # Unconfirmed séances, a semi-privé and consultations in the current pay
 # period, for « Confirmations ».
 load Rails.root.join("db/seeds/confirmations.rb") if Rails.env.development?
+# A client on allocation 1690 (90-minute séances), and a 1 h 30 séance on c@c.c's timesheet.
+load Rails.root.join("db/seeds/ninety_minutes.rb") if Rails.env.development?

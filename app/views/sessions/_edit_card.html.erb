@@ -69,7 +69,7 @@
           <%= f.field :time, label: "Heure", as: :time, required: true, step: 1800,
                 value: params.dig(:session, :time).presence || session.occurred_at&.strftime("%H:%M") %>
           <%= f.segmented :present, [ [ "Présent·e", "1" ], [ "Absent·e", "0" ] ], label: "Présence" %>
-          <%= f.segmented :duration, [ [ "1 h", "1.0" ], [ "30 min", "0.5" ] ], label: "Durée" %>
+          <%= f.segmented :duration, seance_duration_choices(session), label: "Durée" %>
         </div>
         <div class="form-grid seance-edit__more<%= " seance-edit__more--single" if staff.empty? %>">
           <% if staff.any? %>
