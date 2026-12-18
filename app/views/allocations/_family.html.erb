@@ -16,7 +16,7 @@
         <span class="alloc-line__num"><%= render "count_input", definition: definition, attribute: :free_sessions, label: "Absences, #{name}" %></span>
         <span class="alloc-line__category"><%= render "category_select", definition: definition, label: "Catégorie de paie, #{name}" %></span>
       <% else %>
-        <span class="alloc-line__num numeric"><%= definition.paid_sessions %></span>
+        <span class="alloc-line__num numeric"><%= format_count(definition.paid_sessions) %></span>
         <span class="alloc-line__num numeric"><%= definition.free_sessions %></span>
         <span class="alloc-line__category text-muted text-small"><%= definition.pay_category_label %></span>
       <% end %>

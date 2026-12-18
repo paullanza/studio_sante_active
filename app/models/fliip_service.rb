@@ -293,6 +293,12 @@ class FliipService < ApplicationRecord
     service_definition&.semi_prive? || false
   end
 
+  # A 90-minute service: its séances last 1 h 30, and only that
+  # (ServiceDefinition#ninety_minutes?).
+  def ninety_minutes?
+    service_definition&.ninety_minutes? || false
+  end
+
   def time_range_label
     return "—" if start_date.blank? || expire_date.blank?
     "#{start_date.strftime('%d/%m/%Y')} – #{expire_date.strftime('%d/%m/%Y')}"

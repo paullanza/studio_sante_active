@@ -57,8 +57,8 @@ module BookingPage
     @client = client_id.present? ? FliipUser.find_by(id: client_id) : nil
     @services = @client ? @client.fliip_services.includes(:service_definition).order(Arel.sql("expire_date DESC NULLS LAST")).to_a : []
     @bookable = @services.reject(&:booking_blocked?)
-    @session ||= Session.new(fliip_user: @client, fliip_service_id: chosen_service_id(service_id), duration: 1.0, present: true,
-                             user: chosen_trainer)
+    @session ||= Session.new(fliip_user: @client, fliip_service_id: chosen_service_id(service_id), present: true,
+                             user: chosen_trainer).tap { |seance| seance.duration = seance.default_duration }
     @trainer = @session.user || current_user
     prepare_semi_prive_rows
     @recent_sessions = latest_sessions_of(@trainer)

@@ -39,6 +39,25 @@ module SessionsHelper
     tag.span(label, class: "text-muted")
   end
 
+  # The « Durée » choices, [label, value].
+  STANDARD_DURATION_CHOICES = [ [ "1 h", "1.0" ], [ "30 min", "0.5" ] ].freeze
+  NINETY_MINUTES_CHOICE = [ "1 h 30", "1.5" ].freeze
+
+  # A séance's edit card: only the durations its service allows
+  # (Session#allowed_durations).
+  def seance_duration_choices(session)
+    session.ninety_minutes? ? [ NINETY_MINUTES_CHOICE ] : STANDARD_DURATION_CHOICES
+  end
+
+  # Saisir: all three durations, those the chosen service doesn't allow hidden
+  # and disabled. seance_duration_controller.js swaps them when another
+  # service is chosen.
+  def booking_duration_choices(session)
+    ninety = session.ninety_minutes?
+    STANDARD_DURATION_CHOICES.map { |text, value| [ text, value, duration_option_html(false, ninety) ] } +
+      [ [ *NINETY_MINUTES_CHOICE, duration_option_html(true, ninety) ] ]
+  end
+
   SUBMIT_LABELS = { moins24: "Enregistrer : -24h, séance déduite" }.freeze
 
   # What the booking form shows above its button for the chosen service,
@@ -52,7 +71,7 @@ module SessionsHelper
     service = session.fliip_service
     return { outcome: nil, duration: 1.0, absences_after: nil, none_left: false, submit_label: "Enregistrer la séance" } unless service
 
-    duration = Session::DURATIONS.include?(session.duration.to_f) ? session.duration.to_f : 1.0
+    duration = session.allowed_durations.include?(session.duration.to_f) ? session.duration.to_f : session.default_duration
     free_left, paid_left = seance_left(session, editing:)
     outcome =
       if session.present then :chargee
@@ -70,6 +89,10 @@ module SessionsHelper
       none_left: !service.allocation_to_define? && needed_left < duration,
       submit_label: SUBMIT_LABELS.fetch(outcome, editing ? "Enregistrer" : "Enregistrer la séance")
     }
+  end
+
+  def duration_option_html(ninety_option, ninety_service)
+    { hidden: ninety_option != ninety_service, data: { seance_duration_target: "option", ninety_minutes: ninety_option } }
   end
 
   SEMI_PRIVE_SUBMIT_LABEL = "Enregistrer le semi-privé".freeze

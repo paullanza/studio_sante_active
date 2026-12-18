@@ -70,6 +70,14 @@ RSpec.describe Timesheet do
       expect(hours.total).to eq(3.0)
     end
 
+    it "counts a 90-minute séance as 1 h 30" do
+      definition = create(:service_definition, :ninety_minutes)
+      ninety = create(:fliip_service, service_definition: definition, service_id: definition.service_id)
+      seance(ninety, Time.zone.local(2026, 12, 21, 9, 0), duration: 1.5)
+
+      expect(day(Date.new(2026, 12, 21)).hours[:speciaux_present]).to eq(1.5)
+    end
+
     it "counts absences and -24h both as Absent" do
       absence = seance(semi, Time.zone.local(2026, 12, 22, 9, 0), present: false)
       moins24 = seance(semi, Time.zone.local(2026, 12, 22, 10, 0), duration: 0.5)
