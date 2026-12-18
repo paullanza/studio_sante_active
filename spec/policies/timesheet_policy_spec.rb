@@ -69,6 +69,59 @@ RSpec.describe TimesheetPolicy, type: :policy do
     end
   end
 
+  describe "entered hours" do
+    # Inside the first kept period: 20 Dec 2026 – 2 Jan 2027.
+    before { travel_to Time.zone.local(2026, 12, 23, 12, 0) }
+
+    context "with the timesheet switch on" do
+      before { FeatureSwitch.turn_on!(:timesheet) }
+
+      %i[employee manager admin super_admin].each do |role|
+        it "lets a#{'n' if %i[employee admin].include?(role)} #{role} enter hours on their own timesheet, up to today" do
+          user = user_for(role)
+          policy = described_class.new(user, own_timesheet(user))
+
+          expect(policy).to permit_action(:enter_hours)
+          expect(policy.enter_hours_on?(Date.new(2026, 12, 23))).to be(true)
+          expect(policy.enter_hours_on?(Date.new(2026, 12, 24))).to be(false)
+        end
+
+        it "keeps a#{'n' if %i[employee admin].include?(role)} #{role} from entering hours on someone else's" do
+          policy = described_class.new(user_for(role), own_timesheet(create(:user)))
+
+          expect(policy).to forbid_action(:enter_hours)
+          expect(policy.enter_hours_on?(Date.new(2026, 12, 21))).to be(false)
+        end
+      end
+
+      it "locks the timesheet at the end of the Sunday after the period" do
+        user = user_for(:employee)
+
+        travel_to Time.zone.local(2027, 1, 3, 23, 59)
+        expect(described_class.new(user, own_timesheet(user))).to permit_action(:enter_hours)
+
+        travel_to Time.zone.local(2027, 1, 4, 0, 0)
+        expect(described_class.new(user, own_timesheet(user))).to forbid_action(:enter_hours)
+      end
+    end
+
+    context "with the timesheet switch off" do
+      it "refuses an employee and a manager" do
+        %i[employee manager].each do |role|
+          user = user_for(role)
+
+          expect(described_class.new(user, own_timesheet(user))).to forbid_action(:enter_hours)
+        end
+      end
+
+      it "still lets an admin enter hours on their own timesheet" do
+        user = user_for(:admin)
+
+        expect(described_class.new(user, own_timesheet(user))).to permit_action(:enter_hours)
+      end
+    end
+  end
+
   describe "Scope" do
     it "gives every role only their own timesheets" do
       mine = create(:user, :manager)

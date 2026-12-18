@@ -127,3 +127,5 @@ load Rails.root.join("db/seeds/semi_prive.rb") if Rails.env.development?
 # Feature switches on, and séances for « Feuille de temps ». Never in
 # production: Paul turns each switch on there from the console.
 load Rails.root.join("db/seeds/timesheet.rb") if Rails.env.development?
+# Entered hours on c@c.c's « Feuille de temps », for the days that have happened.
+load Rails.root.join("db/seeds/timesheet_entries.rb") if Rails.env.development?

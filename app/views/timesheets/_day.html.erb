@@ -1,7 +1,8 @@
 <%# One day of the sheet, in its own <tbody>. With séances or consultations
     its date is a button that shows the row under it, one line per séance or
     consultation (a semi-privé group is one line listing its clients), in
-    time order. Locals: day (Timesheet::Day), admin. %>
+    time order. Its entered cells take hours (timesheets/_entry_cell).
+    Locals: timesheet, day (Timesheet::Day), admin. %>
 <% detail_id = "jour-#{day.date.iso8601}" %>
 <tbody class="<%= class_names("ts__day", "is-weekend" => day.date.sunday? || day.date.saturday?) %>"
        <%= tag.attributes(data: { controller: ("disclosure" if day.items?) }) %>>
@@ -18,10 +19,14 @@
         <span class="ts__plain"><span class="ts__weekday"><%= timesheet_weekday(day.date) %></span> <%= timesheet_short_date(day.date) %></span>
       <% end %>
     </th>
-    <% Timesheet::COLUMNS.each do |column| %>
+    <% editable = policy(timesheet).enter_hours_on?(day.date) %>
+    <% Timesheet::ENTERED_COLUMNS.each do |column| %>
+      <%= render "timesheets/entry_cell", timesheet: timesheet, date: day.date, column: column, hours: day.hours[column], editable: editable %>
+    <% end %>
+    <% Timesheet::COMPUTED_COLUMNS.each do |column| %>
       <td><%= timesheet_hours(day.hours[column], blank_zero: true) %></td>
     <% end %>
-    <td class="ts__total"><%= timesheet_hours(day.hours.total) %></td>
+    <td class="ts__total" id="<%= timesheet_day_total_id(day.date) %>"><%= timesheet_hours(day.hours.total) %></td>
     <td class="ts__notes"></td>
   </tr>
   <% if day.items? %>

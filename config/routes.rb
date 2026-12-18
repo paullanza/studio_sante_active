@@ -179,6 +179,8 @@ Rails.application.routes.draw do
   # one by default). Behind the `timesheet` feature switch (TimesheetPolicy).
   # =====================================================================
   get "feuille-de-temps", to: "timesheets#show", as: :timesheet
+  # One day's entered hours in one column, saved in place (TimesheetEntriesController).
+  patch "feuilles-de-temps/:timesheet_id/heures", to: "timesheet_entries#update", as: :timesheet_entries
 
   # Mes services: the services the signed-in staff member works on.
   get "mes-services", to: "my_services#index", as: :my_services

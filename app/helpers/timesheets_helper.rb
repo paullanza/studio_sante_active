@@ -30,6 +30,26 @@ module TimesheetsHelper
     "services_speciaux" => "Spéciaux"
   }.freeze
 
+  # The entered columns' names, for a cell's label and its errors.
+  TIMESHEET_ENTERED_LABELS = { admin: "Admin", ceg: "CEG", comptoir: "Comptoir", dossiers: "Dossiers" }.freeze
+
+  # Ids the Turbo Streams of TimesheetEntriesController replace: an entered
+  # cell, and a day's total.
+  def timesheet_cell_id(date, column)
+    "ts-cell-#{date.iso8601}-#{column}"
+  end
+
+  def timesheet_day_total_id(date)
+    "ts-total-#{date.iso8601}"
+  end
+
+  # « Admin, lun. 21/12 »: an entered cell's label for screen readers, and
+  # what a refused value's message starts with.
+  def timesheet_cell_label(column, date)
+    name = TIMESHEET_ENTERED_LABELS.fetch(column.to_s.to_sym, "Heures")
+    date ? "#{name}, #{timesheet_weekday(date)} #{timesheet_short_date(date)}" : name
+  end
+
   # Hours French style: 1.5 → « 1,5 », 2.0 → « 2 », 0.25 → « 0,25 ».
   # Zero reads « 0 », or nothing with `blank_zero: true` (a day's cells).
   def timesheet_hours(value, blank_zero: false)

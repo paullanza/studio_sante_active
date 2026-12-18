@@ -50,5 +50,5 @@
   </header>
 
   <%= render "timesheets/totals", timesheet: @timesheet, weeks: weeks %>
-  <%= render "timesheets/sheet", weeks: weeks, admin: admin %>
+  <%= render "timesheets/sheet", timesheet: @timesheet, weeks: weeks, admin: admin %>
 </div>
