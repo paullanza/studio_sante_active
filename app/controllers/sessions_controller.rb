@@ -115,10 +115,13 @@ class SessionsController < ApplicationController
   private
 
   # A semi-privé service: the chosen client and the other clients' rows are
-  # saved as one group, all or nothing (SemiPriveGroup). On failure each row
-  # shows its own séance's errors, and the group's errors show above them.
+  # saved as one group, all or nothing (SemiPriveGroup), each client's séance
+  # with that client's own note. On failure each row shows its own séance's
+  # errors, and the group's errors show above them.
   def create_semi_prive_group
-    clients = [ { fliip_user_id: @session.fliip_user_id, fliip_service_id: @session.fliip_service_id }, *semi_prive_member_params ]
+    first_note = params.dig(:semi_prive, :first_note).to_s
+    clients = [ { fliip_user_id: @session.fliip_user_id, fliip_service_id: @session.fliip_service_id, note: first_note },
+                *semi_prive_member_params ]
     group = SemiPriveGroup.build_from(@session, clients)
 
     if @session.user.present? && group.save
@@ -139,11 +142,11 @@ class SessionsController < ApplicationController
 
   # The other clients' rows on Saisir; rows with no client chosen are left out.
   def semi_prive_member_params
-    members = params.fetch(:semi_prive, {}).permit(members: %i[fliip_user_id fliip_service_id]).fetch(:members, {})
+    members = params.fetch(:semi_prive, {}).permit(members: %i[fliip_user_id fliip_service_id note]).fetch(:members, {})
     members.values.filter_map do |member|
       next if member[:fliip_user_id].blank?
 
-      { fliip_user_id: member[:fliip_user_id].to_i, fliip_service_id: member[:fliip_service_id].presence&.to_i }
+      { fliip_user_id: member[:fliip_user_id].to_i, fliip_service_id: member[:fliip_service_id].presence&.to_i, note: member[:note].to_s }
     end
   end
 

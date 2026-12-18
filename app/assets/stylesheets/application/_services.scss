@@ -420,6 +420,11 @@
   list-style: none;
 }
 
+.seance-edit__partner-note {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 .seance-edit__group-actions {
   display: flex;
   flex-wrap: wrap;

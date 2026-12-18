@@ -3,7 +3,8 @@
     back (seance_outcome_preview editing: true), and making a present séance
     absent asks « Confirmer l'absence » first, as on Saisir. SessionsController
     answers « Enregistrer » and « Supprimer » with Turbo Streams.
-    A séance in a semi-privé names the group's other clients: its trainer,
+    A séance in a semi-privé names the group's other clients, with their
+    notes (read only: each note is edited on its own séance): its trainer,
     time, duration and presence are saved on all of them (Session#save_with_group),
     and the card offers « Retirer du groupe » (3 or 4 clients) and
     « Supprimer le groupe ».
@@ -36,7 +37,10 @@
         <p class="seance-edit__group-title"><span class="badge badge--neutral">Semi-privé</span> avec</p>
         <ul class="seance-edit__partners">
           <% partners.each do |partner| %>
-            <li><strong><%= partner.fliip_user&.full_name.presence || "—" %></strong> <span class="text-muted text-small">· <%= partner.fliip_service&.service_name.presence || "Service" %></span></li>
+            <li>
+              <strong><%= partner.fliip_user&.full_name.presence || "—" %></strong> <span class="text-muted text-small">· <%= partner.fliip_service&.service_name.presence || "Service" %></span>
+              <% if partner.note.present? %><span class="seance-edit__partner-note text-small"><span class="seance-card__note-label">Note :</span> <%= partner.note %></span><% end %>
+            </li>
           <% end %>
         </ul>
         <p class="text-muted text-small">L'heure, la durée, la présence<%= " et l'entraîneur·e" if staff.any? %> changent pour les <%= partners.size + 1 %> séances du groupe. Chaque séance garde son résultat selon son propre service.</p>

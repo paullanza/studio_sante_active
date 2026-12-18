@@ -149,12 +149,17 @@ RSpec.describe "Sessions", type: :request do
     let(:semi_prive) { create(:service_definition, :semi_prive, paid_sessions: 10, free_sessions: 1) }
     let(:services)   { create_list(:fliip_service, 3, service_definition: semi_prive) }
 
-    def group_params(members, **overrides)
+    def group_params(members, notes: [], **overrides)
       first = services.first
       {
         session: { fliip_user_id: first.fliip_user_id, fliip_service_id: first.id, date: Date.current.iso8601,
-                   time: "10:00", present: "1", duration: "0.5", note: "Groupe" }.merge(overrides),
-        semi_prive: { members: members.each_with_index.to_h { |service, i| [ (i + 1).to_s, { fliip_user_id: service.fliip_user_id, fliip_service_id: service.id } ] } }
+                   time: "10:00", present: "1", duration: "0.5" }.merge(overrides),
+        semi_prive: {
+          first_note: notes.first.to_s,
+          members: members.each_with_index.to_h do |service, i|
+            [ (i + 1).to_s, { fliip_user_id: service.fliip_user_id, fliip_service_id: service.id, note: notes[i + 1].to_s } ]
+          end
+        }
       }
     end
 
@@ -172,6 +177,23 @@ RSpec.describe "Sessions", type: :request do
         .to eq([ [ employee.id, Time.zone.local(Date.current.year, Date.current.month, Date.current.day, 10, 0), 0.5, true ] ])
       expect(response).to redirect_to(new_seance_path)
       expect(flash[:notice]).to eq("Semi-privé enregistré : 3 séances.")
+    end
+
+    it "saves each client's own note on their séance" do
+      post sessions_path, params: group_params(services.drop(1), notes: [ "Genou", "", "Arrivée en retard" ])
+
+      expect(SemiPriveGroup.last.sessions.to_h { |s| [ s.fliip_service_id, s.note ] })
+        .to eq(services.first.id => "Genou", services.second.id => nil, services.third.id => "Arrivée en retard")
+    end
+
+    it "keeps each client's note when the save fails" do
+      create(:service_usage_adjustment, fliip_service: services.third, kind: :paid_used, amount: 10)
+
+      post sessions_path, params: group_params(services.drop(1), notes: [ "Genou", "Épaule", "Dos" ])
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("textarea[name='semi_prive[first_note]']").text.strip).to eq("Genou")
+      expect(page.at_css("textarea[name='semi_prive[members][2][note]']").text.strip).to eq("Dos")
     end
 
     it "chooses each séance's outcome from its own service when the group is absent" do
@@ -577,11 +599,13 @@ RSpec.describe "Sessions", type: :request do
       { session: { note: "", present: "1", duration: "1.0", date: when_at.to_date.iso8601, time: "10:00" }.merge(overrides) }
     end
 
-    it "shows the group and its other clients on the edit card" do
+    it "shows the group, its other clients and their notes on the edit card" do
+      partners.first.update_columns(note: "Genou fragile")
       sign_in employee
       get edit_session_path(edited), headers: { "Turbo-Frame" => "session_#{edited.id}" }
 
       card = Nokogiri::HTML(response.body)
+      expect(card.at_css(".seance-edit__partners li .seance-edit__partner-note").text).to include("Genou fragile")
       expect(card.css(".seance-edit__partners li").map { |li| li.at_css("strong").text })
         .to eq(partners.map { |s| s.fliip_user.full_name })
       expect(card.at_css(%(form[action="#{group_session_path(edited)}"]))).to be_present
