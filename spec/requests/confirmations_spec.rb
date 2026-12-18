@@ -106,6 +106,17 @@ RSpec.describe "Confirmations", type: :request do
       expect(row).to include(group.sessions.second.fliip_user.full_name)
     end
 
+    it "finds a client by name without accents" do
+      seance = seance_at(Time.zone.local(2026, 11, 23, 9, 0))
+      seance.fliip_user.update_columns(user_firstname: "Hélène", user_lastname: "Gagnon")
+      seance_at(Time.zone.local(2026, 11, 23, 10, 0), fliip_service: create(:fliip_service))
+      sign_in admin
+
+      get confirmations_path(q: "helene")
+
+      expect(listed(:session_ids)).to eq([ seance.id ])
+    end
+
     it "numbers each séance in its service" do
       seance_at(Time.zone.local(2026, 11, 10, 9, 0)).update_columns(confirmed: true)
       listed = seance_at(Time.zone.local(2026, 11, 23, 9, 0))

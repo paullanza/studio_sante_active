@@ -19,7 +19,8 @@ class Session < ApplicationRecord
     },
     using: {
       tsearch: { prefix: true, normalization: 2 }
-    }
+    },
+    ignoring: :accents
 
   # -----------------------------------------
   # Associations

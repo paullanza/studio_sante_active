@@ -611,6 +611,22 @@ RSpec.describe "Sessions", type: :request do
       expect(card.at_css(%(form[action="#{group_session_path(edited)}"]))).to be_present
     end
 
+    it "warns on the edit card that the change reaches every client of the group" do
+      sign_in employee
+      get edit_session_path(edited), headers: { "Turbo-Frame" => "session_#{edited.id}" }
+
+      warning = Nokogiri::HTML(response.body).at_css(".seance-edit__group-warning")
+      expect(warning.text.squish).to include("Cette séance fait partie d'un semi-privé", "changent pour les 3 client·es du groupe")
+    end
+
+    it "gives no group warning on a séance outside a semi-privé" do
+      alone = create(:session, user: employee)
+      sign_in employee
+      get edit_session_path(alone), headers: { "Turbo-Frame" => "session_#{alone.id}" }
+
+      expect(Nokogiri::HTML(response.body).at_css(".seance-edit__group-warning")).to be_nil
+    end
+
     it "changes the time, duration and presence of every séance in the group" do
       sign_in employee
       patch session_path(edited), params: update_params(time: "14:00", duration: "0.5", present: "0"), headers: stream

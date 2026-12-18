@@ -313,6 +313,13 @@ RSpec.describe Session, type: :model do
 
       expect(described_class.apply_filters(q: "Personne")).to be_empty
     end
+
+    it ".search_names ignores accents, both ways" do
+      roomy.fliip_user.update!(user_firstname: "Hélène", user_lastname: "Bélanger")
+
+      expect(described_class.search_names("helene belanger")).to contain_exactly(*described_class.where(fliip_user: roomy.fliip_user))
+      expect(described_class.search_names("Hélène")).to contain_exactly(*described_class.where(fliip_user: roomy.fliip_user))
+    end
   end
 
   describe "display helpers" do
