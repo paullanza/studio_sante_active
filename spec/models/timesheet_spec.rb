@@ -93,11 +93,52 @@ RSpec.describe Timesheet do
       expect(hours[:prive_absent]).to eq(1.0)
     end
 
-    it "counts semi-privé séances one by one, until groups exist" do
+    it "counts semi-privé séances logged outside a group one by one" do
       seance(semi, Time.zone.local(2026, 12, 22, 9, 0))
       seance(service_in(:semi_prive), Time.zone.local(2026, 12, 22, 9, 0))
 
       expect(day(Date.new(2026, 12, 22)).hours[:semi_present]).to eq(2.0)
+    end
+
+    it "counts a semi-privé group once, at its duration, under Semi-privé Présent" do
+      create(:semi_prive_group, size: 3, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 22, 9, 0))
+      seance(semi, Time.zone.local(2026, 12, 22, 11, 0), duration: 0.5)
+
+      hours = day(Date.new(2026, 12, 22)).hours
+
+      expect(hours[:semi_present]).to eq(1.5)
+      expect(hours.total).to eq(1.5)
+    end
+
+    it "counts an absent semi-privé group once under Semi-privé Absent" do
+      create(:semi_prive_group, size: 4, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 22, 9, 0), present: false)
+
+      hours = day(Date.new(2026, 12, 22)).hours
+
+      expect(hours[:semi_absent]).to eq(1.0)
+      expect(hours[:semi_present]).to eq(0.0)
+    end
+
+    it "carries a group counted once into the week and period totals" do
+      create(:semi_prive_group, size: 2, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 21, 9, 0))
+      create(:semi_prive_group, size: 3, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 29, 9, 0), present: false)
+
+      expect(timesheet.weeks.map { |week| week.hours.total }).to eq([ 1.0, 1.0 ])
+      expect(timesheet.hours.by_category[:semi_prive]).to eq(2.0)
+    end
+
+    it "lists a semi-privé group as one line with its clients" do
+      group = create(:semi_prive_group, size: 3, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 22, 9, 0))
+      alone = seance(semi, Time.zone.local(2026, 12, 22, 9, 0))
+      meeting = consultation(Time.zone.local(2026, 12, 22, 10, 0))
+
+      tuesday = day(Date.new(2026, 12, 22))
+      line = tuesday.items.first
+
+      expect(tuesday.items.size).to eq(3)
+      expect(line.sessions).to eq(group.sessions.to_a)
+      expect(tuesday.items.drop(1)).to eq([ alone, meeting ])
+      expect(tuesday.unconfirmed_count).to eq(5)
     end
 
     it "counts days in Eastern time" do
