@@ -37,18 +37,6 @@
   min-width: 0;
 }
 
-// « Décimal / hh:mm » (timesheets/_hours_format): a compact segmented pair.
-.hours-format__field {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.hours-format .segmented__text {
-  padding: 0 14px;
-  font-size: 14px;
-}
-
 // ---------------------------------------------------------------------
 // Top bar: a tile per pay category, then the total.
 // ---------------------------------------------------------------------
@@ -112,6 +100,39 @@
 .timesheet-tile__weeks dd {
   margin: 0;
   font-weight: 700;
+}
+
+// A figure's hh:mm, on a smaller muted line under its decimal hours
+// (TimesheetsHelper#timesheet_hours).
+.ts-hhmm {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+// In a week's line the hh:mm takes a line of its own across the row, right
+// under the figure, so « Semaine 1 » keeps the row's width on a phone.
+.timesheet-tile__weeks > div {
+  flex-wrap: wrap;
+}
+
+// The label gives way first, so the figure stays on the label's line.
+.timesheet-tile__weeks dt {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.timesheet-tile__weeks dd {
+  display: contents;
+}
+
+.timesheet-tile__weeks .ts-hhmm {
+  flex-basis: 100%;
+  margin-top: -2px;
+  text-align: right;
 }
 
 // On a phone the total spans the row: the period, then its two weeks beside it.
@@ -557,11 +578,6 @@
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
-  }
-
-  // Name on the left; the period picker and « Décimal / hh:mm » on the right.
-  .timesheet-header > :first-child {
-    margin-right: auto;
   }
 
   .period-picker__form {

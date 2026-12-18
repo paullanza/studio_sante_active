@@ -180,50 +180,40 @@ RSpec.describe "Feuille de temps", type: :request do
     end
   end
 
-  context "with the « Décimal / hh:mm » switch" do
+  context "with hh:mm under the hours" do
     # « 1 h 06 » as the helper writes it, with narrow no-break spaces.
     def hhmm(text) = text.tr(" ", TimesheetsHelper::HHMM_SPACE)
 
-    before { FeatureSwitch.turn_on!(:timesheet) }
-
-    def hours_switch?
-      Nokogiri::HTML(response.body).css("form[action='#{timesheet_hours_format_path}']").any?
+    before do
+      FeatureSwitch.turn_on!(:timesheet)
+      Timesheet.for(me, PayPeriod.new(Date.new(2027, 1, 3))).enter_hours(worked_on: Date.new(2027, 1, 4), column: :admin, hours: "1,1")
     end
 
-    it "hides it from an employee while timesheet_hhmm is off, even with hh:mm saved" do
-      Timesheet.for(me, PayPeriod.new(Date.new(2027, 1, 3))).enter_hours(worked_on: Date.new(2027, 1, 4), column: :admin, hours: "1,1")
+    def hhmm_lines
+      Nokogiri::HTML(response.body).css(".ts-hhmm").map(&:text)
+    end
+
+    it "shows an employee decimal hours alone while timesheet_hhmm is off" do
       sign_in me
-      cookies[:timesheet_hours] = "hhmm"
 
       get timesheet_path
 
-      expect(hours_switch?).to be(false)
+      expect(hhmm_lines).to be_empty
       expect(tiles["Admin"]).to eq([ "1,1", "1,1", "0" ])
     end
 
-    it "shows it to an admin while timesheet_hhmm is off" do
-      sign_in create(:user, :admin)
-
-      get timesheet_path
-
-      expect(hours_switch?).to be(true)
-    end
-
-    it "reads every hour shown as hh:mm once chosen, and keeps entry decimal" do
+    it "puts each hour's hh:mm under it once timesheet_hhmm is on, and keeps entry decimal" do
       FeatureSwitch.turn_on!(:timesheet_hhmm)
-      Timesheet.for(me, PayPeriod.new(Date.new(2027, 1, 3))).enter_hours(worked_on: Date.new(2027, 1, 4), column: :admin, hours: "1,1")
       sign_in me
-      patch timesheet_hours_format_path, params: { format_heures: "hhmm" }
 
       get timesheet_path
 
       page = Nokogiri::HTML(response.body)
-      expect(hours_switch?).to be(true)
-      expect(page.at_css("input[name=format_heures][value=hhmm]")["checked"]).to be_present
-      expect(tiles["Admin"]).to eq([ hhmm("1 h 06"), hhmm("1 h 06"), hhmm("0 h 00") ])
-      expect(page.at_css("##{ApplicationController.helpers.timesheet_day_total_id(Date.new(2027, 1, 4))}").text).to eq(hhmm("1 h 06"))
-      expect(page.at_css("tr.ts__adjust .ts__total").text).to eq(hhmm("0 h 00"))
+      expect(page.at_css(".timesheet-tile__value").children.first.text).to eq("1,1")
+      expect(page.at_css(".timesheet-tile__value .ts-hhmm").text).to eq(hhmm("1 h 06"))
+      expect(page.at_css("#ts-total-2027-01-04 .ts-hhmm").text).to eq(hhmm("1 h 06"))
       expect(page.css("table.ts input.grid-cell").find { |input| input["aria-label"] == "Admin, lun. 04/01" }["value"]).to eq("1,1")
+      expect(page.at_css("#ts-cell-2027-01-04-admin .ts-hhmm")).to be_nil
     end
   end
 

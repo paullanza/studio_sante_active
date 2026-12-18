@@ -2,6 +2,11 @@ require "rails_helper"
 
 RSpec.describe TimesheetsHelper, type: :helper do
   describe "#timesheet_hours" do
+    before do
+      policy = instance_double(TimesheetPolicy, show_hhmm?: false)
+      helper.define_singleton_method(:policy) { |_record| policy }
+    end
+
     it "reads hours French style, without a trailing « ,0 »" do
       expect(helper.timesheet_hours(1.5)).to eq("1,5")
       expect(helper.timesheet_hours(2.0)).to eq("2")
@@ -30,33 +35,34 @@ RSpec.describe TimesheetsHelper, type: :helper do
     end
   end
 
-  describe "#timesheet_hours with the « Décimal / hh:mm » switch" do
+  describe "#timesheet_hours with the hh:mm line" do
     # « 1 h 06 » as the helper writes it, with narrow no-break spaces.
     def hhmm(text) = text.tr(" ", TimesheetsHelper::HHMM_SPACE)
 
-    def choose(format, allowed: true)
-      helper.request.cookies[:timesheet_hours] = format
-      # Pundit's `policy` is a controller helper method, not on the helper spec's view.
-      policy = instance_double(TimesheetPolicy, choose_hours_format?: allowed)
+    # Pundit's `policy` is a controller helper method, not on the helper spec's view.
+    def shown(shown)
+      policy = instance_double(TimesheetPolicy, show_hhmm?: shown)
       helper.define_singleton_method(:policy) { |_record| policy }
     end
 
-    it "reads hh:mm where it was chosen" do
-      choose("hhmm")
+    it "puts the hh:mm under the decimal hours for those who see it" do
+      shown(true)
 
-      expect(helper.timesheet_hours(1.1)).to eq(hhmm("1 h 06"))
-      expect(helper.timesheet_hours(0.0, blank_zero: true)).to eq("")
+      html = Nokogiri::HTML.fragment(helper.timesheet_hours(1.1))
+      expect(html.children.first.text).to eq("1,1")
+      expect(html.at_css("span.ts-hhmm").text).to eq(hhmm("1 h 06"))
       expect(helper.timesheet_decimal_hours(1.1)).to eq("1,1")
     end
 
-    it "stays decimal where decimal was chosen" do
-      choose("decimal")
+    it "leaves zero alone" do
+      shown(true)
 
-      expect(helper.timesheet_hours(1.1)).to eq("1,1")
+      expect(helper.timesheet_hours(0.0)).to eq("0")
+      expect(helper.timesheet_hours(0.0, blank_zero: true)).to eq("")
     end
 
-    it "stays decimal for someone who may not use the switch" do
-      choose("hhmm", allowed: false)
+    it "shows decimal hours alone to those who don't see it" do
+      shown(false)
 
       expect(helper.timesheet_hours(1.1)).to eq("1,1")
     end
