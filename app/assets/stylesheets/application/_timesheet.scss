@@ -8,7 +8,7 @@
   // The sticky nav's height, where the sheet's header stops on desktop.
   --ts-sticky-top: calc(var(--safe-top) + 61px);
   --ts-rule: var(--border);
-  --ts-hours-width: 52px;
+  --ts-hours-width: 60px;
 
   display: flex;
   flex-direction: column;
@@ -134,7 +134,7 @@
 
 .ts {
   width: 100%;
-  min-width: 860px;
+  min-width: 950px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -151,7 +151,7 @@
 }
 
 .ts__col-total {
-  width: 58px;
+  width: 64px;
 }
 
 .ts th,
