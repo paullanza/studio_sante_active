@@ -17,8 +17,10 @@ RSpec.describe TimesheetNotePolicy, type: :policy do
 
         expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to permit_actions(%i[show create update destroy])
       end
+    end
 
-      it "keeps a#{'n' if %i[employee admin].include?(role)} #{role} off someone else's timesheet" do
+    %i[employee manager].each do |role|
+      it "keeps a#{'n' if role == :employee} #{role} off someone else's timesheet while timesheet_transmission is off" do
         expect(described_class.new(user_for(role), note_on(create(:timesheet)))).to forbid_actions(%i[show create update destroy])
       end
     end
@@ -55,6 +57,44 @@ RSpec.describe TimesheetNotePolicy, type: :policy do
         user = user_for(role)
 
         expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to permit_actions(%i[create update destroy])
+      end
+    end
+  end
+
+  # Others' timesheets (ENG-82).
+  describe "notes on someone else's timesheet" do
+    before { FeatureSwitch.turn_on!(:timesheet) }
+
+    let(:theirs) { create(:timesheet) }
+
+    context "with the timesheet_transmission switch on" do
+      before { FeatureSwitch.turn_on!(:timesheet_transmission) }
+
+      it "lets a manager add notes and edit and delete their own while open, not the owner's" do
+        manager = user_for(:manager)
+
+        expect(described_class.new(manager, note_on(theirs, author: manager))).to permit_actions(%i[show create update destroy])
+        expect(described_class.new(manager, note_on(theirs))).to forbid_actions(%i[update destroy])
+      end
+
+      it "keeps a manager from adding notes once closed" do
+        manager = user_for(:manager)
+        note = note_on(theirs, author: manager)
+        allow(note.timesheet).to receive(:open?).and_return(false)
+
+        expect(described_class.new(manager, note)).to permit_action(:show)
+        expect(described_class.new(manager, note)).to forbid_actions(%i[create update destroy])
+      end
+    end
+
+    %i[admin super_admin].each do |role|
+      it "lets a#{'n' if role == :admin} #{role} add notes at any time and delete anyone's, but edit only their own" do
+        user = user_for(role)
+        allow(theirs).to receive(:open?).and_return(false)
+
+        expect(described_class.new(user, note_on(theirs, author: user))).to permit_actions(%i[show create update destroy])
+        expect(described_class.new(user, note_on(theirs))).to permit_action(:destroy)
+        expect(described_class.new(user, note_on(theirs))).to forbid_action(:update)
       end
     end
   end

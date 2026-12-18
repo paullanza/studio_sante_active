@@ -72,6 +72,30 @@ module TimesheetsHelper
     "notes-#{date.iso8601}"
   end
 
+  # A timesheet's page for a period: « Feuille de temps » for one's own,
+  # the staff member's page under « Feuilles de temps » for someone else's.
+  def timesheet_page_path(timesheet, period = timesheet.period)
+    if timesheet.user_id == current_user&.id
+      timesheet_path(periode: period.to_param)
+    else
+      staff_timesheet_path(timesheet.user_id, periode: period.to_param)
+    end
+  end
+
+  # What a log entry (TimesheetLogEntry) changed, in one line:
+  # « Admin, lun. 21/12 : 1,5 → 2 », « Note ajoutée, lun. 21/12 : « … » ».
+  def timesheet_log_change(entry)
+    day = entry.day && "#{timesheet_weekday(entry.day)} #{timesheet_short_date(entry.day)}"
+    case entry.kind
+    when "hours"
+      "#{timesheet_cell_label(entry.column, entry.day)} : #{timesheet_hours(entry.before)} → #{timesheet_hours(entry.after)}"
+    when "note_added" then "Note ajoutée, #{day} : « #{entry.after} »"
+    when "note_edited" then "Note modifiée, #{day} : « #{entry.before} » → « #{entry.after} »"
+    when "note_deleted" then "Note supprimée, #{day} : « #{entry.before} »"
+    else entry.kind
+    end
+  end
+
   # The category a séance counts in, for a day's detail. A séance whose
   # allocation has no category counts in Entraînement privé; only those who
   # can set the category (show_to_define, TimesheetPolicy) see « À définir ».

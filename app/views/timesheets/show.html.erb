@@ -1,54 +1,32 @@
-<%# « Feuille de temps »: the signed-in staff member's timesheet for one pay
-    period. Every total is in the top bar; under it the 14 days in one sheet,
-    a labelled band per week. See docs/ui.md « Feuille de temps ». %>
-<% content_for :nav_section, "feuille_de_temps" %>
+<%# « Feuille de temps »: a staff member's timesheet for one pay period, the
+    signed-in one's or, from « Feuilles de temps », someone else's (with a
+    link back to the period page). Every total is in the top bar; under it
+    the 14 days in one sheet, a labelled band per week, then the log of
+    changes others made. See docs/ui.md « Feuille de temps ». %>
+<% own = @timesheet.user_id == current_user.id %>
+<% content_for :nav_section, own ? "feuille_de_temps" : "plus" %>
 <% content_for :title, "Feuille de temps" %>
 <% content_for :page_wide, true %>
 
 <% period = @timesheet.period %>
-<% previous_period = @timesheet.previous_period %>
-<% next_period = @timesheet.next_period %>
 <% weeks = @timesheet.weeks %>
 <% admin = { unconfirmed: policy(@timesheet).show_unconfirmed?, category_to_define: policy(@timesheet).show_category_to_define? } %>
 
 <div class="timesheet-page">
   <header class="timesheet-header">
     <div>
+      <% if !own && policy(Timesheet).index? %>
+        <p class="text-small"><%= link_to "‹ Feuilles de temps", timesheets_path(periode: period.to_param) %></p>
+      <% end %>
       <p class="eyebrow">Feuille de temps</p>
       <h1 class="timesheet-header__name"><%= @timesheet.user.full_name %></h1>
     </div>
 
-    <nav class="period-picker" aria-label="Période de paie">
-      <% if previous_period %>
-        <%= link_to timesheet_path(periode: previous_period.to_param), class: "pager__item pager__step", rel: "prev", aria: { label: "Période précédente" } do %>
-          <%= icon_svg(LayoutHelper::BACK_ICON, size: 20, stroke_width: 2.2) %>
-        <% end %>
-      <% else %>
-        <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::BACK_ICON, size: 20, stroke_width: 2.2) %></span>
-      <% end %>
-
-      <%= form_with url: timesheet_path, method: :get, class: "period-picker__form",
-            data: { controller: "autosubmit", action: "change->autosubmit#submit" } do %>
-        <div class="field field--compact">
-          <label class="field__box" for="periode">
-            <span class="field__label">Période</span>
-            <%= select_tag :periode, options_for_select(@periods.map { |p| [ p.label, p.to_param ] }, period.to_param),
-                  id: "periode", class: "field__input" %>
-          </label>
-        </div>
-        <noscript><button type="submit" class="btn btn--ghost">Afficher</button></noscript>
-      <% end %>
-
-      <% if next_period %>
-        <%= link_to timesheet_path(periode: next_period.to_param), class: "pager__item pager__step", rel: "next", aria: { label: "Période suivante" } do %>
-          <%= icon_svg(LayoutHelper::NEXT_ICON, size: 20, stroke_width: 2.2) %>
-        <% end %>
-      <% else %>
-        <span class="pager__item pager__step is-disabled" aria-hidden="true"><%= icon_svg(LayoutHelper::NEXT_ICON, size: 20, stroke_width: 2.2) %></span>
-      <% end %>
-    </nav>
+    <%= render "timesheets/period_picker", period: period, periods: @periods,
+          path: ->(p) { p ? timesheet_page_path(@timesheet, p) : (own ? timesheet_path : staff_timesheet_path(@timesheet.user_id)) } %>
   </header>
 
   <%= render "timesheets/totals", timesheet: @timesheet, weeks: weeks %>
   <%= render "timesheets/sheet", timesheet: @timesheet, weeks: weeks, admin: admin %>
+  <%= render "timesheets/log", timesheet: @timesheet %>
 </div>

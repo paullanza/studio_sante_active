@@ -344,4 +344,62 @@ RSpec.describe Timesheet do
       expect(current.next_period).to be_nil
     end
   end
+
+  # « Feuilles de temps » (ENG-82).
+  describe ".staff_in" do
+    let(:next_period) { PayPeriod.new(Date.new(2027, 1, 3)) }
+
+    it "lists active staff, and those deactivated during the period" do
+      active = create(:user, :manager)
+      left_during = create(:user)
+      travel_to(Time.zone.local(2026, 12, 22, 10, 0)) { left_during.update!(active: false) }
+
+      expect(described_class.staff_in(period)).to include(active, left_during)
+      expect(described_class.staff_in(next_period)).to include(active)
+      expect(described_class.staff_in(next_period)).not_to include(left_during)
+    end
+
+    it "leaves out staff deactivated before the period, and accounts made after it" do
+      # Deactivated before User#deactivated_at existed.
+      long_gone = create(:user, :inactive).tap { |u| u.update_column(:deactivated_at, nil) }
+      before_period = create(:user)
+      travel_to(Time.zone.local(2026, 12, 19, 23, 0)) { before_period.update!(active: false) }
+      newcomer = travel_to(Time.zone.local(2027, 1, 5, 9, 0)) { create(:user) }
+
+      expect(described_class.staff_in(period)).not_to include(long_gone, before_period, newcomer)
+    end
+
+    it "lists anyone with séances or consultations in the period, even if deactivated before it" do
+      trainer.update_columns(active: false, deactivated_at: Time.zone.local(2026, 12, 1))
+      consulting = create(:user, :inactive).tap { |u| u.update_column(:deactivated_at, nil) }
+      seance(prive, Time.zone.local(2026, 12, 21, 9, 0))
+      create(:consultation, user: consulting, occurred_at: Time.zone.local(2026, 12, 22, 9, 0))
+
+      expect(described_class.staff_in(period)).to include(trainer, consulting)
+    end
+  end
+
+  describe "the log of entered hours" do
+    let(:manager) { create(:user, :manager) }
+
+    it "logs a change someone else makes, with the hours before and after" do
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 21), column: :admin, hours: "1", by: trainer)
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 21), column: :admin, hours: "1,5", by: manager)
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 21), column: :admin, hours: "", by: manager)
+
+      expect(timesheet.log_entries.order(:id).map { |e| [ e.kind, e.author, e.day, e.column, e.before, e.after ] }).to eq([
+        [ "hours", manager, Date.new(2026, 12, 21), "admin", "1.0", "1.5" ],
+        [ "hours", manager, Date.new(2026, 12, 21), "admin", "1.5", "0.0" ]
+      ])
+    end
+
+    it "logs nothing for the owner's own changes, a refused value or an unchanged one" do
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 21), column: :ceg, hours: "2", by: trainer)
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 21), column: :ceg, hours: "2,0", by: manager)
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 21), column: :ceg, hours: "-1", by: manager)
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 24), column: :ceg, hours: "1", by: manager)
+
+      expect(timesheet.log_entries).to be_empty
+    end
+  end
 end

@@ -25,6 +25,9 @@
         <% if timesheet_tab %>
           <%= link_to "Mes services", my_services_path, class: "nav-more__item" %>
         <% end %>
+        <% if policy(Timesheet).index? %>
+          <%= link_to "Feuilles de temps", timesheets_path, class: "nav-more__item" %>
+        <% end %>
         <% if policy(:admin).session_confirmations? %>
           <%= link_to "Confirmations", session_confirmations_path, class: "nav-more__item" %>
         <% end %>

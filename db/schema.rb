@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_005405) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_025826) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
@@ -333,6 +333,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_005405) do
     t.index ["timesheet_id", "worked_on", "column"], name: "index_timesheet_entries_on_day_and_column", unique: true
   end
 
+  create_table "timesheet_log_entries", force: :cascade do |t|
+    t.bigint "timesheet_id", null: false
+    t.bigint "author_id"
+    t.string "kind", null: false
+    t.date "day"
+    t.string "column"
+    t.text "before"
+    t.text "after"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_timesheet_log_entries_on_author_id"
+    t.index ["timesheet_id", "created_at"], name: "index_timesheet_log_entries_on_timesheet_id_and_created_at"
+  end
+
   create_table "timesheet_notes", force: :cascade do |t|
     t.bigint "timesheet_id", null: false
     t.bigint "author_id", null: false
@@ -370,6 +384,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_005405) do
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "deactivated_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end
@@ -399,6 +414,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_005405) do
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "timesheet_entries", "timesheets"
+  add_foreign_key "timesheet_log_entries", "timesheets"
+  add_foreign_key "timesheet_log_entries", "users", column: "author_id"
   add_foreign_key "timesheet_notes", "timesheets"
   add_foreign_key "timesheet_notes", "users", column: "author_id"
   add_foreign_key "timesheet_notes", "users", column: "editor_id"

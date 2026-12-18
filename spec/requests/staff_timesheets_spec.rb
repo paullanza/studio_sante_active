@@ -1,0 +1,225 @@
+require "rails_helper"
+
+# « Feuilles de temps » (ENG-82): the period page and others' timesheets.
+RSpec.describe "Feuilles de temps", type: :request do
+  before { travel_to Time.zone.local(2027, 1, 6, 12, 0) } # in the period of 3–16 Jan 2027
+
+  let(:period) { PayPeriod.new(Date.new(2027, 1, 3)) }
+  let(:trainer) { create(:user, first_name: "Julie", last_name: "Tremblay") }
+  let(:manager) { create(:user, :manager) }
+  let(:turbo) { { "Accept" => "text/vnd.turbo-stream.html, text/html" } }
+
+  def switches_on
+    FeatureSwitch.turn_on!(:timesheet)
+    FeatureSwitch.turn_on!(:timesheet_transmission)
+  end
+
+  def page
+    Nokogiri::HTML(response.body)
+  end
+
+  # { name => [[week, Admin, CEG, Comptoir, Ent. privé, Semi-privé, Serv. spéciaux, Total], …] }
+  def rows
+    page.css("tbody.timesheet-period__staff").to_h do |body|
+      [ body.at_css(".timesheet-period__name a").text, body.css("tr").map { |tr| tr.css("td").map { |td| td.text.strip } } ]
+    end
+  end
+
+  def enter(sheet, worked_on, hours, column: "admin")
+    patch timesheet_entries_path(sheet), params: { timesheet_entry: { worked_on: worked_on, column: column, hours: hours } }, headers: turbo
+  end
+
+  describe "the period page" do
+    it "redirects to sign-in when signed out" do
+      get timesheets_path
+
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    context "as a manager, switches on" do
+      before do
+        switches_on
+        sign_in manager
+      end
+
+      it "lists every staff member in two rows with the hours by pay category, each linking to their timesheet" do
+        prive = create(:fliip_service)
+        create(:session, user: trainer, fliip_service: prive).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
+        create(:consultation, user: trainer, occurred_at: Time.zone.local(2027, 1, 12, 10, 0))
+        Timesheet.for(trainer, period).enter_hours(worked_on: Date.new(2027, 1, 4), column: :ceg, hours: "1,5")
+
+        get timesheets_path
+
+        expect(response).to have_http_status(:ok)
+        expect(rows["Julie Tremblay"]).to eq([
+          [ "Sem. 1", "", "1,5", "", "1", "", "", "2,5" ],
+          [ "Sem. 2", "", "", "", "1", "", "", "1" ]
+        ])
+        expect(rows.keys).to include(manager.full_name)
+        expect(page.at_css("a:contains('Julie Tremblay')")["href"]).to eq(staff_timesheet_path(trainer, periode: "2027-01-03"))
+      end
+
+      it "includes someone deactivated during the period, and leaves out the super admin (ADR 0003)" do
+        trainer.update!(active: false)
+        boss = create(:user, :super_admin)
+
+        get timesheets_path
+
+        expect(rows.keys).to include("Julie Tremblay")
+        expect(rows.keys).not_to include(boss.full_name)
+        expect(page.text).to include("inactif·ve")
+      end
+
+      it "opens an earlier period, but nothing before 20 December 2026" do
+        get timesheets_path(periode: "2026-11-08")
+
+        expect(page.at_css("select#periode option[selected]")["value"]).to eq("2026-12-20")
+      end
+
+      it "shows « Feuilles de temps » in the nav" do
+        get timesheets_path
+
+        expect(page.css("nav.top-nav a[href='#{timesheets_path}']")).to be_present
+      end
+    end
+
+    it "refuses a manager while timesheet_transmission is off" do
+      FeatureSwitch.turn_on!(:timesheet)
+      sign_in manager
+
+      get timesheets_path
+
+      expect(flash[:alert]).to eq("Non autorisé·e.")
+    end
+
+    it "refuses an employee, switches on" do
+      switches_on
+      sign_in trainer
+
+      get timesheets_path
+
+      expect(flash[:alert]).to eq("Non autorisé·e.")
+    end
+
+    %i[admin super_admin].each do |role|
+      it "opens for a#{'n' if role == :admin} #{role} with the switches off, the super admin listed" do
+        boss = create(:user, :super_admin)
+        sign_in role == :admin ? create(:user, :admin) : boss
+
+        get timesheets_path
+
+        expect(response).to have_http_status(:ok)
+        expect(rows.keys).to include(boss.full_name)
+      end
+    end
+  end
+
+  describe "someone else's timesheet" do
+    let(:theirs) { Timesheet.for(trainer, period) }
+
+    context "as a manager, switches on" do
+      before do
+        switches_on
+        sign_in manager
+      end
+
+      it "opens it with their name and a link back to the period page" do
+        get staff_timesheet_path(trainer, periode: "2027-01-03")
+
+        expect(response).to have_http_status(:ok)
+        expect(page.at_css(".timesheet-header__name").text).to eq("Julie Tremblay")
+        expect(page.css("a[href='#{timesheets_path(periode: '2027-01-03')}']")).to be_present
+        expect(page.css("table.ts input.grid-cell")).to be_present
+      end
+
+      it "changes their entered hours while open, logs it and shows the log" do
+        theirs.enter_hours(worked_on: Date.new(2027, 1, 5), column: :admin, hours: "1", by: trainer)
+
+        enter(theirs, "2027-01-05", "2")
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('target="timesheet_log"')
+        expect(theirs.log_entries.sole).to have_attributes(author: manager, kind: "hours", before: "1.0", after: "2.0")
+
+        get staff_timesheet_path(trainer, periode: "2027-01-03")
+        expect(page.at_css("#timesheet_log").text.squish).to include("Admin, mar. 05/01 : 1 → 2", manager.full_name)
+      end
+
+      it "goes back to their timesheet without Turbo" do
+        patch timesheet_entries_path(theirs), params: { timesheet_entry: { worked_on: "2027-01-05", column: "admin", hours: "1" } }
+
+        expect(response).to redirect_to(staff_timesheet_path(trainer, periode: "2027-01-03"))
+      end
+
+      it "adds a note on their timesheet, logged" do
+        post timesheet_notes_path, params: { timesheet_note: { timesheet_id: theirs.id, day: "2027-01-05", body: "Vu avec Julie" } }, headers: turbo
+
+        expect(response).to have_http_status(:ok)
+        expect(theirs.notes.sole).to have_attributes(author: manager, body: "Vu avec Julie")
+        expect(theirs.log_entries.sole).to have_attributes(kind: "note_added", after: "Vu avec Julie")
+      end
+
+      it "refuses changes once the timesheet is closed" do
+        earlier = Timesheet.for(trainer, PayPeriod.new(Date.new(2026, 12, 20)))
+
+        enter(earlier, "2026-12-21", "2")
+
+        expect(flash[:alert]).to eq("Non autorisé·e.")
+        expect(earlier.entries).to be_empty
+
+        get staff_timesheet_path(trainer, periode: "2026-12-20")
+        expect(page.css("table.ts input.grid-cell")).to be_empty
+      end
+
+      it "refuses the super admin's timesheet" do
+        get staff_timesheet_path(create(:user, :super_admin))
+
+        expect(flash[:alert]).to eq("Non autorisé·e.")
+      end
+    end
+
+    context "as an admin" do
+      let(:admin) { create(:user, :admin) }
+
+      before { sign_in admin }
+
+      it "changes entered hours on a closed timesheet, and deletes the owner's note, both logged" do
+        earlier = Timesheet.for(trainer, PayPeriod.new(Date.new(2026, 12, 20)))
+        note = create(:timesheet_note, timesheet: earlier, day: Date.new(2026, 12, 21), body: "Formation")
+
+        enter(earlier, "2026-12-21", "2", column: "comptoir")
+        delete timesheet_note_path(note), headers: turbo
+
+        expect(earlier.entries.sole).to have_attributes(column: "comptoir", hours: 2)
+        expect(earlier.notes).to be_empty
+        expect(earlier.log_entries.pluck(:kind)).to contain_exactly("hours", "note_deleted")
+      end
+
+      it "can't type over computed hours" do
+        enter(theirs, "2027-01-05", "2", column: "prive_present")
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(theirs.entries).to be_empty
+      end
+    end
+
+    it "refuses an employee, switches on" do
+      switches_on
+      sign_in create(:user)
+
+      get staff_timesheet_path(trainer)
+
+      expect(flash[:alert]).to eq("Non autorisé·e.")
+      expect(Timesheet.where(user: trainer)).to be_empty
+    end
+
+    it "shows no log on my own timesheet while nobody else changed it" do
+      FeatureSwitch.turn_on!(:timesheet)
+      sign_in trainer
+
+      get timesheet_path
+
+      expect(page.at_css("#timesheet_log").text.strip).to be_empty
+    end
+  end
+end

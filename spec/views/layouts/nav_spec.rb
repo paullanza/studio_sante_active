@@ -64,11 +64,19 @@ RSpec.describe "layouts/_nav", type: :view do
   end
 
   it "adds the admin pages for an admin and the super admin" do
-    expected = [ "Mon profil", "Mes services", "Confirmations",
+    expected = [ "Mon profil", "Mes services", "Feuilles de temps", "Confirmations",
                  "Personnel", "Consultations", "Lier les consultations", "Échéances", "Séances récentes", "Allocations", "Synchronisation Fliip", "Mode clair", "Mode sombre", "Se déconnecter" ]
 
     expect(plus_items(render_nav_for(create(:user, :admin)))).to eq(expected)
     expect(plus_items(render_nav_for(create(:user, :super_admin)))).to eq(expected)
+  end
+
+  it "adds « Feuilles de temps » for a manager once timesheet_transmission is on" do
+    FeatureSwitch.turn_on!(:timesheet)
+    FeatureSwitch.turn_on!(:timesheet_transmission)
+
+    expect(plus_items(render_nav_for(create(:user, :manager)))).to include("Feuilles de temps")
+    expect(plus_items(render_nav_for(create(:user)))).not_to include("Feuilles de temps")
   end
 
   it "signs out with a DELETE form" do

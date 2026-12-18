@@ -1,7 +1,8 @@
 # Day notes on « Feuille de temps » (TimesheetNote). Adding, editing and
 # deleting answer with a Turbo Stream that draws the day's Notes cell again,
 # so the sheet keeps its scroll; plain HTML requests go back to the
-# timesheet's period. A note is edited in place in its own frame
+# timesheet's period. Changes to someone else's timesheet go in its log
+# (TimesheetNote#add, #revise, #remove). A note is edited in place in its own frame
 # (dom_id(note)): « Modifier » loads the form (edit), « Annuler » the note
 # back (show).
 class TimesheetNotesController < ApplicationController
@@ -18,7 +19,7 @@ class TimesheetNotesController < ApplicationController
     @note = @timesheet.notes.build(author: current_user)
     authorize @note
     @note.assign_attributes(permitted_attributes(@note))
-    saved = @note.save
+    saved = @note.add(by: current_user)
 
     respond_to do |format|
       format.turbo_stream do
@@ -53,7 +54,7 @@ class TimesheetNotesController < ApplicationController
 
   def destroy
     authorize @note
-    @note.destroy
+    @note.remove(by: current_user)
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: notes_cell(@note.day) }
@@ -68,18 +69,21 @@ class TimesheetNotesController < ApplicationController
     @timesheet = @note.timesheet
   end
 
-  # The day's Notes cell, from a fresh copy of the timesheet. `failed` is a
-  # new note that didn't save, shown back in the open form with its error.
-  # A day outside the period (a refused note) has no cell to draw.
+  # The day's Notes cell, from a fresh copy of the timesheet, and its log.
+  # `failed` is a new note that didn't save, shown back in the open form with
+  # its error. A day outside the period (a refused note) has no cell to draw.
   def notes_cell(day, failed: nil)
     return [] unless day && @timesheet.period.range.cover?(day)
 
     timesheet = Timesheet.find(@timesheet.id)
-    turbo_stream.replace(helpers.timesheet_notes_cell_id(day),
-                         partial: "timesheets/notes", locals: { timesheet: timesheet, date: day, failed: failed })
+    [
+      turbo_stream.replace(helpers.timesheet_notes_cell_id(day),
+                           partial: "timesheets/notes", locals: { timesheet: timesheet, date: day, failed: failed }),
+      turbo_stream.replace("timesheet_log", partial: "timesheets/log", locals: { timesheet: timesheet })
+    ]
   end
 
   def redirect_to_timesheet(flash)
-    redirect_to timesheet_path(periode: @timesheet.period.to_param), flash
+    redirect_to helpers.timesheet_page_path(@timesheet), flash
   end
 end

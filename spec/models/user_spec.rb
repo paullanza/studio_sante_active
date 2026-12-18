@@ -101,4 +101,19 @@ RSpec.describe User, type: :model do
       expect(build(:user, :inactive).inactive_message).to eq(:inactive)
     end
   end
+
+  describe "#deactivated_at" do
+    it "is stamped on deactivation and cleared on reactivation" do
+      user = create(:user)
+      expect(user.deactivated_at).to be_nil
+
+      freeze_time do
+        user.update!(active: false)
+        expect(user.deactivated_at).to eq(Time.current)
+      end
+
+      user.update!(active: true)
+      expect(user.deactivated_at).to be_nil
+    end
+  end
 end

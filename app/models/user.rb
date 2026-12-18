@@ -89,6 +89,11 @@ class User < ApplicationRecord
   # After the user is created, mark their signup code as used (if valid)
   after_create :consume_signup_code
 
+  # When the account was last deactivated, so a pay period's timesheets still
+  # list someone deactivated during it (Timesheet.staff_in). Cleared again on
+  # reactivation.
+  before_save :stamp_deactivation, if: :will_save_change_to_active?
+
   # -----------------------------------------
   # Instance Methods
   # -----------------------------------------
@@ -99,6 +104,10 @@ class User < ApplicationRecord
   end
 
   private
+
+  def stamp_deactivation
+    self.deactivated_at = active? ? nil : Time.current
+  end
 
   # -----------------------------------------
   # Validation Helpers
