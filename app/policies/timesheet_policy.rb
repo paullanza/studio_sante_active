@@ -44,12 +44,6 @@ class TimesheetPolicy < ApplicationPolicy
     enter_hours? && record.enterable_day?(date)
   end
 
-  # « Non confirmée » markers on a timesheet: only admins confirm séances and
-  # consultations, so only they need to see what is left to confirm.
-  def show_unconfirmed?
-    admin_or_above?
-  end
-
   # « Catégorie à définir » on a séance whose allocation has no pay category
   # (it still counts under Entraînement privé for everyone): only admins can
   # set the category.

@@ -87,7 +87,7 @@ class SessionsController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: [ *(removed_row_streams || refreshed_lists), *partner_cards(partners) ] }
-      format.html { redirect_back fallback_location: session_confirmations_path, notice: "Séance supprimée." }
+      format.html { redirect_back fallback_location: confirmations_path, notice: "Séance supprimée." }
     end
   end
 
@@ -99,7 +99,7 @@ class SessionsController < ApplicationController
     @session.semi_prive_group.destroy!
     respond_to do |format|
       format.turbo_stream { render turbo_stream: removed_row_streams(removed) || refreshed_lists }
-      format.html { redirect_back fallback_location: session_confirmations_path, notice: "Semi-privé supprimé : #{removed.size} séances." }
+      format.html { redirect_back fallback_location: confirmations_path, notice: "Semi-privé supprimé : #{removed.size} séances." }
     end
   end
 
@@ -169,7 +169,7 @@ class SessionsController < ApplicationController
   def refuse_destroy
     respond_to do |format|
       format.turbo_stream { render_edit_card(status: :unprocessable_content) }
-      format.html { redirect_back fallback_location: session_confirmations_path, alert: @session.errors.full_messages.to_sentence }
+      format.html { redirect_back fallback_location: confirmations_path, alert: @session.errors.full_messages.to_sentence }
     end
   end
 
@@ -242,7 +242,7 @@ class SessionsController < ApplicationController
 
   # Séances deleted from a list that shows each alone (Confirmations, Séances
   # récentes, Activité): their rows go. On Confirmations their trainer's count
-  # drops too, and the trainer's section goes with its last séance. Nil
+  # drops too, and the trainer's section goes once nothing is left to confirm. Nil
   # elsewhere. A semi-privé's séances share one trainer and time.
   def removed_row_streams(removed = [ @session ])
     rows = removed.map { |session| turbo_stream.remove(helpers.dom_id(session, :item)) }
@@ -250,10 +250,10 @@ class SessionsController < ApplicationController
     return [ *rows, *activity_totals_stream(@session.user, @session.occurred_at) ] if personnel_context?
     return unless confirmations_context?
 
-    left = Session.unconfirmed.in_period(PayPeriod.containing(@session.occurred_at.to_date)).where(user_id: @session.user_id).count
+    left = ConfirmationList.left_for(@session.user, PayPeriod.containing(@session.occurred_at.to_date))
     return [ turbo_stream.remove(helpers.dom_id(@session.user, :confirm_section)) ] if left.zero?
 
-    [ *rows, turbo_stream.update(helpers.dom_id(@session.user, :confirm_count), "#{left} séance(s)") ]
+    [ *rows, turbo_stream.update(helpers.dom_id(@session.user, :confirm_count), helpers.confirmations_count(left)) ]
   end
 
   # The staff page the séance was listed on (only one the viewer may see), and
@@ -289,7 +289,7 @@ class SessionsController < ApplicationController
     respond_to do |format|
       format.turbo_stream { head :forbidden }
       format.json { head :forbidden }
-      format.html { redirect_back fallback_location: session_confirmations_path, alert: "Non autorisé·e." }
+      format.html { redirect_back fallback_location: confirmations_path, alert: "Non autorisé·e." }
     end
   end
 

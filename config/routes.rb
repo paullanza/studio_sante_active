@@ -79,12 +79,14 @@ Rails.application.routes.draw do
   # =====================================================================
   # CONFIRMATIONS (admins, before payroll)
   # ---------------------------------------------------------------------
-  # A pay period's unconfirmed séances or consultations: confirm them in bulk.
+  # A pay period's unconfirmed séances, semi-privé groups and consultations,
+  # on one page: confirm them in bulk. The two tabs it replaced redirect to
+  # it, filters and all.
   # =====================================================================
-  get   "confirmations/seances",       to: "confirmations#sessions",              as: :session_confirmations
-  patch "confirmations/seances",       to: "confirmations#confirm_sessions",      as: :confirm_session_confirmations
-  get   "confirmations/consultations", to: "confirmations#consultations",         as: :consultation_confirmations
-  patch "confirmations/consultations", to: "confirmations#confirm_consultations", as: :confirm_consultation_confirmations
+  get   "confirmations", to: "confirmations#index",   as: :confirmations
+  patch "confirmations", to: "confirmations#confirm", as: :confirm_confirmations
+  get   "confirmations/seances",       to: redirect { |_params, request| [ "/confirmations", request.query_string.presence ].compact.join("?") }
+  get   "confirmations/consultations", to: redirect { |_params, request| [ "/confirmations", request.query_string.presence ].compact.join("?") }
 
   # =====================================================================
   # OVERSIGHT — FOLLOW-UP PAGES FOR MANAGERS AND ABOVE (« Plus » menu)

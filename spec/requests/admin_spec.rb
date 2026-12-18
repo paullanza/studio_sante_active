@@ -9,16 +9,14 @@ RSpec.describe "Admin", type: :request do
     it "hides the super admin from an admin's staff filters" do
       sign_in create(:user, :admin)
 
-      get session_confirmations_path
-      expect(response.body).not_to include(%(value="#{super_admin.id}"))
-      get consultation_confirmations_path
+      get confirmations_path
       expect(response.body).not_to include(%(value="#{super_admin.id}"))
     end
 
     it "keeps the super admin out of employee filters, even their own" do
       sign_in super_admin
 
-      get session_confirmations_path
+      get confirmations_path
       expect(response.body).to include(%(value="#{employee.id}"))
       expect(response.body).not_to include(%(value="#{super_admin.id}"))
     end

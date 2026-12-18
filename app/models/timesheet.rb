@@ -89,11 +89,6 @@ class Timesheet < ApplicationRecord
     def present = first.present
     def id = first.id
 
-    # Confirmed once every séance is: each séance is confirmed on its own.
-    def confirmed
-      sessions.all?(&:confirmed)
-    end
-
     # Each client's outcome (Présent·e, Absence or -24h) once, in order.
     def outcomes
       sessions.uniq(&:outcome)
@@ -106,10 +101,6 @@ class Timesheet < ApplicationRecord
   Day = Data.define(:date, :hours, :sessions, :consultations) do
     def items?
       sessions.any? || consultations.any?
-    end
-
-    def unconfirmed_count
-      sessions.count { |s| !s.confirmed } + consultations.count { |c| !c.confirmed }
     end
 
     # Ungrouped séances, semi-privé groups (Group) and consultations
@@ -284,10 +275,6 @@ class Timesheet < ApplicationRecord
 
   def hours
     Hours.sum(days.map(&:hours))
-  end
-
-  def unconfirmed_count
-    days.sum(&:unconfirmed_count)
   end
 
   # ---------------------------------------------------------------------
