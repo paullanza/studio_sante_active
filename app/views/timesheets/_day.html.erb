@@ -1,6 +1,6 @@
 <%# One day of the sheet, in its own <tbody>. With séances or consultations
     its date is a button that shows the row under it, one line per séance or
-    consultation, in time order. Locals: day (Timesheet::Day), admin. %>
+    consultation, in time order. Locals: timesheet, day (Timesheet::Day), admin. %>
 <% detail_id = "jour-#{day.date.iso8601}" %>
 <tbody class="<%= class_names("ts__day", "is-weekend" => day.date.sunday? || day.date.saturday?) %>"
        <%= tag.attributes(data: { controller: ("disclosure" if day.items?) }) %>>
@@ -21,7 +21,7 @@
       <td><%= timesheet_hours(day.hours[column], blank_zero: true) %></td>
     <% end %>
     <td class="ts__total"><%= timesheet_hours(day.hours.total) %></td>
-    <td class="ts__notes"></td>
+    <%= render "timesheets/notes", timesheet: timesheet, date: day.date, failed: nil %>
   </tr>
   <% if day.items? %>
     <tr class="ts__detail" id="<%= detail_id %>" hidden data-disclosure-target="panel">

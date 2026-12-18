@@ -14,6 +14,8 @@
 # them in. Semi-privé séances count one by one until groups exist (ENG-234).
 class Timesheet < ApplicationRecord
   belongs_to :user
+  # Day notes (TimesheetNote), several per day.
+  has_many :notes, class_name: "TimesheetNote", inverse_of: :timesheet, dependent: :destroy
 
   # The grid's columns, in display order. The first four are entered hours,
   # the rest computed.
@@ -153,6 +155,22 @@ class Timesheet < ApplicationRecord
     following unless following.starts_on > self.class.default_period(today: today).starts_on
   end
 
+  # Open for its staff member until the end of the Sunday after the period
+  # (Eastern time): they add and delete their notes until then. Stands in for
+  # the Ouverte status until timesheet statuses exist (ENG-83).
+  def open?(today: Date.current)
+    today <= period.ends_on + 1
+  end
+
+  # ---------------------------------------------------------------------
+  # Notes
+  # ---------------------------------------------------------------------
+
+  # The day's notes, oldest first, with their authors.
+  def notes_on(date)
+    notes_by_day.fetch(date, [])
+  end
+
   # ---------------------------------------------------------------------
   # Hours
   # ---------------------------------------------------------------------
@@ -180,6 +198,10 @@ class Timesheet < ApplicationRecord
   end
 
   private
+
+  def notes_by_day
+    @notes_by_day ||= notes.chronological.includes(:author).group_by(&:day)
+  end
 
   # The period's séances and consultations, oldest first, with what the grid
   # and the days' detail read (Session.in_period: Sunday 00:00 to Saturday

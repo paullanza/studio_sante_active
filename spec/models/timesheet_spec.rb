@@ -173,6 +173,25 @@ RSpec.describe Timesheet do
     end
   end
 
+  describe "#open?" do
+    it "stays open until the end of the Sunday after the period" do
+      expect(timesheet.open?(today: Date.new(2027, 1, 3))).to be(true)
+      expect(timesheet.open?(today: Date.new(2027, 1, 4))).to be(false)
+    end
+  end
+
+  describe "#notes_on" do
+    it "lists a day's notes oldest first, and only that day's" do
+      first = create(:timesheet_note, timesheet: timesheet, day: Date.new(2026, 12, 21), body: "Premier")
+      travel 1.hour
+      second = create(:timesheet_note, timesheet: timesheet, day: Date.new(2026, 12, 21), body: "Second")
+      create(:timesheet_note, timesheet: timesheet, day: Date.new(2026, 12, 22))
+
+      expect(timesheet.notes_on(Date.new(2026, 12, 21))).to eq([ first, second ])
+      expect(timesheet.notes_on(Date.new(2026, 12, 23))).to eq([])
+    end
+  end
+
   describe "periods" do
     it "opens on the first kept period while today is before it" do
       travel_to Time.zone.local(2026, 12, 12, 12, 0)

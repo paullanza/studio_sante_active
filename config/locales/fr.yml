@@ -44,6 +44,10 @@ fr:
         paid_sessions: "Séances"
         free_sessions: "Absences"
         pay_category: "Catégorie de paie"
+      timesheet_note:
+        body: "La note"
+        day: "Le jour"
+        author: "L'auteur·e"
 
   errors:
     format: "%{attribute} %{message}"

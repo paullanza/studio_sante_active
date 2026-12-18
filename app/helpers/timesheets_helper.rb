@@ -47,6 +47,11 @@ module TimesheetsHelper
     l(date, format: "%d/%m")
   end
 
+  # The id of a day's Notes cell, which TimesheetNotesController draws again.
+  def timesheet_notes_cell_id(date)
+    "notes-#{date.iso8601}"
+  end
+
   # The category a séance counts in, for a day's detail. A séance whose
   # allocation has no category counts in Entraînement privé; only those who
   # can set the category (show_to_define, TimesheetPolicy) see « À définir ».

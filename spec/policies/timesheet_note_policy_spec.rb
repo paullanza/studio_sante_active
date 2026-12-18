@@ -1,0 +1,61 @@
+require "rails_helper"
+
+RSpec.describe TimesheetNotePolicy, type: :policy do
+  # The first kept period, 20 Dec 2026 – 2 Jan 2027: open until the end of
+  # Sunday 3 January.
+  before { travel_to Time.zone.local(2027, 1, 3, 23, 0) }
+
+  def note_on(timesheet, author: timesheet.user)
+    build(:timesheet_note, timesheet: timesheet, author: author)
+  end
+
+  context "with the timesheet switch on" do
+    before { FeatureSwitch.turn_on!(:timesheet) }
+
+    %i[employee manager admin super_admin].each do |role|
+      it "lets a#{'n' if %i[employee admin].include?(role)} #{role} add and delete their own notes on their open timesheet" do
+        user = user_for(role)
+
+        expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to permit_actions(%i[create destroy])
+      end
+
+      it "keeps a#{'n' if %i[employee admin].include?(role)} #{role} off someone else's timesheet" do
+        expect(described_class.new(user_for(role), note_on(create(:timesheet)))).to forbid_actions(%i[create destroy])
+      end
+    end
+
+    it "keeps the owner from deleting a note someone else wrote on their timesheet" do
+      me = create(:user)
+      note = note_on(create(:timesheet, user: me), author: create(:user, :admin))
+
+      expect(described_class.new(me, note)).to permit_action(:create)
+      expect(described_class.new(me, note)).to forbid_action(:destroy)
+    end
+
+    it "locks notes from the Monday after the period" do
+      me = create(:user)
+      note = note_on(create(:timesheet, user: me))
+      travel_to Time.zone.local(2027, 1, 4, 0, 0)
+
+      expect(described_class.new(me, note)).to forbid_actions(%i[create destroy])
+    end
+  end
+
+  context "with the timesheet switch off" do
+    it "refuses an employee and a manager" do
+      %i[employee manager].each do |role|
+        user = user_for(role)
+
+        expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to forbid_actions(%i[create destroy])
+      end
+    end
+
+    it "still lets an admin and a super admin add notes to their own timesheet" do
+      %i[admin super_admin].each do |role|
+        user = user_for(role)
+
+        expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to permit_actions(%i[create destroy])
+      end
+    end
+  end
+end

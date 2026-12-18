@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_174731) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_005329) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
@@ -323,6 +323,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_174731) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
+  create_table "timesheet_notes", force: :cascade do |t|
+    t.bigint "timesheet_id", null: false
+    t.bigint "author_id", null: false
+    t.date "day", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_timesheet_notes_on_author_id"
+    t.index ["timesheet_id", "day"], name: "index_timesheet_notes_on_timesheet_id_and_day"
+  end
+
   create_table "timesheets", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.date "starts_on", null: false
@@ -374,5 +385,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_174731) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "timesheet_notes", "timesheets"
+  add_foreign_key "timesheet_notes", "users", column: "author_id"
   add_foreign_key "timesheets", "users"
 end

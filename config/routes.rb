@@ -177,6 +177,8 @@ Rails.application.routes.draw do
   # one by default). Behind the `timesheet` feature switch (TimesheetPolicy).
   # =====================================================================
   get "feuille-de-temps", to: "timesheets#show", as: :timesheet
+  # Day notes on a timesheet (TimesheetNotePolicy).
+  resources :timesheet_notes, only: %i[create destroy], path: "feuille-de-temps/notes"
 
   # Mes services: the services the signed-in staff member works on.
   get "mes-services", to: "my_services#index", as: :my_services
