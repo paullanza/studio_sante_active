@@ -10,10 +10,12 @@
 #   when the client was present, Absent otherwise (Absence and -24h alike);
 # - a consultation counts 1 h in Entraînement privé, Présent or Absent by the
 #   prospect's presence.
-# Entered hours (Admin, CEG, Comptoir, Dossiers) are 0 until staff can type
-# them in. Semi-privé séances count one by one until groups exist (ENG-234).
+# Entered hours (Admin, CEG, Comptoir, Dossiers) are what the staff member
+# typed (TimesheetEntry), up to the end of the Sunday after the period.
+# Semi-privé séances count one by one until groups exist (ENG-234).
 class Timesheet < ApplicationRecord
   belongs_to :user
+  has_many :entries, class_name: "TimesheetEntry", dependent: :delete_all
 
   # The grid's columns, in display order. The first four are entered hours,
   # the rest computed.
@@ -161,8 +163,10 @@ class Timesheet < ApplicationRecord
     @days ||= begin
       sessions_by_day = sessions.group_by { |s| s.occurred_at.to_date }
       consultations_by_day = consultations.group_by { |c| c.occurred_at.to_date }
+      entered_by_day = entered_hours_by_day
       period.range.map do |date|
-        build_day(date, sessions_by_day.fetch(date, []), consultations_by_day.fetch(date, []))
+        day = build_day(date, sessions_by_day.fetch(date, []), consultations_by_day.fetch(date, []))
+        day.with(hours: day.hours + entered_by_day.fetch(date, Hours.new))
       end
     end
   end
@@ -179,7 +183,47 @@ class Timesheet < ApplicationRecord
     days.sum(&:unconfirmed_count)
   end
 
+  # ---------------------------------------------------------------------
+  # Entered hours
+  # ---------------------------------------------------------------------
+
+  # The staff member types their hours until the end of the Sunday after the
+  # period (Eastern time). Timesheet statuses replace this date lock later.
+  def entry_deadline
+    (period.ends_on + 1).in_time_zone.end_of_day
+  end
+
+  def entry_open?(now: Time.current)
+    now <= entry_deadline
+  end
+
+  # A day hours can be entered for: in the period, and today or before.
+  def enterable_day?(date, today: Date.current)
+    period.range.cover?(date) && date <= today
+  end
+
+  # Sets one day's hours in one entered column (« 1,5 », « 0.25 »). Blank or
+  # zero clears the cell. Returns the entry, with its errors when refused.
+  def enter_hours(worked_on:, column:, hours:)
+    entry = entries.find_or_initialize_by(worked_on: worked_on, column: column.to_s)
+    entry.hours = hours.presence || "0"
+    return entry unless entry.valid?
+
+    entry.hours.zero? ? (entry.destroy! if entry.persisted?) : entry.save!
+    @days = nil
+    entry
+  rescue ActiveRecord::RecordNotUnique
+    retry # the same cell saved twice at once: update the row that won
+  end
+
   private
+
+  # Read from the table, not the association, which may hold a refused entry.
+  def entered_hours_by_day
+    TimesheetEntry.where(timesheet_id: id).group_by(&:worked_on).transform_values do |day_entries|
+      Hours.new(day_entries.to_h { |entry| [ entry.column.to_sym, entry.hours.to_f ] })
+    end
+  end
 
   # The period's séances and consultations, oldest first, with what the grid
   # and the days' detail read (Session.in_period: Sunday 00:00 to Saturday

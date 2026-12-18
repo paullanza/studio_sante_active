@@ -160,6 +160,7 @@ RSpec.describe "Role-based access", type: :request do
         "X6 GET /mes-services"               => [ALL, -> { get my_services_path }],
         "W1 GET /feuille-de-temps (switch off)" => [ADMINS, -> { get timesheet_path }],
         "W1 GET /feuille-de-temps (switch on)"  => [ALL, -> { FeatureSwitch.turn_on!(:timesheet); get timesheet_path; FeatureSwitch.turn_off!(:timesheet) }],
+        "W2 PATCH someone else's entered hours" => [[], -> { FeatureSwitch.turn_on!(:timesheet); patch timesheet_entries_path(create(:timesheet, user: other_employee)), params: { timesheet_entry: { worked_on: PayPeriod::FIRST_KEPT.iso8601, column: "admin", hours: "1" } }; FeatureSwitch.turn_off!(:timesheet) }],
         "P1 GET /mot-de-passe-oublie"        => [ALL, -> { get password_help_path }],
         "P2 GET /profil"                     => [ALL, -> { get profile_path }],
         "P2 PATCH /profil"                   => [ALL, -> { patch profile_path, params: { user: { phone: "514-555-0000" } } }],

@@ -95,6 +95,29 @@ RSpec.describe StudioFormBuilder, type: :helper do
     end
   end
 
+  describe "#cell" do
+    it "renders a bare input labelled for screen readers" do
+      html = form_for_user { |f| f.cell(:phone, label: "Téléphone", value: "1,5", inputmode: "decimal") }
+      input = html.at_css("input#user_phone")
+
+      expect(input["class"]).to eq("grid-cell")
+      expect(input["aria-label"]).to eq("Téléphone")
+      expect(input["value"]).to eq("1,5")
+      expect(input["inputmode"]).to eq("decimal")
+      expect(input["aria-invalid"]).to be_nil
+      expect(html.at_css("label, .field")).to be_nil
+    end
+
+    it "marks the input invalid with the error as its tooltip" do
+      user.errors.add(:phone, "est invalide")
+      input = form_for_user { |f| f.cell(:phone, label: "Téléphone") }.at_css("input#user_phone")
+
+      expect(input["class"]).to eq("grid-cell grid-cell--invalid")
+      expect(input["aria-invalid"]).to eq("true")
+      expect(input["title"]).to eq("est invalide")
+    end
+  end
+
   describe "row details" do
     it "draws an icon before the label when given one" do
       html = form_for_user { |f| f.field(:birthday, label: "Date", as: :date, icon: "M4 5h16") }

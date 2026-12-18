@@ -1,0 +1,22 @@
+<%# One entered cell (Admin, CEG, Comptoir or Dossiers) of a day. When the
+    staff member may type here (TimesheetPolicy#enter_hours_on?), a form of
+    one input that saves when its value changes (autosubmit_controller.js);
+    TimesheetEntriesController answers with Turbo Streams that replace it.
+    Otherwise the hours as text.
+    Locals: timesheet, date, column, hours, editable, entry (optional: a
+    refused entry, to keep the typed value and mark it). %>
+<% entry = local_assigns[:entry] || TimesheetEntry.new(worked_on: date, column: column) %>
+<% invalid = entry.errors[:hours].any? %>
+<td id="<%= timesheet_cell_id(date, column) %>" class="<%= class_names("ts__entry" => editable) %>">
+  <% if editable %>
+    <%= form_with model: entry, url: timesheet_entries_path(timesheet), method: :patch, builder: StudioFormBuilder,
+          class: "ts__entry-form", data: { controller: "autosubmit", action: "change->autosubmit#submit" } do |f| %>
+      <%= f.hidden_field :worked_on, value: date.iso8601, id: nil %>
+      <%= f.hidden_field :column, value: column, id: nil %>
+      <%= f.cell :hours, label: timesheet_cell_label(column, date), id: nil, inputmode: "decimal",
+            value: invalid ? entry.hours_before_type_cast.to_s.tr(".", ",") : timesheet_hours(hours, blank_zero: true) %>
+    <% end %>
+  <% else %>
+    <%= timesheet_hours(hours, blank_zero: true) %>
+  <% end %>
+</td>
