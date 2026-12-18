@@ -14,6 +14,19 @@ RSpec.describe TimesheetsHelper, type: :helper do
     end
   end
 
+  describe "#timesheet_cell_label" do
+    it "names an entered cell by its column and day" do
+      expect(helper.timesheet_cell_label(:dossiers, Date.new(2026, 12, 21))).to eq("Dossiers, lun. 21/12")
+      expect(helper.timesheet_cell_label("ceg", nil)).to eq("CEG")
+      expect(helper.timesheet_cell_label("prive_present", nil)).to eq("Heures")
+    end
+  end
+
+  it "gives an entered cell and a day's total their stream ids" do
+    expect(helper.timesheet_cell_id(Date.new(2026, 12, 21), :admin)).to eq("ts-cell-2026-12-21-admin")
+    expect(helper.timesheet_day_total_id(Date.new(2026, 12, 21))).to eq("ts-total-2026-12-21")
+  end
+
   it "reads a day as its French short name and dd/mm" do
     expect(helper.timesheet_weekday(Date.new(2026, 12, 20))).to eq("dim.")
     expect(helper.timesheet_short_date(Date.new(2026, 12, 20))).to eq("20/12")

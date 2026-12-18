@@ -1,0 +1,10 @@
+<%# One client's own note in a semi-privé on Saisir, in the same tile as
+    StudioFormBuilder#field (as: :textarea). Each séance of the group saves its
+    client's note (SemiPriveGroup.build_from).
+    Locals: name, id, value (optional), label (optional). %>
+<div class="field semi-prive__note">
+  <div class="field__box">
+    <%= label_tag id, local_assigns.fetch(:label, "Note"), class: "field__label" %>
+    <%= text_area_tag name, local_assigns[:value], id: id, rows: 2, placeholder: "Facultatif", class: "field__input" %>
+  </div>
+</div>

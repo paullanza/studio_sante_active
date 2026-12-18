@@ -93,11 +93,52 @@ RSpec.describe Timesheet do
       expect(hours[:prive_absent]).to eq(1.0)
     end
 
-    it "counts semi-privé séances one by one, until groups exist" do
+    it "counts semi-privé séances logged outside a group one by one" do
       seance(semi, Time.zone.local(2026, 12, 22, 9, 0))
       seance(service_in(:semi_prive), Time.zone.local(2026, 12, 22, 9, 0))
 
       expect(day(Date.new(2026, 12, 22)).hours[:semi_present]).to eq(2.0)
+    end
+
+    it "counts a semi-privé group once, at its duration, under Semi-privé Présent" do
+      create(:semi_prive_group, size: 3, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 22, 9, 0))
+      seance(semi, Time.zone.local(2026, 12, 22, 11, 0), duration: 0.5)
+
+      hours = day(Date.new(2026, 12, 22)).hours
+
+      expect(hours[:semi_present]).to eq(1.5)
+      expect(hours.total).to eq(1.5)
+    end
+
+    it "counts an absent semi-privé group once under Semi-privé Absent" do
+      create(:semi_prive_group, size: 4, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 22, 9, 0), present: false)
+
+      hours = day(Date.new(2026, 12, 22)).hours
+
+      expect(hours[:semi_absent]).to eq(1.0)
+      expect(hours[:semi_present]).to eq(0.0)
+    end
+
+    it "carries a group counted once into the week and period totals" do
+      create(:semi_prive_group, size: 2, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 21, 9, 0))
+      create(:semi_prive_group, size: 3, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 29, 9, 0), present: false)
+
+      expect(timesheet.weeks.map { |week| week.hours.total }).to eq([ 1.0, 1.0 ])
+      expect(timesheet.hours.by_category[:semi_prive]).to eq(2.0)
+    end
+
+    it "lists a semi-privé group as one line with its clients" do
+      group = create(:semi_prive_group, size: 3, trainer: trainer, occurred_at: Time.zone.local(2026, 12, 22, 9, 0))
+      alone = seance(semi, Time.zone.local(2026, 12, 22, 9, 0))
+      meeting = consultation(Time.zone.local(2026, 12, 22, 10, 0))
+
+      tuesday = day(Date.new(2026, 12, 22))
+      line = tuesday.items.first
+
+      expect(tuesday.items.size).to eq(3)
+      expect(line.sessions).to eq(group.sessions.to_a)
+      expect(tuesday.items.drop(1)).to eq([ alone, meeting ])
+      expect(tuesday.unconfirmed_count).to eq(5)
     end
 
     it "counts days in Eastern time" do
@@ -173,10 +214,11 @@ RSpec.describe Timesheet do
     end
   end
 
+  # The one lock for entered hours and notes (TimesheetPolicy, TimesheetNotePolicy).
   describe "#open?" do
-    it "stays open until the end of the Sunday after the period" do
-      expect(timesheet.open?(today: Date.new(2027, 1, 3))).to be(true)
-      expect(timesheet.open?(today: Date.new(2027, 1, 4))).to be(false)
+    it "stays open until the end of the Sunday after the period, Eastern time" do
+      expect(timesheet.open?(now: Time.zone.local(2027, 1, 3, 23, 59, 59))).to be(true)
+      expect(timesheet.open?(now: Time.zone.local(2027, 1, 4, 0, 0, 0))).to be(false)
     end
   end
 
@@ -189,6 +231,80 @@ RSpec.describe Timesheet do
 
       expect(timesheet.notes_on(Date.new(2026, 12, 21))).to eq([ first, second ])
       expect(timesheet.notes_on(Date.new(2026, 12, 23))).to eq([])
+    end
+  end
+
+  describe "entered hours" do
+    def enter(date, column, hours)
+      timesheet.enter_hours(worked_on: date, column: column, hours: hours)
+    end
+
+    it "adds them to the day, the weeks, the period and their pay categories" do
+      seance(prive, Time.zone.local(2026, 12, 21, 9, 0))
+      enter(Date.new(2026, 12, 21), :admin, "1,1")
+      enter(Date.new(2026, 12, 21), :dossiers, "0.25")
+      enter(Date.new(2026, 12, 22), :ceg, "2")
+      enter(Date.new(2026, 12, 23), :comptoir, "3,5")
+
+      monday = day(Date.new(2026, 12, 21))
+      week1 = timesheet.weeks.first
+
+      expect(monday.hours[:admin]).to eq(1.1)
+      expect(monday.hours[:dossiers]).to eq(0.25)
+      expect(monday.hours.total).to eq(2.35)
+      expect(week1.hours.by_category).to include(admin: 1.1, ceg: 2.0, comptoir: 3.5, entrainement_prive: 1.25)
+      expect(timesheet.hours.total).to be_within(0.001).of(7.85)
+    end
+
+    it "replaces a cell's hours, and clears it when blank or 0" do
+      enter(Date.new(2026, 12, 21), :admin, "1")
+      enter(Date.new(2026, 12, 21), :admin, "2,5")
+      expect(day(Date.new(2026, 12, 21)).hours[:admin]).to eq(2.5)
+
+      enter(Date.new(2026, 12, 21), :admin, "")
+      enter(Date.new(2026, 12, 22), :ceg, "1")
+      enter(Date.new(2026, 12, 22), :ceg, "0")
+
+      expect(timesheet.entries.count).to eq(0)
+      expect(timesheet.hours.total).to eq(0)
+    end
+
+    it "takes today but no day after it" do
+      expect(enter(Date.new(2026, 12, 23), :admin, "1").errors).to be_empty
+
+      refused = enter(Date.new(2026, 12, 24), :admin, "1")
+
+      expect(refused.errors[:worked_on]).to eq([ "ne peut pas être après aujourd'hui" ])
+      expect(timesheet.hours.total).to eq(1.0)
+    end
+
+    it "refuses a day outside the period and a column that isn't entered" do
+      expect(enter(Date.new(2026, 12, 19), :admin, "1").errors[:worked_on]).to eq([ "doit être dans la période de la feuille de temps" ])
+      expect(enter(Date.new(2026, 12, 21), :prive_present, "1").errors[:column]).to be_present
+      expect(timesheet.entries.count).to eq(0)
+    end
+
+    it "refuses negative hours, more than two decimals, text and more than 24 h, in French" do
+      format_error = "doit être un nombre positif avec au plus deux décimales (ex. 1,25)"
+
+      expect(enter(Date.new(2026, 12, 21), :admin, "-1").errors[:hours]).to eq([ format_error ])
+      expect(enter(Date.new(2026, 12, 21), :admin, "1,125").errors[:hours]).to eq([ format_error ])
+      expect(enter(Date.new(2026, 12, 21), :admin, "deux").errors[:hours]).to eq([ format_error ])
+      expect(enter(Date.new(2026, 12, 21), :admin, "24,5").errors[:hours]).to eq([ "ne peut pas dépasser 24 h par jour" ])
+      expect(timesheet.entries.count).to eq(0)
+    end
+
+    it "keeps a cell's saved hours when a new value is refused" do
+      enter(Date.new(2026, 12, 21), :admin, "1")
+      enter(Date.new(2026, 12, 21), :admin, "abc")
+
+      expect(timesheet.reload.hours[:admin]).to eq(1.0)
+    end
+
+    it "tells which days can take hours" do
+      expect(timesheet.enterable_day?(Date.new(2026, 12, 23))).to be(true)
+      expect(timesheet.enterable_day?(Date.new(2026, 12, 24))).to be(false)
+      expect(timesheet.enterable_day?(Date.new(2026, 12, 19))).to be(false)
     end
   end
 

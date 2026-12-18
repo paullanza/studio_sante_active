@@ -91,6 +91,24 @@ RSpec.describe "Feuille de temps", type: :request do
         .to eq((Date.new(2027, 1, 3)..Date.new(2027, 1, 16)).map { |d| "#{I18n.l(d, format: '%a')} #{d.strftime('%d/%m')}" })
     end
 
+    it "lets me type entered hours for the days up to today, and adds them to the totals" do
+      Timesheet.for(me, PayPeriod.new(Date.new(2027, 1, 3))).enter_hours(worked_on: Date.new(2027, 1, 4), column: :dossiers, hours: "1,5")
+
+      get timesheet_path
+
+      inputs = Nokogiri::HTML(response.body).css("table.ts input.grid-cell")
+      expect(inputs.map { |input| input["aria-label"] }.uniq.size).to eq(16) # 4 days × Admin, CEG, Comptoir, Dossiers
+      expect(inputs.map { |input| input["aria-label"][/\d+\/\d+/] }.uniq).to eq(%w[03/01 04/01 05/01 06/01])
+      expect(inputs.find { |input| input["aria-label"] == "Dossiers, lun. 04/01" }["value"]).to eq("1,5")
+      expect(tiles["Ent. privé"]).to eq([ "1,5", "1,5", "0" ])
+    end
+
+    it "shows a period past the Sunday after it read-only" do
+      get timesheet_path(periode: "2026-12-20")
+
+      expect(Nokogiri::HTML(response.body).css("table.ts input.grid-cell")).to be_empty
+    end
+
     it "lists a day's séances and consultations in the row under it, without unconfirmed markers" do
       service = create(:fliip_service)
       create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
@@ -149,6 +167,16 @@ RSpec.describe "Feuille de temps", type: :request do
 
       expect(day_detail("2027-01-05")).to include("À définir", "NC")
       expect(Nokogiri::HTML(response.body).css("#jour-2027-01-05 [title='Non confirmée']").size).to eq(1)
+    end
+
+    it "shows a semi-privé group as one line with its clients, without unconfirmed markers" do
+      group = create(:semi_prive_group, size: 3, trainer: admin, occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
+
+      get timesheet_path
+
+      expect(Nokogiri::HTML(response.body).css("#jour-2027-01-05 .ts-item").size).to eq(1)
+      expect(day_detail("2027-01-05")).to include(*group.sessions.map { |s| s.fliip_user.full_name }, "Semi-privé · 3 client·es · 1 h")
+      expect(day_detail("2027-01-05")).not_to include("NC")
     end
   end
 

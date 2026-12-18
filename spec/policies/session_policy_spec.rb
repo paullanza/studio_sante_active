@@ -26,6 +26,38 @@ RSpec.describe SessionPolicy, type: :policy do
     end
   end
 
+  describe "a séance in a semi-privé" do
+    let(:group)   { create(:semi_prive_group, size: 2, trainer: owner) }
+    let(:grouped) { group.sessions.first }
+
+    it "lets the owner edit, remove it and delete the group while none of the group is confirmed" do
+      expect(described_class.new(owner, grouped)).to permit_only_actions(*open_actions, :edit, :update, :destroy, :destroy_group)
+    end
+
+    it "keeps the owner out once another séance of the group is confirmed" do
+      group.sessions.last.update_columns(confirmed: true)
+
+      expect(described_class.new(owner, Session.find(grouped.id))).to permit_only_actions(*open_actions)
+    end
+
+    it "keeps other employees and managers out" do
+      expect(described_class.new(create(:user), grouped)).to permit_only_actions(*open_actions)
+      expect(described_class.new(create(:user, :manager), grouped)).to permit_only_actions(*open_actions)
+    end
+
+    %i[admin super_admin].each do |role|
+      it "lets #{role == :admin ? 'an admin' : 'the super admin'} delete the group, confirmed or not" do
+        group.sessions.each { |s| s.update_columns(confirmed: true) }
+
+        expect(described_class.new(user_for(role), Session.find(grouped.id))).to permit_actions(%i[update destroy destroy_group])
+      end
+    end
+
+    it "offers no group deletion outside a group" do
+      expect(described_class.new(owner, session_record)).to forbid_action(:destroy_group)
+    end
+  end
+
   it "denies everything to a guest" do
     expect(described_class.new(nil, session_record)).to forbid_all_actions
   end

@@ -127,11 +127,13 @@ Rails.application.routes.draw do
   # SESSIONS — BOOKING / CREATION FLOW
   # ---------------------------------------------------------------------
   # Create/Destroy/Edit/Update for session records (the form lives on the
-  # booking page, seances/new). Member `row` renders the séance's card.
+  # booking page, seances/new). Member `row` renders the séance's card;
+  # member `group` (DELETE) deletes the séance's whole semi-privé.
   # =====================================================================
   resources :sessions, only: [:create, :destroy, :edit, :update] do
     member do
       get :row
+      delete :group, action: :destroy_group
     end
   end
 
@@ -177,6 +179,8 @@ Rails.application.routes.draw do
   # one by default). Behind the `timesheet` feature switch (TimesheetPolicy).
   # =====================================================================
   get "feuille-de-temps", to: "timesheets#show", as: :timesheet
+  # One day's entered hours in one column, saved in place (TimesheetEntriesController).
+  patch "feuilles-de-temps/:timesheet_id/heures", to: "timesheet_entries#update", as: :timesheet_entries
   # Day notes on a timesheet (TimesheetNotePolicy).
   resources :timesheet_notes, only: %i[show create edit update destroy], path: "feuille-de-temps/notes"
 

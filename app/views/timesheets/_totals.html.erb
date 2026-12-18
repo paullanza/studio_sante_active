@@ -6,7 +6,7 @@
      [ label, timesheet.hours.by_category.fetch(key), weeks.map { |w| w.hours.by_category.fetch(key) }, false ]
    end %>
 <% tiles << [ "Total", timesheet.hours.total, weeks.map { |w| w.hours.total }, true ] %>
-<section class="timesheet-totals" aria-label="Totaux par catégorie">
+<section class="timesheet-totals" id="timesheet_totals" aria-label="Totaux par catégorie">
   <% tiles.each do |label, period_hours, week_hours, total| %>
     <div class="<%= class_names("timesheet-tile", "timesheet-tile--total" => total) %>">
       <div class="timesheet-tile__head">

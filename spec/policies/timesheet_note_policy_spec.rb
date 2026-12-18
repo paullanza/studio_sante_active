@@ -1,9 +1,8 @@
 require "rails_helper"
 
 RSpec.describe TimesheetNotePolicy, type: :policy do
-  # The first kept period, 20 Dec 2026 – 2 Jan 2027: open until the end of
-  # Sunday 3 January.
-  before { travel_to Time.zone.local(2027, 1, 3, 23, 0) }
+  # Inside the first kept period, 20 Dec 2026 – 2 Jan 2027, so it is open.
+  before { travel_to Time.zone.local(2026, 12, 23, 12, 0) }
 
   def note_on(timesheet, author: timesheet.user)
     build(:timesheet_note, timesheet: timesheet, author: author)
@@ -32,20 +31,13 @@ RSpec.describe TimesheetNotePolicy, type: :policy do
       expect(described_class.new(me, note)).to forbid_actions(%i[update destroy])
     end
 
-    it "still shows the owner their notes once the timesheet is locked" do
+    it "refuses adding, editing and deleting, but still shows the note, once the timesheet is no longer open (Timesheet#open?)" do
       me = create(:user)
       note = note_on(create(:timesheet, user: me))
-      travel_to Time.zone.local(2027, 1, 4, 0, 0)
-
-      expect(described_class.new(me, note)).to permit_action(:show)
-    end
-
-    it "locks notes from the Monday after the period" do
-      me = create(:user)
-      note = note_on(create(:timesheet, user: me))
-      travel_to Time.zone.local(2027, 1, 4, 0, 0)
+      allow(note.timesheet).to receive(:open?).and_return(false)
 
       expect(described_class.new(me, note)).to forbid_actions(%i[create update destroy])
+      expect(described_class.new(me, note)).to permit_action(:show)
     end
   end
 

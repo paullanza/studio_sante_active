@@ -13,7 +13,7 @@ import { Controller } from "@hotwired/stimulus"
 // group (SemiPriveGroup); this only shows what will be saved.
 export default class extends Controller {
   static targets = ["group", "heading", "firstTitle", "firstClient", "section", "slot", "add",
-                    "single", "groupTicket", "ticketClients"]
+                    "single", "groupTicket", "ticketClients", "firstNote", "sharedNote"]
 
   static LABELS = { chargee: "Présent·e", absence: "Absence", moins24: "-24h" }
   static SUBMIT = "Enregistrer le semi-privé"
@@ -33,6 +33,10 @@ export default class extends Controller {
     if (this.hasGroupTarget) this.groupTarget.classList.toggle("client-group--semi-prive", open)
     this.headingTargets.forEach(el => { el.hidden = !open })
     this.firstTitleTargets.forEach(el => { el.hidden = !open })
+    // A semi-privé takes one note per client: the first client's note shows
+    // in their block, and the séance's own note is off (disabled: not sent).
+    this.firstNoteTargets.forEach(el => { el.hidden = !open; el.disabled = !open })
+    this.sharedNoteTargets.forEach(el => { el.hidden = open; el.disabled = open })
     this.refresh()
   }
 

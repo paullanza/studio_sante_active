@@ -9,11 +9,16 @@
 # - a séance counts its duration in its allocation's pay category, Présent
 #   when the client was present, Absent otherwise (Absence and -24h alike);
 # - a consultation counts 1 h in Entraînement privé, Présent or Absent by the
-#   prospect's presence.
-# Entered hours (Admin, CEG, Comptoir, Dossiers) are 0 until staff can type
-# them in. Semi-privé séances count one by one until groups exist (ENG-234).
+#   prospect's presence;
+# - a semi-privé group (SemiPriveGroup) counts once, at its duration, in
+#   its pay category, Présent or Absent by the group's presence. Semi-privé
+#   séances logged one at a time, outside a group (before group booking, or
+#   while it is switched off), count one by one like any séance.
+# Entered hours (Admin, CEG, Comptoir, Dossiers) are what the staff member
+# typed (TimesheetEntry), up to the end of the Sunday after the period.
 class Timesheet < ApplicationRecord
   belongs_to :user
+  has_many :entries, class_name: "TimesheetEntry", dependent: :delete_all
   # Day notes (TimesheetNote), several per day.
   has_many :notes, class_name: "TimesheetNote", inverse_of: :timesheet, dependent: :destroy
 
@@ -70,8 +75,31 @@ class Timesheet < ApplicationRecord
     end
   end
 
+  # A semi-privé group's séances on a day: one line of the day's detail and
+  # one count in the hours. Its séances share trainer, time, duration and
+  # presence (SemiPriveGroup), so the first one speaks for the group.
+  Group = Data.define(:sessions) do
+    def first = sessions.first
+    def occurred_at = first.occurred_at
+    def duration = first.duration
+    def duration_short = first.duration_short
+    def present = first.present
+    def id = first.id
+
+    # Confirmed once every séance is: each séance is confirmed on its own.
+    def confirmed
+      sessions.all?(&:confirmed)
+    end
+
+    # Each client's outcome (Présent·e, Absence or -24h) once, in order.
+    def outcomes
+      sessions.uniq(&:outcome)
+    end
+  end
+
   # One day of the timesheet: its hours and the séances and consultations
-  # behind them, oldest first.
+  # behind them, oldest first. `sessions` lists every séance, a group's one
+  # by one; `items` shows each group as one line.
   Day = Data.define(:date, :hours, :sessions, :consultations) do
     def items?
       sessions.any? || consultations.any?
@@ -81,9 +109,16 @@ class Timesheet < ApplicationRecord
       sessions.count { |s| !s.confirmed } + consultations.count { |c| !c.confirmed }
     end
 
-    # Séances and consultations together, in time order.
+    # Ungrouped séances, semi-privé groups (Group) and consultations
+    # together, in time order.
     def items
-      (sessions + consultations).sort_by { |item| [ item.occurred_at, item.is_a?(Consultation) ? 1 : 0, item.id ] }
+      (lines + consultations).sort_by { |item| [ item.occurred_at, item.is_a?(Consultation) ? 1 : 0, item.id ] }
+    end
+
+    # Each ungrouped séance, and each semi-privé group once (Group).
+    def lines
+      sessions.group_by { |s| s.semi_prive_group_id || [ :seance, s.id ] }.values
+              .map { |list| list.first.semi_prive_group_id ? Group.new(sessions: list) : list.first }
     end
   end
 
@@ -155,11 +190,17 @@ class Timesheet < ApplicationRecord
     following unless following.starts_on > self.class.default_period(today: today).starts_on
   end
 
-  # Open for its staff member until the end of the Sunday after the period
-  # (Eastern time): they add and delete their notes until then. Stands in for
-  # the Ouverte status until timesheet statuses exist (ENG-83).
-  def open?(today: Date.current)
-    today <= period.ends_on + 1
+  # The one lock on a timesheet: open for its staff member until the end of
+  # the Sunday after the period (Eastern time). While open they type their
+  # entered hours (TimesheetPolicy#enter_hours?) and add, edit and delete
+  # their notes (TimesheetNotePolicy). Timesheet statuses (ENG-83) replace
+  # this date rule here, in one place.
+  def open_until
+    (period.ends_on + 1).in_time_zone.end_of_day
+  end
+
+  def open?(now: Time.current)
+    now <= open_until
   end
 
   # ---------------------------------------------------------------------
@@ -179,8 +220,10 @@ class Timesheet < ApplicationRecord
     @days ||= begin
       sessions_by_day = sessions.group_by { |s| s.occurred_at.to_date }
       consultations_by_day = consultations.group_by { |c| c.occurred_at.to_date }
+      entered_by_day = entered_hours_by_day
       period.range.map do |date|
-        build_day(date, sessions_by_day.fetch(date, []), consultations_by_day.fetch(date, []))
+        day = build_day(date, sessions_by_day.fetch(date, []), consultations_by_day.fetch(date, []))
+        day.with(hours: day.hours + entered_by_day.fetch(date, Hours.new))
       end
     end
   end
@@ -197,10 +240,42 @@ class Timesheet < ApplicationRecord
     days.sum(&:unconfirmed_count)
   end
 
+  # ---------------------------------------------------------------------
+  # Entered hours
+  # ---------------------------------------------------------------------
+
+  # Entered hours are typed while the timesheet is open (#open?).
+
+  # A day hours can be entered for: in the period, and today or before.
+  def enterable_day?(date, today: Date.current)
+    period.range.cover?(date) && date <= today
+  end
+
+  # Sets one day's hours in one entered column (« 1,5 », « 0.25 »). Blank or
+  # zero clears the cell. Returns the entry, with its errors when refused.
+  def enter_hours(worked_on:, column:, hours:)
+    entry = entries.find_or_initialize_by(worked_on: worked_on, column: column.to_s)
+    entry.hours = hours.presence || "0"
+    return entry unless entry.valid?
+
+    entry.hours.zero? ? (entry.destroy! if entry.persisted?) : entry.save!
+    @days = nil
+    entry
+  rescue ActiveRecord::RecordNotUnique
+    retry # the same cell saved twice at once: update the row that won
+  end
+
   private
 
   def notes_by_day
     @notes_by_day ||= notes.chronological.includes(:author, :editor).group_by(&:day)
+  end
+
+  # Read from the table, not the association, which may hold a refused entry.
+  def entered_hours_by_day
+    TimesheetEntry.where(timesheet_id: id).group_by(&:worked_on).transform_values do |day_entries|
+      Hours.new(day_entries.to_h { |entry| [ entry.column.to_sym, entry.hours.to_f ] })
+    end
   end
 
   # The period's séances and consultations, oldest first, with what the grid
@@ -217,17 +292,22 @@ class Timesheet < ApplicationRecord
 
   def build_day(date, sessions, consultations)
     by_column = Hash.new(0.0)
-    sessions.each { |session| by_column[column_for(session)] += session.duration.to_f }
     consultations.each do |consultation|
       by_column[consultation.present == false ? :prive_absent : :prive_present] += CONSULTATION_HOURS
     end
-    Day.new(date: date, hours: Hours.new(by_column), sessions: sessions, consultations: consultations)
+    day = Day.new(date: date, hours: Hours.new, sessions: sessions, consultations: consultations)
+    # A group's line counts once, at the shared duration and presence.
+    day.lines.each { |line| by_column[column_for(line)] += line.duration.to_f }
+    day.with(hours: Hours.new(by_column))
   end
 
-  def column_for(session)
+  # The column for a séance or a semi-privé group (its first séance's
+  # service: every séance in a group is on a Semi-privé allocation).
+  def column_for(line)
+    session = line.is_a?(Group) ? line.first : line
     category = session.fliip_service&.service_definition&.pay_category
     prefix = CATEGORY_PREFIXES.fetch(category, DEFAULT_PREFIX)
-    :"#{prefix}_#{session.present ? 'present' : 'absent'}"
+    :"#{prefix}_#{line.present ? 'present' : 'absent'}"
   end
 
   def starts_on_a_kept_period

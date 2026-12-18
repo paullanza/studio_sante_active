@@ -4,7 +4,10 @@
 # seed prints them). The services are on the first semi-privé allocation with
 # séances (db/seeds/allocations.rb makes one on a fresh database).
 # Idempotent: keyed by purchase ids Fliip doesn't use. Remove with:
-#   FliipService.where(remote_purchase_id: SEMI_PRIVE_SEED_PURCHASES).delete_all
+#   services = FliipService.where(remote_purchase_id: SEMI_PRIVE_SEED_PURCHASES)
+#   SemiPriveGroup.where(id: Session.where(fliip_service: services).select(:semi_prive_group_id)).destroy_all
+#   Session.where(fliip_service: services).delete_all
+#   services.delete_all
 SEMI_PRIVE_SEED_PURCHASES = (990_101..990_104).to_a.freeze
 
 definition = ServiceDefinition.semi_prive.where("paid_sessions > 0").where.not(free_sessions: nil).order(:service_id).first
@@ -25,4 +28,25 @@ else
                          purchase_date: 7.days.ago, start_date: 7.days.ago.to_date, expire_date: 90.days.from_now.to_date)
   end
   puts "Semi-privé seed: #{definition.service_name} for #{clients.map(&:full_name).join(', ')}"
+end
+
+# A semi-privé of 3 of those clients, logged by c@c.c (an employee) yesterday
+# at 10:00, so a group can be edited or taken apart from Saisir or the
+# Service page (ENG-78). Idempotent: skipped once any of those services has a
+# group.
+seed_services = FliipService.where(remote_purchase_id: SEMI_PRIVE_SEED_PURCHASES).order(:remote_purchase_id).first(3)
+trainer = User.find_by(email: "c@c.c")
+
+if Session.where(fliip_service: seed_services).where.not(semi_prive_group_id: nil).exists?
+  puts "Semi-privé group seed: already there"
+elsif trainer.nil? || seed_services.size < 3
+  puts "Semi-privé group seed: skipped, no c@c.c or fewer than 3 seeded services"
+else
+  template = Session.new(user: trainer, created_by: trainer, occurred_at: 1.day.ago.change(hour: 10), duration: 1.0, present: true)
+  group = SemiPriveGroup.build_from(template, seed_services.map { |s| { fliip_user_id: s.fliip_user_id, fliip_service_id: s.id } })
+  if group.save
+    puts "Semi-privé group seed: #{group.sessions.size} séances for #{trainer.email}"
+  else
+    puts "Semi-privé group seed: not saved (#{group.sessions.flat_map { |s| s.errors.full_messages }.uniq.join(', ')})"
+  end
 end

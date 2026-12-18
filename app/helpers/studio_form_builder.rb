@@ -112,6 +112,18 @@ class StudioFormBuilder < ActionView::Helpers::FormBuilder
     end
   end
 
+  # A bare input filling a grid cell (« Feuille de temps »): no tile, the
+  # label read by screen readers only, the error as the input's tooltip (the
+  # page shows it in the flash). Other options go to the input.
+  def cell(attribute, label:, **input_options)
+    error = error_for(attribute)
+    text_field(attribute, input_options.merge(
+      class: [ "grid-cell", ("grid-cell--invalid" if error), input_options[:class] ].compact.join(" "),
+      title: error, autocomplete: "off",
+      aria: { label: label, invalid: ("true" if error) }.merge(input_options.fetch(:aria, {}))
+    ))
+  end
+
   # Radio buttons styled as a toggle. `choices` is a list of [label, value].
   # A boolean attribute can use "1"/"0" values: the option matching the
   # current value is checked either way.

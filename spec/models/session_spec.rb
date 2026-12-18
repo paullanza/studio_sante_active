@@ -488,4 +488,102 @@ RSpec.describe Session, type: :model do
       expect(group.sessions.map(&:semi_prive_group)).to all(eq(group))
     end
   end
+
+  describe "editing a semi-privé" do
+    let(:trainer) { create(:user) }
+    let(:group)   { create(:semi_prive_group, size: 3, trainer: trainer, occurred_at: 1.day.ago.change(hour: 10, min: 0)) }
+    let(:edited)  { group.sessions.first }
+    let(:partners) { group.sessions.drop(1) }
+
+    it "applies a new time, duration and presence to every séance of the group" do
+      edited.assign_attributes(occurred_at: 1.day.ago.change(hour: 14, min: 0), duration: 0.5, present: false)
+
+      expect(edited.save_with_group).to be(true)
+      group.sessions.each(&:reload)
+      shared = group.sessions.map { |s| [ s.occurred_at, s.duration, s.present ] }.uniq
+      expect(shared).to eq([ [ 1.day.ago.change(hour: 14, min: 0), 0.5, false ] ])
+    end
+
+    it "keeps the note to the edited séance" do
+      edited.note = "Arrivée en retard"
+      edited.save_with_group
+
+      expect(edited.reload.note).to eq("Arrivée en retard")
+      expect(partners.map { |s| s.reload.note }).to all(be_nil)
+    end
+
+    it "moves every séance to the new trainer" do
+      other = create(:user)
+      edited.user = other
+      edited.save_with_group
+
+      expect(group.sessions.map { |s| s.reload.user_id }).to all(eq(other.id))
+    end
+
+    it "chooses each séance's outcome again from its own service" do
+      # The second client has no absence left: -24h; the others use an absence.
+      create(:service_usage_adjustment, fliip_service: partners.first.fliip_service, kind: :free_used, amount: 2)
+      edited.present = false
+
+      expect(edited.save_with_group).to be(true)
+      expect(group.sessions.map { |s| s.reload.outcome }).to eq(%i[absence moins24 absence])
+    end
+
+    it "saves nothing when one séance can't take the change, and names that client in the reason" do
+      service = partners.last.fliip_service
+      create(:service_usage_adjustment, fliip_service: service, kind: :paid_used, amount: 9.5)
+      edited.assign_attributes(occurred_at: 1.day.ago.change(hour: 14, min: 0), duration: 1.0)
+      partners.last.update_columns(duration: 0.5)
+
+      expect(edited.save_with_group).to be(false)
+      expect(edited.errors[:base]).to include("#{service.fliip_user.full_name} : Aucune séance payante disponible pour ce service.")
+      expect(group.sessions.map { |s| s.reload.occurred_at.hour }).to all(eq(10))
+    end
+
+    it "edits a semi-privé séance logged before groups on its own" do
+      single = create(:session, fliip_service: service, user: staff)
+
+      single.note = "Seule"
+      expect(single.save_with_group).to be(true)
+      expect(single.reload.note).to eq("Seule")
+    end
+  end
+
+  describe "removing a séance from a semi-privé" do
+    it "removes one client from a group of 3, down to 2" do
+      group = create(:semi_prive_group, size: 3)
+
+      expect(group.sessions.first.destroy).to be_truthy
+      expect(group.reload.sessions.size).to eq(2)
+    end
+
+    it "refuses to remove one client from a group of 2" do
+      group = create(:semi_prive_group, size: 2)
+      session = group.sessions.first
+
+      expect(session.destroy).to be(false)
+      expect(session.errors[:base]).to include(Session::SEMI_PRIVE_LAST_PAIR_MESSAGE)
+      expect(group.reload.sessions.size).to eq(2)
+    end
+
+    it "deletes a group of 2 with all its séances" do
+      group = create(:semi_prive_group, size: 2)
+
+      expect { group.destroy }.to change(Session, :count).by(-2)
+    end
+
+    it "tells a group of 2 from a larger one" do
+      expect(create(:semi_prive_group, size: 2).sessions.first).to be_last_semi_prive_pair
+      expect(create(:semi_prive_group, size: 3).sessions.first).not_to be_last_semi_prive_pair
+      expect(create(:session)).not_to be_last_semi_prive_pair
+    end
+
+    it "names the group's other séances" do
+      group = create(:semi_prive_group, size: 3)
+      first, *others = group.sessions
+
+      expect(first.semi_prive_partners).to eq(others)
+      expect(create(:session).semi_prive_partners).to eq([])
+    end
+  end
 end

@@ -8,7 +8,7 @@
   // The sticky nav's height, where the sheet's header stops on desktop.
   --ts-sticky-top: calc(var(--safe-top) + 61px);
   --ts-rule: var(--border);
-  --ts-hours-width: 52px;
+  --ts-hours-width: 60px;
 
   display: flex;
   flex-direction: column;
@@ -135,7 +135,7 @@
 .ts {
   width: 100%;
   // Leaves the Notes column about 220 px when the sheet scrolls sideways.
-  min-width: 910px;
+  min-width: 1000px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -152,7 +152,7 @@
 }
 
 .ts__col-total {
-  width: 58px;
+  width: 64px;
 }
 
 .ts th,
@@ -211,6 +211,15 @@
   text-align: left;
 }
 
+// An entered cell the staff member can type in: the input fills it.
+.ts .ts__entry {
+  padding: 0;
+}
+
+.ts__entry-form {
+  height: 100%;
+}
+
 .ts__total {
   background: var(--surface-2);
   font-weight: 700;
@@ -259,7 +268,16 @@
   background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
 }
 
-.ts__day.is-weekend > tr:first-child > .ts__total {
+.ts__day.is-weekend > tr:first-child > // An entered cell the staff member can type in: the input fills it.
+.ts .ts__entry {
+  padding: 0;
+}
+
+.ts__entry-form {
+  height: 100%;
+}
+
+.ts__total {
   background: var(--surface-2);
 }
 

@@ -17,6 +17,18 @@ class TimesheetPolicy < ApplicationPolicy
     mine? && record.user_id == user.id
   end
 
+  # Typing entered hours (Admin, CEG, Comptoir, Dossiers): the owner, while
+  # the timesheet is open (Timesheet#open?, the one lock, which timesheet
+  # statuses replace in ENG-83). Managers and admins get others' later.
+  def enter_hours?
+    show? && record.open?
+  end
+
+  # One day's entered cells: as enter_hours?, for a day that has happened.
+  def enter_hours_on?(date)
+    enter_hours? && record.enterable_day?(date)
+  end
+
   # « Non confirmée » markers on a timesheet: only admins confirm séances and
   # consultations, so only they need to see what is left to confirm.
   def show_unconfirmed?

@@ -96,7 +96,7 @@ module BookingPage
   # Saisir's side list: the trainer's 10 latest séances, each showing its
   # service's usage, counted for the whole list at once.
   def latest_sessions_of(trainer)
-    sessions = Session.where(user: trainer).includes(:fliip_user, fliip_service: %i[service_definition fliip_user])
+    sessions = Session.where(user: trainer).includes(:fliip_user, fliip_service: %i[service_definition fliip_user], semi_prive_group: :sessions)
                       .order_by_occurred_at_desc.limit(10).to_a
     FliipService.preload_usage(sessions.map(&:fliip_service))
     sessions
