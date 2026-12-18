@@ -279,4 +279,30 @@ RSpec.describe "Feuilles de temps", type: :request do
       expect(pager).to be_nil
     end
   end
+
+  describe "the hh:mm line" do
+    before do
+      create(:session, user: trainer, fliip_service: create(:fliip_service), duration: 0.5)
+        .update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
+    end
+
+    it "shows under the hours on someone else's timesheet and on the period page for an admin" do
+      sign_in create(:user, :admin)
+
+      get staff_timesheet_path(trainer)
+      expect(page.css(".timesheet-tile .ts-hhmm").map(&:text)).to include("0h30")
+
+      get timesheets_path
+      expect(page.css("tbody.timesheet-period__staff .ts-hhmm").map(&:text)).to include("0h30")
+    end
+
+    it "stays hidden from a manager while timesheet_hhmm is off" do
+      switches_on
+      sign_in manager
+
+      get staff_timesheet_path(trainer)
+
+      expect(page.css(".ts-hhmm")).to be_empty
+    end
+  end
 end

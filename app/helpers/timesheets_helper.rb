@@ -50,12 +50,41 @@ module TimesheetsHelper
     date ? "#{name}, #{timesheet_weekday(date)} #{timesheet_short_date(date)}" : name
   end
 
-  # Hours French style: 1.5 → « 1,5 », 2.0 → « 2 », 0.25 → « 0,25 ».
-  # Zero reads « 0 », or nothing with `blank_zero: true` (a day's cells).
-  def timesheet_hours(value, blank_zero: false)
+  # Hours French style (timesheet_decimal_hours), with the same hours as
+  # hh:mm (timesheet_hhmm) on a smaller line under them for those who see it
+  # (TimesheetPolicy#show_hhmm?, behind the `timesheet_hhmm` switch): « 1,1 »
+  # over « 1h06 ». Zero reads « 0 » alone, or « 0 » over « 0h00 » with
+  # `zero_hhmm: true` (the top bar's tiles, which keep one shape), or nothing
+  # with `blank_zero: true` (a day's cells). Inputs show
+  # timesheet_decimal_hours only: entry stays decimal.
+  def timesheet_hours(value, blank_zero: false, zero_hhmm: false)
     return "" if blank_zero && value.to_f.zero?
 
+    decimal = timesheet_decimal_hours(value)
+    return decimal if (value.to_f.zero? && !zero_hhmm) || !timesheet_hhmm?
+
+    safe_join([ decimal, tag.span(timesheet_hhmm(value), class: "ts-hhmm") ])
+  end
+
+  # Hours French style: 1.5 → « 1,5 », 2.0 → « 2 », 0.25 → « 0,25 ».
+  def timesheet_decimal_hours(value)
     format_count(value)
+  end
+
+  # Hours and minutes, to the nearest minute, with no spaces: 1.1 → « 1h06 »,
+  # 0.25 → « 0h15 », -1.5 → « -1h30 » (an hours correction).
+  def timesheet_hhmm(value)
+    minutes = (value.to_f * 60).round
+    sign = minutes.negative? ? "-" : ""
+    hours, rest = minutes.abs.divmod(60)
+    "#{sign}#{hours}h#{rest.to_s.rjust(2, '0')}"
+  end
+
+  # Whether hours get their hh:mm line, once per request.
+  def timesheet_hhmm?
+    return @timesheet_hhmm if defined?(@timesheet_hhmm)
+
+    @timesheet_hhmm = policy(Timesheet).show_hhmm?
   end
 
   # « dim. » and « 20/12 », for the date column.
@@ -88,7 +117,7 @@ module TimesheetsHelper
     day = entry.day && "#{timesheet_weekday(entry.day)} #{timesheet_short_date(entry.day)}"
     case entry.kind
     when "hours"
-      "#{timesheet_cell_label(entry.column, entry.day)} : #{timesheet_hours(entry.before)} → #{timesheet_hours(entry.after)}"
+      "#{timesheet_cell_label(entry.column, entry.day)} : #{timesheet_decimal_hours(entry.before)} → #{timesheet_decimal_hours(entry.after)}"
     when "note_added" then "Note ajoutée, #{day} : « #{entry.after} »"
     when "note_edited" then "Note modifiée, #{day} : « #{entry.before} » → « #{entry.after} »"
     when "note_deleted" then "Note supprimée, #{day} : « #{entry.before} »"

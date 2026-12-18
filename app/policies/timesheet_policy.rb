@@ -51,6 +51,13 @@ class TimesheetPolicy < ApplicationPolicy
     admin_or_above?
   end
 
+  # Each hour on a timesheet with its hh:mm under it (« 1,1 » over
+  # « 1 h 06 »). Behind its own `timesheet_hhmm` switch: while it is off,
+  # only admins and super admins see it.
+  def show_hhmm?
+    mine? && (admin_or_above? || FeatureSwitch.on?(:timesheet_hhmm))
+  end
+
   # The timesheets each role may see: their own, plus, for those who see the
   # period page, everyone's but the super admins'.
   class Scope < ApplicationPolicy::Scope

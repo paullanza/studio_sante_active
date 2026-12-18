@@ -2,6 +2,11 @@ require "rails_helper"
 
 RSpec.describe TimesheetsHelper, type: :helper do
   describe "#timesheet_hours" do
+    before do
+      policy = instance_double(TimesheetPolicy, show_hhmm?: false)
+      helper.define_singleton_method(:policy) { |_record| policy }
+    end
+
     it "reads hours French style, without a trailing « ,0 »" do
       expect(helper.timesheet_hours(1.5)).to eq("1,5")
       expect(helper.timesheet_hours(2.0)).to eq("2")
@@ -11,6 +16,55 @@ RSpec.describe TimesheetsHelper, type: :helper do
     it "shows zero, or nothing for a day's empty cell" do
       expect(helper.timesheet_hours(0.0)).to eq("0")
       expect(helper.timesheet_hours(0.0, blank_zero: true)).to eq("")
+    end
+  end
+
+  describe "#timesheet_hhmm" do
+    it "reads decimal hours as hours and minutes, to the nearest minute" do
+      expect(helper.timesheet_hhmm(1.1)).to eq("1h06")
+      expect(helper.timesheet_hhmm(0.25)).to eq("0h15")
+      expect(helper.timesheet_hhmm(2.0)).to eq("2h00")
+      expect(helper.timesheet_hhmm(0.33)).to eq("0h20")
+      expect(helper.timesheet_hhmm(0.999)).to eq("1h00")
+      expect(helper.timesheet_hhmm(12.75)).to eq("12h45")
+      expect(helper.timesheet_hhmm(0)).to eq("0h00")
+      expect(helper.timesheet_hhmm(-1.5)).to eq("-1h30")
+    end
+  end
+
+  describe "#timesheet_hours with the hh:mm line" do
+    # Pundit's `policy` is a controller helper method, not on the helper spec's view.
+    def shown(shown)
+      policy = instance_double(TimesheetPolicy, show_hhmm?: shown)
+      helper.define_singleton_method(:policy) { |_record| policy }
+    end
+
+    it "puts the hh:mm under the decimal hours for those who see it" do
+      shown(true)
+
+      html = Nokogiri::HTML.fragment(helper.timesheet_hours(1.1))
+      expect(html.children.first.text).to eq("1,1")
+      expect(html.at_css("span.ts-hhmm").text).to eq("1h06")
+      expect(helper.timesheet_decimal_hours(1.1)).to eq("1,1")
+    end
+
+    it "leaves zero alone" do
+      shown(true)
+
+      expect(helper.timesheet_hours(0.0)).to eq("0")
+      expect(helper.timesheet_hours(0.0, blank_zero: true)).to eq("")
+    end
+
+    it "gives zero its « 0h00 » where every figure keeps one shape (the top bar's tiles)" do
+      shown(true)
+
+      expect(Nokogiri::HTML.fragment(helper.timesheet_hours(0.0, zero_hhmm: true)).at_css("span.ts-hhmm").text).to eq("0h00")
+    end
+
+    it "shows decimal hours alone to those who don't see it" do
+      shown(false)
+
+      expect(helper.timesheet_hours(1.1)).to eq("1,1")
     end
   end
 

@@ -98,6 +98,23 @@ RSpec.describe "Entered hours on « Feuille de temps »", type: :request do
     end
   end
 
+  context "with hh:mm under the hours (timesheet_hhmm on)" do
+    before do
+      FeatureSwitch.turn_on!(:timesheet)
+      FeatureSwitch.turn_on!(:timesheet_hhmm)
+      sign_in me
+    end
+
+    it "redraws the day's total with its hh:mm and keeps the cell decimal" do
+      enter(timesheet, "2027-01-05", "1,1")
+
+      page = Nokogiri::HTML(response.body)
+      total = page.at_css("turbo-stream[target='ts-total-2027-01-05'] template")
+      expect(Nokogiri::HTML.fragment(total.inner_html).at_css(".ts-hhmm").text).to eq("1h06")
+      expect(page.at_css("turbo-stream[target='ts-cell-2027-01-05-admin'] input.grid-cell")["value"]).to eq("1,1")
+    end
+  end
+
   context "with the timesheet switch off" do
     it "refuses an employee" do
       sign_in me

@@ -244,4 +244,31 @@ RSpec.describe TimesheetPolicy, type: :policy do
       expect(resolve(boss)).to contain_exactly(employees, managers, bosses)
     end
   end
+
+  describe "the hh:mm line under hours" do
+    before { FeatureSwitch.turn_on!(:timesheet) }
+
+    %i[employee manager].each do |role|
+      it "is hidden from a#{'n' if role == :employee} #{role} while timesheet_hhmm is off, and theirs once it is on" do
+        policy = described_class.new(user_for(role), Timesheet)
+
+        expect(policy).to forbid_action(:show_hhmm)
+        FeatureSwitch.turn_on!(:timesheet_hhmm)
+        expect(policy).to permit_action(:show_hhmm)
+      end
+    end
+
+    %i[admin super_admin].each do |role|
+      it "is shown to a#{'n' if role == :admin} #{role} while timesheet_hhmm is off" do
+        expect(described_class.new(user_for(role), Timesheet)).to permit_action(:show_hhmm)
+      end
+    end
+
+    it "needs the timesheet itself" do
+      FeatureSwitch.turn_off!(:timesheet)
+      FeatureSwitch.turn_on!(:timesheet_hhmm)
+
+      expect(described_class.new(user_for(:employee), Timesheet)).to forbid_action(:show_hhmm)
+    end
+  end
 end
