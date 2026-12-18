@@ -79,6 +79,26 @@ RSpec.describe "Bookings", type: :request do
         expect(reasons).to contain_exactly("Allocation à définir : contactez un administrateur", "Toutes les séances utilisées")
       end
 
+      it "offers « 1 h 30 » alone for a 90-minute service, « 1 h » and « 30 min » otherwise" do
+        ninety = create(:fliip_service, fliip_user: client, service_definition: create(:service_definition, :ninety_minutes))
+        other = create(:fliip_service, fliip_user: client)
+
+        get new_seance_path(fliip_user_id: client.id, fliip_service_id: ninety.id)
+
+        page = Nokogiri::HTML(response.body)
+        shown = page.css(".segmented__option:not([hidden]) input[name='session[duration]']")
+        expect(shown.map { |input| [ input["value"], input["checked"] ] }).to eq([ [ "1.5", "checked" ] ])
+        expect(page.css(".segmented__option[hidden] input[name='session[duration]']").map { |input| input["disabled"] }).to eq(%w[disabled disabled])
+        # The service radios say which services are 90-minute ones (seance_duration_controller.js).
+        expect(service_radio(ninety)["data-ninety-minutes"]).to eq("true")
+        expect(service_radio(other)["data-ninety-minutes"]).to eq("false")
+
+        get new_seance_path(fliip_user_id: client.id, fliip_service_id: other.id)
+
+        shown = Nokogiri::HTML(response.body).css(".segmented__option:not([hidden]) input[name='session[duration]']")
+        expect(shown.map { |input| input["value"] }).to eq(%w[1.0 0.5])
+      end
+
       it "preselects the service from fliip_service_id" do
         create(:fliip_service, fliip_user: client)
         wanted = create(:fliip_service, fliip_user: client)

@@ -141,6 +141,11 @@ textarea.field__input {
   display: flex;
 }
 
+// An option the form doesn't offer right now (Saisir's « Durée »).
+.segmented__option[hidden] {
+  display: none;
+}
+
 .segmented__input {
   position: absolute;
   opacity: 0;

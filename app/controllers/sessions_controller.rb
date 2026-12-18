@@ -17,6 +17,7 @@ class SessionsController < ApplicationController
     @session.occurred_at = parsed_occurred_at_from_params
     @session.confirmed   = false
     @session.present     = params.dig(:session, :present) == "1"
+    @session.duration    = submitted_duration
     @session.semi_prive_group_required = policy(Session).book_semi_prive_group?
     return create_semi_prive_group if @session.fliip_service&.semi_prive? && @session.semi_prive_group_required?
 
@@ -172,10 +173,11 @@ class SessionsController < ApplicationController
     end
   end
 
-  # One hour unless the form sends another duration.
+  # The service's default (1 h, or 1 h 30 on a 90-minute service) unless the
+  # form sends another duration.
   def submitted_duration
     duration = params.dig(:session, :duration)
-    duration.present? ? duration.to_f : 1.0
+    duration.present? ? duration.to_f : @session.default_duration
   end
 
   def render_edit_card(status: :ok)

@@ -58,8 +58,13 @@ class Session < ApplicationRecord
   # Validations
   # -----------------------------------------
 
-  # A séance lasts 1 h or 30 min (GLOSSARY.md).
-  DURATIONS = [ 0.5, 1.0 ].freeze
+  # A séance lasts 1 h or 30 min, or 1 h 30 on a 90-minute service, and only
+  # then (ServiceDefinition#ninety_minutes?, GLOSSARY.md « Séance »).
+  STANDARD_DURATIONS = [ 0.5, 1.0 ].freeze
+  NINETY_MINUTES = 1.5
+  DURATIONS = [ *STANDARD_DURATIONS, NINETY_MINUTES ].freeze
+  NINETY_MINUTES_MESSAGE = "doit être 1 h 30 pour ce service".freeze
+  STANDARD_DURATION_MESSAGE = "doit être 1 h ou 30 min".freeze
 
   # Booking refused while the allocation is « à définir » (counts or pay
   # category missing). The model doesn't know who is booking: SessionsController
@@ -70,7 +75,12 @@ class Session < ApplicationRecord
   SEMI_PRIVE_ALONE_MESSAGE = "Un semi-privé se saisit avec au moins un·e autre client·e.".freeze
   SEMI_PRIVE_LAST_PAIR_MESSAGE = "Un semi-privé compte au moins 2 client·es : supprimez le groupe plutôt que cette séance.".freeze
   NOT_SEMI_PRIVE_MESSAGE = "n'est pas un service semi-privé.".freeze
-  validates :duration, inclusion: { in: DURATIONS, message: "doit être 1 h ou 30 min" }
+  # Without a service (fliip_service_id says so) any duration a séance can have.
+  validates :duration, inclusion: { in: DURATIONS, message: "doit être 1 h, 30 min ou 1 h 30" }, unless: :fliip_service
+  # The duration the service allows (allowed_durations): checked when the
+  # séance is logged and when its duration or service changes, so a séance
+  # logged before an allocation changed still saves its other edits.
+  validate :duration_fits_service, if: -> { new_record? || will_save_change_to_duration? || will_save_change_to_fliip_service_id? }
 
   # These fields must always be provided when creating a session.
   validates :fliip_user_id, :fliip_service_id, :created_by_id, :occurred_at, presence: true
@@ -230,13 +240,15 @@ class Session < ApplicationRecord
   # Display Helpers
   # -----------------------------------------
   # Returns a human-friendly display for the duration:
-  #   - "1 hour" for 1.0
-  #   - "30 minutes" for 0.5
+  #   - "1 heure" for 1.0
+  #   - "Demi-heure" for 0.5
+  #   - "1 h 30" for 1.5
   #   - "<value> h" for other values
   def duration_display
     case duration
     when 1.0 then "1 heure"
     when 0.5 then "Demi-heure"
+    when 1.5 then "1 h 30"
     else          "#{duration.to_f} h"
     end
   end
@@ -420,6 +432,22 @@ class Session < ApplicationRecord
     false
   end
 
+  # Whether the séance's service is a 90-minute one (ServiceDefinition#ninety_minutes?).
+  def ninety_minutes?
+    fliip_service&.ninety_minutes? || false
+  end
+
+  # The durations this séance's service allows: « 1 h 30 » alone on a
+  # 90-minute service, « 1 h » or « 30 min » on any other.
+  def allowed_durations
+    ninety_minutes? ? [ NINETY_MINUTES ] : STANDARD_DURATIONS
+  end
+
+  # 1 h 30 on a 90-minute service, 1 h otherwise.
+  def default_duration
+    ninety_minutes? ? NINETY_MINUTES : 1.0
+  end
+
   # What the service has left for this séance when it is edited: the absences
   # (or paid séances) remaining, plus what this séance used as last saved.
   def free_left_excluding_self
@@ -438,14 +466,14 @@ class Session < ApplicationRecord
   # Determines the session type ("free" or "paid") and sets duration.
   #
   # Rules:
-  # - Default duration is 1.0 hour unless provided.
+  # - Default duration is default_duration (1 h, or 1 h 30 on a 90-minute service) unless provided.
   # - If present is true → always "paid".
   # - If no service definition exists → default to "paid" (can't evaluate free allowance).
   # - Otherwise:
   #     Use "free" if enough free sessions remain for the full duration.
   #     Otherwise, "paid".
   def set_session_type_and_duration
-    self.duration = (duration.presence || 1.0).to_f
+    self.duration = (duration.presence || default_duration).to_f
 
     return if fliip_service_id.blank? || fliip_service.nil?
 
@@ -466,7 +494,7 @@ class Session < ApplicationRecord
   # Same rules as on create, with this séance's own usage (as last saved)
   # given back, so it doesn't count against itself.
   def recalculate_type
-    self.duration = (duration.presence || 1.0).to_f
+    self.duration = (duration.presence || default_duration).to_f
     return if fliip_service.nil?
 
     self.session_type =
@@ -513,6 +541,14 @@ class Session < ApplicationRecord
   # -----------------------------------------
   # Validation Helpers
   # -----------------------------------------
+
+  # 1 h 30 on a 90-minute service and nothing else; 1 h or 30 min elsewhere.
+  def duration_fits_service
+    return if fliip_service.nil?
+    return if allowed_durations.include?(duration.to_f)
+
+    errors.add(:duration, ninety_minutes? ? NINETY_MINUTES_MESSAGE : STANDARD_DURATION_MESSAGE)
+  end
 
   # Prevent booking if quotas would be exceeded.
   # Uses FliipService's quota calculations (which include bonuses and adjustments).

@@ -728,6 +728,64 @@ RSpec.describe "Sessions", type: :request do
     end
   end
 
+  describe "a 90-minute service" do
+    let(:ninety) { create(:fliip_service, service_definition: create(:service_definition, :ninety_minutes)) }
+    let(:stream) { { "Accept" => "text/vnd.turbo-stream.html, text/html" } }
+
+    def ninety_params(**overrides)
+      { session: { fliip_user_id: ninety.fliip_user_id, fliip_service_id: ninety.id, date: Date.current.iso8601,
+                   time: "10:00", present: "1" }.merge(overrides) }
+    end
+
+    before { sign_in employee }
+
+    it "logs a 1 h 30 séance" do
+      expect { post sessions_path, params: ninety_params(duration: "1.5") }.to change(Session, :count).by(1)
+
+      expect(Session.last).to have_attributes(duration: 1.5, session_type: "paid")
+    end
+
+    it "logs 1 h 30 when no duration is sent" do
+      post sessions_path, params: ninety_params
+
+      expect(Session.last.duration).to eq(1.5)
+    end
+
+    it "refuses 1 h" do
+      expect { post sessions_path, params: ninety_params(duration: "1.0") }.not_to change(Session, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "refuses 1 h 30 on another service" do
+      expect { post sessions_path, params: session_params(duration: "1.5") }.not_to change(Session, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "offers only « 1 h 30 » in the edit card" do
+      seance = create(:session, fliip_service: ninety, user: employee, duration: 1.5)
+
+      get edit_session_path(seance), headers: { "Turbo-Frame" => "session_#{seance.id}" }
+
+      choices = Nokogiri::HTML(response.body).css("input[name='session[duration]']")
+      expect(choices.map { |input| input["value"] }).to eq([ "1.5" ])
+    end
+
+    it "keeps 1 h 30 on edit and refuses 1 h" do
+      seance = create(:session, fliip_service: ninety, user: employee, duration: 1.5)
+      edit_params = { date: Date.current.iso8601, time: "11:00", present: "1" }
+
+      patch session_path(seance), params: { session: edit_params.merge(duration: "1.5") }, headers: stream
+      expect(response).to have_http_status(:ok)
+      expect(seance.reload).to have_attributes(duration: 1.5, occurred_at: Time.zone.parse("#{Date.current} 11:00"))
+
+      patch session_path(seance), params: { session: edit_params.merge(duration: "1.0") }, headers: stream
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(seance.reload.duration).to eq(1.5)
+    end
+  end
+
   describe "routes open to every signed-in user" do
     let(:session_record) { create(:session, fliip_service: service) }
 

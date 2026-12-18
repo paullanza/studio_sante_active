@@ -139,7 +139,8 @@
               data: { confirm_dialog_target: "date" } %>
         <%= f.field :time, label: "Heure", as: :time, required: true, step: 1800, icon: LayoutHelper::CLOCK_ICON,
               value: params.dig(:session, :time).presence || @session.occurred_at&.strftime("%H:%M") || default_time_slot_str %>
-        <%= f.segmented :duration, [ [ "1 h", "1.0" ], [ "30 min", "0.5" ] ], label: "Durée", icon: LayoutHelper::DURATION_ICON %>
+        <%# « 1 h 30 » alone for a 90-minute service, else « 1 h » / « 30 min » (seance_duration_controller.js). %>
+        <%= f.segmented :duration, booking_duration_choices(@session), label: "Durée", icon: LayoutHelper::DURATION_ICON %>
       </div>
     </section>
 

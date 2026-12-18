@@ -34,10 +34,13 @@ class ServiceDefinition < ApplicationRecord
   validates :service_id, presence: true, uniqueness: true
 
   # `paid_sessions` (séances), `free_sessions` (absences) and `pay_category`:
-  #   - Counts must be integers >= 0
+  #   - Séances are a multiple of 0.5 >= 0 (1.5 is one 90-minute séance,
+  #     see #ninety_minutes?); absences are integers >= 0
   #   - All are nil while the allocation is « à définir » (new kinds of service)
   #   - Saving an allocation (an update) requires all three
-  validates :paid_sessions, :free_sessions,
+  validates :paid_sessions, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validate :paid_sessions_in_half_steps
+  validates :free_sessions,
             numericality: { greater_than_or_equal_to: 0, only_integer: true },
             allow_nil: true
   validates :paid_sessions, :free_sessions, :pay_category, presence: true, on: :update
@@ -105,6 +108,13 @@ class ServiceDefinition < ApplicationRecord
     paid_sessions_in_database.nil? || free_sessions_in_database.nil? || pay_category_in_database.nil?
   end
 
+  # A séances allocation that isn't a whole number (1.5 for 1690) means its
+  # séances last 90 minutes, and only 90 minutes (GLOSSARY.md « Séance »):
+  # Session#allowed_durations.
+  def ninety_minutes?
+    paid_sessions.present? && paid_sessions.to_f % 1 != 0
+  end
+
   # « Entraînement privé », « Semi-privé », « Services spéciaux », or nil
   # while « à définir ».
   def pay_category_label
@@ -139,6 +149,15 @@ class ServiceDefinition < ApplicationRecord
     elsif (per_month = name[%r{(\d+)x/mois}i, 1])
       per_month.to_i * months
     end
+  end
+
+  private
+
+  def paid_sessions_in_half_steps
+    return if paid_sessions.nil? || errors.include?(:paid_sessions)
+    return if (paid_sessions.to_f * 2) % 1 == 0
+
+    errors.add(:paid_sessions, "doit être un multiple de 0,5")
   end
 
   # -----------------------------------------
