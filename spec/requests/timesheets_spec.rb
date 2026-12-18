@@ -181,6 +181,41 @@ RSpec.describe "Feuille de temps", type: :request do
     end
   end
 
+  context "with hh:mm under the hours" do
+    before do
+      FeatureSwitch.turn_on!(:timesheet)
+      Timesheet.for(me, PayPeriod.new(Date.new(2027, 1, 3))).enter_hours(worked_on: Date.new(2027, 1, 4), column: :admin, hours: "1,1")
+    end
+
+    def hhmm_lines
+      Nokogiri::HTML(response.body).css(".ts-hhmm").map(&:text)
+    end
+
+    it "shows an employee decimal hours alone while timesheet_hhmm is off" do
+      sign_in me
+
+      get timesheet_path
+
+      expect(hhmm_lines).to be_empty
+      expect(tiles["Admin"]).to eq([ "1,1", "1,1", "0" ])
+    end
+
+    it "puts each hour's hh:mm under it once timesheet_hhmm is on, and keeps entry decimal" do
+      FeatureSwitch.turn_on!(:timesheet_hhmm)
+      sign_in me
+
+      get timesheet_path
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css(".timesheet-tile__value").children.first.text).to eq("1,1")
+      expect(page.at_css(".timesheet-tile__value .ts-hhmm").text).to eq("1h06")
+      expect(page.css(".timesheet-tile").find { |tile| tile.text.include?("CEG") }.css(".ts-hhmm").map(&:text)).to eq(%w[0h00 0h00 0h00])
+      expect(page.at_css("#ts-total-2027-01-04 .ts-hhmm").text).to eq("1h06")
+      expect(page.css("table.ts input.grid-cell").find { |input| input["aria-label"] == "Admin, lun. 04/01" }["value"]).to eq("1,1")
+      expect(page.at_css("#ts-cell-2027-01-04-admin .ts-hhmm")).to be_nil
+    end
+  end
+
   def day_detail(date)
     Nokogiri::HTML(response.body).css("#jour-#{date} .ts-item").map(&:text).join(" ").squish
   end

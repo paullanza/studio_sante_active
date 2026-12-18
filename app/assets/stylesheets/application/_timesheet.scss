@@ -47,9 +47,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+// Every tile has the same four rows (title, figure, week 1, week 2), shared
+// across the tiles of a grid row (subgrid), so a title that wraps or a
+// figure's hh:mm line never shifts one tile's figures or weeks off the
+// others'.
 .timesheet-tile {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0;
   border: 1px solid var(--ts-rule);
   border-radius: var(--radius);
   background: var(--surface);
@@ -57,9 +63,10 @@
 }
 
 .timesheet-tile__head {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 1px;
   padding: 8px 10px 6px;
 }
 
@@ -72,23 +79,24 @@
 }
 
 .timesheet-tile__value {
+  align-self: end;
   font-size: 20px;
   font-weight: 700;
 }
 
-// The two weeks, each on its own shaded line.
+// The two weeks, each a shaded block: « Semaine 1 », then its hours and
+// their hh:mm under it.
 .timesheet-tile__weeks {
-  display: flex;
-  flex-direction: column;
-  margin: auto 0 0;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  margin: 0;
   border-top: 1px solid var(--ts-rule);
   background: var(--surface-2);
 }
 
 .timesheet-tile__weeks > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
   padding: 4px 10px;
   font-size: 13px;
 }
@@ -97,26 +105,52 @@
   border-top: 1px solid var(--ts-rule);
 }
 
+.timesheet-tile__weeks dt {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .timesheet-tile__weeks dd {
   margin: 0;
   font-weight: 700;
 }
 
-// On a phone the total spans the row: the period, then its two weeks beside it.
+// A figure's hh:mm, on a smaller muted line under its decimal hours
+// (TimesheetsHelper#timesheet_hours).
+.ts-hhmm {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+// On a phone the total spans its own row: the period, then its two weeks
+// side by side.
 .timesheet-tile--total {
   grid-column: 1 / -1;
-  flex-direction: row;
+  grid-row: auto;
+  grid-template-columns: 1fr 1.4fr;
+  grid-template-rows: auto;
   border-color: var(--border-strong);
 }
 
 .timesheet-tile--total .timesheet-tile__head {
-  flex: 1;
+  grid-row: auto;
+  grid-template-rows: auto auto;
+  align-content: start;
 }
 
 .timesheet-tile--total .timesheet-tile__weeks {
-  flex: 1.4;
-  justify-content: center;
-  margin: 0;
+  grid-row: auto;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto;
+  border-top: 0;
+  border-left: 1px solid var(--ts-rule);
+}
+
+.timesheet-tile--total .timesheet-tile__weeks > div + div {
   border-top: 0;
   border-left: 1px solid var(--ts-rule);
 }
@@ -555,15 +589,28 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
+  // From 768 px the total is a tile like the others, in the same rows.
   .timesheet-tile--total {
     grid-column: auto;
-    flex-direction: column;
+    grid-row: span 4;
+    grid-template-columns: none;
+    grid-template-rows: subgrid;
     background: var(--surface-2);
   }
 
+  .timesheet-tile--total .timesheet-tile__head,
   .timesheet-tile--total .timesheet-tile__weeks {
-    flex: none;
-    margin: auto 0 0;
+    grid-row: span 2;
+    grid-template-columns: none;
+    grid-template-rows: subgrid;
+  }
+
+  .timesheet-tile--total .timesheet-tile__weeks {
+    border-top: 1px solid var(--ts-rule);
+    border-left: 0;
+  }
+
+  .timesheet-tile--total .timesheet-tile__weeks > div + div {
     border-top: 1px solid var(--ts-rule);
     border-left: 0;
   }

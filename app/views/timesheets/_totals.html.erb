@@ -11,11 +11,11 @@
     <div class="<%= class_names("timesheet-tile", "timesheet-tile--total" => total) %>">
       <div class="timesheet-tile__head">
         <span class="timesheet-tile__label"><%= label %></span>
-        <span class="timesheet-tile__value"><%= timesheet_hours(period_hours) %></span>
+        <span class="timesheet-tile__value"><%= timesheet_hours(period_hours, zero_hhmm: true) %></span>
       </div>
       <dl class="timesheet-tile__weeks">
         <% week_hours.each_with_index do |hours, i| %>
-          <div><dt>Semaine <%= i + 1 %></dt><dd><%= timesheet_hours(hours) %></dd></div>
+          <div><dt>Semaine <%= i + 1 %></dt><dd><%= timesheet_hours(hours, zero_hhmm: true) %></dd></div>
         <% end %>
       </dl>
     </div>
