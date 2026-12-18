@@ -146,5 +146,51 @@ module TimesheetLongDaySeed
   end
 end
 
+# Semi-privé groups (ENG-234) on c@c.c's and a@a.a's timesheets: one of 3
+# clients present and one of 2 absent, each counted once. Uses the clients of
+# db/seeds/semi_prive.rb, each on their own semi-privé service. Idempotent.
+# Remove with:
+#   SemiPriveGroup.where(id: Session.where(note: "[seed timesheet group]").select(:semi_prive_group_id)).destroy_all
+module TimesheetGroupSeed
+  SEED_NOTE = "[seed timesheet group]".freeze
+
+  # [day of the period, hour, clients, present, duration]
+  GROUPS = [
+    [ 2, 17, 3, true, 1.0 ],
+    [ 10, 18, 2, false, 1.0 ]
+  ].freeze
+
+  module_function
+
+  def run
+    return puts("Timesheet group seed: already there") if Session.exists?(note: SEED_NOTE)
+
+    trainers = User.where(email: TimesheetSeed::TRAINERS).to_a
+    services = FliipService.where(remote_purchase_id: SEMI_PRIVE_SEED_PURCHASES).order(:remote_purchase_id).to_a
+    return puts("Timesheet group seed: skipped, no semi-privé seed clients") if trainers.empty? || services.size < 3
+
+    period = Timesheet.default_period
+    now = Time.current
+    count = 0
+    trainers.product(GROUPS).each do |user, (offset, hour, size, present, duration)|
+      # Written row by row like the other timesheet seeds (the period may not
+      # have started), so the group skips its own checks; they hold anyway.
+      SemiPriveGroup.transaction do
+        group_id = SemiPriveGroup.insert!({ created_at: now, updated_at: now }, returning: :id).rows.first.first
+        rows = services.first(size).map do |service|
+          { semi_prive_group_id: group_id, user_id: user.id, created_by_id: user.id, fliip_service_id: service.id,
+            fliip_user_id: service.fliip_user_id, session_type: 0, present: present, duration: duration,
+            occurred_at: TimesheetSeed.at(period, offset, hour), confirmed: false, note: SEED_NOTE,
+            created_at: now, updated_at: now }
+        end
+        Session.insert_all!(rows)
+      end
+      count += 1
+    end
+    puts "Timesheet group seed: #{count} semi-privé groups for #{trainers.map(&:email).join(', ')} in #{period.label}"
+  end
+end
+
 TimesheetSeed.run
 TimesheetLongDaySeed.run
+TimesheetGroupSeed.run

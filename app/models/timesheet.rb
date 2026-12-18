@@ -9,9 +9,13 @@
 # - a séance counts its duration in its allocation's pay category, Présent
 #   when the client was present, Absent otherwise (Absence and -24h alike);
 # - a consultation counts 1 h in Entraînement privé, Présent or Absent by the
-#   prospect's presence.
+#   prospect's presence;
+# - a semi-privé group (SemiPriveGroup) counts once, at its duration, in
+#   its pay category, Présent or Absent by the group's presence. Semi-privé
+#   séances logged one at a time, outside a group (before group booking, or
+#   while it is switched off), count one by one like any séance.
 # Entered hours (Admin, CEG, Comptoir, Dossiers) are 0 until staff can type
-# them in. Semi-privé séances count one by one until groups exist (ENG-234).
+# them in.
 class Timesheet < ApplicationRecord
   belongs_to :user
 
@@ -68,8 +72,31 @@ class Timesheet < ApplicationRecord
     end
   end
 
+  # A semi-privé group's séances on a day: one line of the day's detail and
+  # one count in the hours. Its séances share trainer, time, duration and
+  # presence (SemiPriveGroup), so the first one speaks for the group.
+  Group = Data.define(:sessions) do
+    def first = sessions.first
+    def occurred_at = first.occurred_at
+    def duration = first.duration
+    def duration_short = first.duration_short
+    def present = first.present
+    def id = first.id
+
+    # Confirmed once every séance is: each séance is confirmed on its own.
+    def confirmed
+      sessions.all?(&:confirmed)
+    end
+
+    # Each client's outcome (Présent·e, Absence or -24h) once, in order.
+    def outcomes
+      sessions.uniq(&:outcome)
+    end
+  end
+
   # One day of the timesheet: its hours and the séances and consultations
-  # behind them, oldest first.
+  # behind them, oldest first. `sessions` lists every séance, a group's one
+  # by one; `items` shows each group as one line.
   Day = Data.define(:date, :hours, :sessions, :consultations) do
     def items?
       sessions.any? || consultations.any?
@@ -79,9 +106,16 @@ class Timesheet < ApplicationRecord
       sessions.count { |s| !s.confirmed } + consultations.count { |c| !c.confirmed }
     end
 
-    # Séances and consultations together, in time order.
+    # Ungrouped séances, semi-privé groups (Group) and consultations
+    # together, in time order.
     def items
-      (sessions + consultations).sort_by { |item| [ item.occurred_at, item.is_a?(Consultation) ? 1 : 0, item.id ] }
+      (lines + consultations).sort_by { |item| [ item.occurred_at, item.is_a?(Consultation) ? 1 : 0, item.id ] }
+    end
+
+    # Each ungrouped séance, and each semi-privé group once (Group).
+    def lines
+      sessions.group_by { |s| s.semi_prive_group_id || [ :seance, s.id ] }.values
+              .map { |list| list.first.semi_prive_group_id ? Group.new(sessions: list) : list.first }
     end
   end
 
@@ -195,17 +229,22 @@ class Timesheet < ApplicationRecord
 
   def build_day(date, sessions, consultations)
     by_column = Hash.new(0.0)
-    sessions.each { |session| by_column[column_for(session)] += session.duration.to_f }
     consultations.each do |consultation|
       by_column[consultation.present == false ? :prive_absent : :prive_present] += CONSULTATION_HOURS
     end
-    Day.new(date: date, hours: Hours.new(by_column), sessions: sessions, consultations: consultations)
+    day = Day.new(date: date, hours: Hours.new, sessions: sessions, consultations: consultations)
+    # A group's line counts once, at the shared duration and presence.
+    day.lines.each { |line| by_column[column_for(line)] += line.duration.to_f }
+    day.with(hours: Hours.new(by_column))
   end
 
-  def column_for(session)
+  # The column for a séance or a semi-privé group (its first séance's
+  # service: every séance in a group is on a Semi-privé allocation).
+  def column_for(line)
+    session = line.is_a?(Group) ? line.first : line
     category = session.fliip_service&.service_definition&.pay_category
     prefix = CATEGORY_PREFIXES.fetch(category, DEFAULT_PREFIX)
-    :"#{prefix}_#{session.present ? 'present' : 'absent'}"
+    :"#{prefix}_#{line.present ? 'present' : 'absent'}"
   end
 
   def starts_on_a_kept_period
