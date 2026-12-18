@@ -147,7 +147,7 @@ module TimesheetLongDaySeed
 end
 
 # Day notes on c@c.c's timesheet: two on the first Monday, one on the
-# Wednesday. Idempotent: written only while that timesheet has no notes.
+# Wednesday, edited. Idempotent: written only while that timesheet has no notes.
 # Remove with: Timesheet.find_by(user: User.find_by(email: "c@c.c"))&.notes&.delete_all
 module TimesheetNotesSeed
   # [day of the period, minutes after its 18:00, body]
@@ -171,6 +171,9 @@ module TimesheetNotesSeed
       at = Time.zone.local(day.year, day.month, day.day, 18, 0) + minutes.minutes
       timesheet.notes.create!(author: user, day: day, body: body, created_at: at, updated_at: at)
     end
+    # The last one edited the next morning, so « Modifiée par » shows.
+    edited = timesheet.notes.chronological.last
+    edited.update!(body: "#{edited.body} Rattrapé le lendemain.", editor: user, edited_at: edited.created_at + 15.hours)
     puts "Timesheet notes seed: #{NOTES.size} notes for c@c.c"
   end
 end

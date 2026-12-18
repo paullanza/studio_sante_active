@@ -164,6 +164,9 @@ RSpec.describe "Role-based access", type: :request do
         # Notes on someone else's timesheet: nobody yet; managers and admins come with ENG-82.
         "W2 POST /feuille-de-temps/notes"         => [[], -> { FeatureSwitch.turn_on!(:timesheet); post timesheet_notes_path, params: { timesheet_note: { timesheet_id: others_timesheet.id, day: others_timesheet.starts_on, body: "x" } }; FeatureSwitch.turn_off!(:timesheet) }],
         "W3 DELETE /feuille-de-temps/notes/:id"   => [[], -> { FeatureSwitch.turn_on!(:timesheet); delete timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)); FeatureSwitch.turn_off!(:timesheet) }],
+        "W4 GET /feuille-de-temps/notes/:id"      => [[], -> { FeatureSwitch.turn_on!(:timesheet); get timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)); FeatureSwitch.turn_off!(:timesheet) }],
+        "W5 GET /feuille-de-temps/notes/:id/edit" => [[], -> { FeatureSwitch.turn_on!(:timesheet); get edit_timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)); FeatureSwitch.turn_off!(:timesheet) }],
+        "W6 PATCH /feuille-de-temps/notes/:id"    => [[], -> { FeatureSwitch.turn_on!(:timesheet); patch timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)), params: { timesheet_note: { body: "x" } }; FeatureSwitch.turn_off!(:timesheet) }],
         "P1 GET /mot-de-passe-oublie"        => [ALL, -> { get password_help_path }],
         "P2 GET /profil"                     => [ALL, -> { get profile_path }],
         "P2 PATCH /profil"                   => [ALL, -> { patch profile_path, params: { user: { phone: "514-555-0000" } } }],

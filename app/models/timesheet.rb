@@ -166,7 +166,7 @@ class Timesheet < ApplicationRecord
   # Notes
   # ---------------------------------------------------------------------
 
-  # The day's notes, oldest first, with their authors.
+  # The day's notes, oldest first, with their authors and editors.
   def notes_on(date)
     notes_by_day.fetch(date, [])
   end
@@ -200,7 +200,7 @@ class Timesheet < ApplicationRecord
   private
 
   def notes_by_day
-    @notes_by_day ||= notes.chronological.includes(:author).group_by(&:day)
+    @notes_by_day ||= notes.chronological.includes(:author, :editor).group_by(&:day)
   end
 
   # The period's séances and consultations, oldest first, with what the grid

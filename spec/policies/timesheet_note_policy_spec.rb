@@ -13,23 +13,31 @@ RSpec.describe TimesheetNotePolicy, type: :policy do
     before { FeatureSwitch.turn_on!(:timesheet) }
 
     %i[employee manager admin super_admin].each do |role|
-      it "lets a#{'n' if %i[employee admin].include?(role)} #{role} add and delete their own notes on their open timesheet" do
+      it "lets a#{'n' if %i[employee admin].include?(role)} #{role} add, edit and delete their own notes on their open timesheet" do
         user = user_for(role)
 
-        expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to permit_actions(%i[create destroy])
+        expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to permit_actions(%i[show create update destroy])
       end
 
       it "keeps a#{'n' if %i[employee admin].include?(role)} #{role} off someone else's timesheet" do
-        expect(described_class.new(user_for(role), note_on(create(:timesheet)))).to forbid_actions(%i[create destroy])
+        expect(described_class.new(user_for(role), note_on(create(:timesheet)))).to forbid_actions(%i[show create update destroy])
       end
     end
 
-    it "keeps the owner from deleting a note someone else wrote on their timesheet" do
+    it "keeps the owner from editing or deleting a note someone else wrote on their timesheet" do
       me = create(:user)
       note = note_on(create(:timesheet, user: me), author: create(:user, :admin))
 
-      expect(described_class.new(me, note)).to permit_action(:create)
-      expect(described_class.new(me, note)).to forbid_action(:destroy)
+      expect(described_class.new(me, note)).to permit_actions(%i[show create])
+      expect(described_class.new(me, note)).to forbid_actions(%i[update destroy])
+    end
+
+    it "still shows the owner their notes once the timesheet is locked" do
+      me = create(:user)
+      note = note_on(create(:timesheet, user: me))
+      travel_to Time.zone.local(2027, 1, 4, 0, 0)
+
+      expect(described_class.new(me, note)).to permit_action(:show)
     end
 
     it "locks notes from the Monday after the period" do
@@ -37,16 +45,16 @@ RSpec.describe TimesheetNotePolicy, type: :policy do
       note = note_on(create(:timesheet, user: me))
       travel_to Time.zone.local(2027, 1, 4, 0, 0)
 
-      expect(described_class.new(me, note)).to forbid_actions(%i[create destroy])
+      expect(described_class.new(me, note)).to forbid_actions(%i[create update destroy])
     end
   end
 
   context "with the timesheet switch off" do
-    it "refuses an employee and a manager" do
+    it "refuses an employee and a manager everything" do
       %i[employee manager].each do |role|
         user = user_for(role)
 
-        expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to forbid_actions(%i[create destroy])
+        expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to forbid_actions(%i[show create update destroy])
       end
     end
 
@@ -54,7 +62,7 @@ RSpec.describe TimesheetNotePolicy, type: :policy do
       %i[admin super_admin].each do |role|
         user = user_for(role)
 
-        expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to permit_actions(%i[create destroy])
+        expect(described_class.new(user, note_on(create(:timesheet, user: user)))).to permit_actions(%i[create update destroy])
       end
     end
   end

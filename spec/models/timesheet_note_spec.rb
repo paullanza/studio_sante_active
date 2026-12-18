@@ -30,4 +30,30 @@ RSpec.describe TimesheetNote do
       expect(note.errors[:day]).to eq([ "doit être dans la période de la feuille de temps" ])
     end
   end
+
+  describe "#revise" do
+    let(:author) { timesheet.user }
+    let(:note) { create(:timesheet_note, timesheet: timesheet, author: author, body: "Formation CEG") }
+
+    it "saves the new text and marks who edited it and when" do
+      editor = create(:user)
+      travel 2.hours
+
+      expect(note.revise("Formation CEG de 13 h à 15 h", by: editor)).to be(true)
+      expect(note.reload).to have_attributes(body: "Formation CEG de 13 h à 15 h", author: author, editor: editor,
+                                             edited_at: Time.current)
+      expect(note).to be_edited
+    end
+
+    it "leaves a note unmarked when its text didn't change" do
+      expect(note.revise("  Formation CEG ", by: author)).to be(true)
+      expect(note.reload).not_to be_edited
+      expect(note.editor).to be_nil
+    end
+
+    it "refuses a blank text and keeps the note as it was" do
+      expect(note.revise(" ", by: author)).to be(false)
+      expect(note.reload).to have_attributes(body: "Formation CEG", edited_at: nil)
+    end
+  end
 end

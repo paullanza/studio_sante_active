@@ -328,9 +328,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_005329) do
     t.bigint "author_id", null: false
     t.date "day", null: false
     t.text "body", null: false
+    t.bigint "editor_id"
+    t.datetime "edited_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["author_id"], name: "index_timesheet_notes_on_author_id"
+    t.index ["editor_id"], name: "index_timesheet_notes_on_editor_id"
     t.index ["timesheet_id", "day"], name: "index_timesheet_notes_on_timesheet_id_and_day"
   end
 
@@ -387,5 +390,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_005329) do
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "timesheet_notes", "timesheets"
   add_foreign_key "timesheet_notes", "users", column: "author_id"
+  add_foreign_key "timesheet_notes", "users", column: "editor_id"
   add_foreign_key "timesheets", "users"
 end

@@ -1,0 +1,14 @@
+<%# A note being edited, in the note's frame (« Modifier » in
+    timesheets/_note): the text, « Enregistrer » and « Annuler », which loads
+    the note back. Saving draws the day's whole cell again. Locals: note. %>
+<%= turbo_frame_tag dom_id(note), class: "ts-note__frame" do %>
+  <%= form_with model: note, url: timesheet_note_path(note), method: :patch, builder: StudioFormBuilder,
+        namespace: dom_id(note, :edit), class: "ts-note-form" do |f| %>
+    <%= f.field :body, label: "Modifier la note", as: :textarea, rows: 2, required: true,
+          maxlength: TimesheetNote::BODY_MAX_LENGTH, autofocus: true %>
+    <span class="ts-note__actions">
+      <%= f.submit "Enregistrer", variant: :secondary %>
+      <%= link_to "Annuler", timesheet_note_path(note), class: "btn btn--ghost" %>
+    </span>
+  <% end %>
+<% end %>

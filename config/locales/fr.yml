@@ -48,6 +48,7 @@ fr:
         body: "La note"
         day: "Le jour"
         author: "L'auteur·e"
+        editor: "La personne qui l’a modifiée"
 
   errors:
     format: "%{attribute} %{message}"

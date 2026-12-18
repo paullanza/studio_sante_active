@@ -405,16 +405,21 @@
 }
 
 .ts-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 8px;
   padding: 2px 0;
   line-height: 1.35;
 }
 
 .ts-note + .ts-note {
   border-top: 1px dashed var(--ts-rule);
+}
+
+// The note's frame (timesheets/_note): the text, then its author line, the
+// « Modifiée par » line under it, and the author's actions on the right.
+.ts-note__frame {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
 }
 
 .ts-note__body {
@@ -428,13 +433,47 @@
   white-space: nowrap;
 }
 
-.ts .ts-note__delete {
-  min-height: 0;
+.ts-note__edited {
+  flex-basis: 100%;
+  font-style: italic;
+  white-space: normal;
+}
+
+.ts-note__actions {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   margin-left: auto;
+}
+
+.ts .ts-note__action {
   padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-light);
+  font: inherit;
   font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
+  cursor: pointer;
+}
+
+.ts .ts-note__action:hover {
+  color: var(--text);
+}
+
+.ts .ts-note__delete {
+  color: var(--danger);
+}
+
+.ts-note__frame > .ts-note-form {
+  flex-basis: 100%;
+  padding-top: 2px;
+}
+
+.ts-note-form .ts-note__actions {
+  margin-left: 0;
 }
 
 .ts-note-add > summary {

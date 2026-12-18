@@ -1,8 +1,17 @@
-# Day notes on « Feuille de temps » (TimesheetNote). Each change answers with
-# a Turbo Stream that draws the day's Notes cell again, so the sheet keeps
-# its scroll; plain HTML requests go back to the timesheet's period.
+# Day notes on « Feuille de temps » (TimesheetNote). Adding, editing and
+# deleting answer with a Turbo Stream that draws the day's Notes cell again,
+# so the sheet keeps its scroll; plain HTML requests go back to the
+# timesheet's period. A note is edited in place in its own frame
+# (dom_id(note)): « Modifier » loads the form (edit), « Annuler » the note
+# back (show).
 class TimesheetNotesController < ApplicationController
   before_action :authenticate_user!
+  before_action :set_note, only: %i[show edit update destroy]
+
+  def show
+    authorize @note
+    render partial: "timesheets/note", locals: { note: @note }
+  end
 
   def create
     @timesheet = Timesheet.find(params.dig(:timesheet_note, :timesheet_id))
@@ -20,9 +29,29 @@ class TimesheetNotesController < ApplicationController
     end
   end
 
+  def edit
+    authorize @note
+    render partial: "timesheets/note_form", locals: { note: @note }
+  end
+
+  def update
+    authorize @note
+    saved = @note.revise(permitted_attributes(@note)[:body], by: current_user)
+
+    respond_to do |format|
+      format.turbo_stream do
+        if saved
+          render turbo_stream: notes_cell(@note.day)
+        else
+          render turbo_stream: turbo_stream.replace(helpers.dom_id(@note), partial: "timesheets/note_form", locals: { note: @note }),
+                 status: :unprocessable_content
+        end
+      end
+      format.html { redirect_to_timesheet(saved ? { notice: "Note modifiée." } : { alert: @note.errors.full_messages.to_sentence }) }
+    end
+  end
+
   def destroy
-    @note = TimesheetNote.find(params[:id])
-    @timesheet = @note.timesheet
     authorize @note
     @note.destroy
 
@@ -34,8 +63,13 @@ class TimesheetNotesController < ApplicationController
 
   private
 
+  def set_note
+    @note = TimesheetNote.find(params[:id])
+    @timesheet = @note.timesheet
+  end
+
   # The day's Notes cell, from a fresh copy of the timesheet. `failed` is a
-  # note that didn't save, shown back in the open form with its error.
+  # new note that didn't save, shown back in the open form with its error.
   # A day outside the period (a refused note) has no cell to draw.
   def notes_cell(day, failed: nil)
     return [] unless day && @timesheet.period.range.cover?(day)
