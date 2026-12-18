@@ -9,13 +9,20 @@ class SessionPolicy < ApplicationPolicy
     user.present?
   end
 
-  # Employees and managers: only their own, and only while unconfirmed.
+  # Employees and managers: only their own, and only while unconfirmed. A
+  # séance in a semi-privé is edited with its whole group, so none of the
+  # group's séances may be confirmed either.
   def update?
     admin_or_above? || own_unconfirmed?
   end
 
   def destroy?
     update?
+  end
+
+  # Deleting a semi-privé and all its séances: whoever may delete one of them.
+  def destroy_group?
+    record.semi_prive_group_id.present? && destroy?
   end
 
   def row?
@@ -49,6 +56,12 @@ class SessionPolicy < ApplicationPolicy
   private
 
   def own_unconfirmed?
-    user.present? && !record.confirmed? && record.user_id == user.id
+    user.present? && !record.confirmed? && record.user_id == user.id && !semi_prive_confirmed?
+  end
+
+  # Whether another séance of this séance's semi-privé is confirmed. Reads the
+  # group's séances as loaded (Session.with_associations preloads them).
+  def semi_prive_confirmed?
+    record.semi_prive_group.present? && record.semi_prive_group.sessions.any?(&:confirmed?)
   end
 end

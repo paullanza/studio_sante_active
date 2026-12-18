@@ -566,6 +566,144 @@ RSpec.describe "Sessions", type: :request do
     end
   end
 
+  describe "a semi-privé group, edited in place" do
+    let(:stream)  { { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml" } }
+    let(:when_at) { 1.day.ago.change(hour: 10, min: 0) }
+    let!(:group)  { create(:semi_prive_group, size: 3, trainer: employee, occurred_at: when_at) }
+    let(:edited)  { group.sessions.first }
+    let(:partners) { group.sessions.drop(1) }
+
+    def update_params(**overrides)
+      { session: { note: "", present: "1", duration: "1.0", date: when_at.to_date.iso8601, time: "10:00" }.merge(overrides) }
+    end
+
+    it "shows the group and its other clients on the edit card" do
+      sign_in employee
+      get edit_session_path(edited), headers: { "Turbo-Frame" => "session_#{edited.id}" }
+
+      card = Nokogiri::HTML(response.body)
+      expect(card.css(".seance-edit__partners li").map { |li| li.at_css("strong").text })
+        .to eq(partners.map { |s| s.fliip_user.full_name })
+      expect(card.at_css(%(form[action="#{group_session_path(edited)}"]))).to be_present
+    end
+
+    it "changes the time, duration and presence of every séance in the group" do
+      sign_in employee
+      patch session_path(edited), params: update_params(time: "14:00", duration: "0.5", present: "0"), headers: stream
+
+      expect(response).to have_http_status(:ok)
+      shared = group.sessions.map { |s| s.reload && [ s.occurred_at.hour, s.duration, s.present ] }.uniq
+      expect(shared).to eq([ [ 14, 0.5, false ] ])
+    end
+
+    it "redraws the group's other cards on a list that shows each séance" do
+      sign_in employee
+      patch session_path(edited), params: update_params(time: "14:00").merge(context: "personnel", trainer_id: employee.id), headers: stream
+
+      partners.each do |partner|
+        expect(response.body).to include(%(action="replace" target="session_#{partner.id}"))
+      end
+    end
+
+    it "saves nothing and shows the reason when one séance can't take the change" do
+      blocked = partners.last
+      create(:service_usage_adjustment, fliip_service: blocked.fliip_service, kind: :paid_used, amount: 9.5)
+      blocked.update_columns(duration: 0.5)
+      sign_in employee
+      patch session_path(edited), params: update_params(time: "14:00"), headers: stream
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("#{blocked.fliip_user.full_name} : Aucune séance payante disponible pour ce service.")
+      expect(group.sessions.map { |s| s.reload.occurred_at.hour }).to all(eq(10))
+    end
+
+    it "refuses the owner once any séance of the group is confirmed" do
+      partners.first.update_columns(confirmed: true)
+      sign_in employee
+      patch session_path(edited), params: update_params(time: "14:00"), headers: stream
+
+      expect(response).to have_http_status(:forbidden)
+      expect(edited.reload.occurred_at.hour).to eq(10)
+    end
+
+    it "lets an admin edit a group with confirmed séances" do
+      group.sessions.each { |s| s.update_columns(confirmed: true) }
+      sign_in create(:user, :admin)
+      patch session_path(edited), params: update_params(time: "14:00"), headers: stream
+
+      expect(response).to have_http_status(:ok)
+      expect(group.sessions.map { |s| s.reload.occurred_at.hour }).to all(eq(14))
+    end
+
+    it "removes one client from a group of 3" do
+      kept = partners.map(&:id)
+      sign_in employee
+
+      expect { delete session_path(edited), params: { context: "recentes" }, headers: stream }.to change(Session, :count).by(-1)
+      expect(group.reload.sessions.map(&:id)).to eq(kept)
+      expect(response.body).to include(%(action="remove" target="item_session_#{edited.id}"))
+      expect(response.body).to include(%(action="replace" target="session_#{kept.first}"))
+    end
+
+    it "refuses to remove a client from a group of 2 and offers « Supprimer le groupe »" do
+      pair = create(:semi_prive_group, size: 2, trainer: employee)
+      sign_in employee
+
+      expect { delete session_path(pair.sessions.first), headers: stream }.not_to change(Session, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include(ERB::Util.html_escape(Session::SEMI_PRIVE_LAST_PAIR_MESSAGE))
+      expect(response.body).to include("Supprimer le groupe")
+    end
+
+    it "refuses it on a plain request too, with the reason" do
+      pair = create(:semi_prive_group, size: 2, trainer: employee)
+      sign_in employee
+
+      expect { delete session_path(pair.sessions.first) }.not_to change(Session, :count)
+      expect(flash[:alert]).to eq(Session::SEMI_PRIVE_LAST_PAIR_MESSAGE)
+    end
+
+    it "deletes the group with all its séances" do
+      sign_in employee
+
+      expect { delete group_session_path(edited), params: { context: "recentes" }, headers: stream }.to change(Session, :count).by(-3)
+      expect(SemiPriveGroup.exists?(group.id)).to be(false)
+      group.sessions.each do |session|
+        expect(response.body).to include(%(action="remove" target="item_session_#{session.id}"))
+      end
+    end
+
+    it "redraws the Service page after deleting the group from it" do
+      sign_in employee
+      delete group_session_path(edited), headers: stream
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(%(target="sessions_fliip_service_#{edited.fliip_service_id}"))
+    end
+
+    it "keeps other employees out of the group" do
+      sign_in create(:user)
+
+      expect { delete group_session_path(edited), headers: stream }.not_to change(Session, :count)
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "lets an admin delete a confirmed group" do
+      group.sessions.each { |s| s.update_columns(confirmed: true) }
+      sign_in create(:user, :admin)
+
+      expect { delete group_session_path(edited), headers: stream }.to change(Session, :count).by(-3)
+    end
+
+    it "refuses group deletion for a séance outside a group" do
+      single = create(:session, user: employee)
+      sign_in create(:user, :admin)
+
+      expect { delete group_session_path(single), headers: stream }.not_to change(Session, :count)
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
+
   describe "routes open to every signed-in user" do
     let(:session_record) { create(:session, fliip_service: service) }
 

@@ -401,6 +401,7 @@ An edit card replaces a list card in place (séances, consultations, adjustments
 - Lay it out with container queries on the card, never viewport media queries: the same card sits in a wide main column (the Service page) or a narrow side column (Saisir).
 - The note starts one line tall.
 - Don't use `.form-rows`: those styles belong to Saisir's form column only. `sessions/_edit_card` is the reference.
+- A séance in a semi-privé names the group's other clients in a `.seance-edit__group` tile above the fields, and puts « Retirer du groupe » (3 or 4 clients) and « Supprimer le groupe » under the form in `.seance-edit__group-actions`. On a list card, a séance of a semi-privé of 2 offers « Supprimer le groupe » instead of « Supprimer ».
 
 ### Rows: the Saisir variant
 

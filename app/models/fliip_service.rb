@@ -324,7 +324,7 @@ class FliipService < ApplicationRecord
   # absences that adjustments created at or before it recorded as used (imported
   # clients started mid-service, see docs/adr/0002). Two queries, then Ruby.
   def numbered_sessions
-    ordered = sessions.order(:occurred_at, :id).to_a
+    ordered = sessions.includes(semi_prive_group: :sessions).order(:occurred_at, :id).to_a
     adjustments = service_usage_adjustments.where(kind: %i[paid_used free_used]).pluck(:created_at, :amount)
 
     ordered.each_with_index.map do |session, index|
