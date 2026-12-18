@@ -1,5 +1,6 @@
-// Confirmations (confirmations/sessions): filters, then séances grouped by
-// trainer, each a sessions/_seance row (application/_seance_row.scss). The gold
+// Confirmations (confirmations/index): filters, then séances, semi-privé
+// groups and consultations grouped by trainer, each a row in the
+// sessions/_seance columns (application/_seance_row.scss). The gold
 // « Confirmer (N) » sticks to the bottom.
 .confirmations__filters {
   display: grid;
@@ -65,4 +66,9 @@
   .confirmations__filters {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+// A semi-privé group's row (confirmations/_group): its clients wrap.
+.seance-row__clients .seance-row__client {
+  white-space: normal;
 }

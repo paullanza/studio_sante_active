@@ -1,0 +1,106 @@
+<%# « Confirmations » (admins). A pay period, the trainer and name filters,
+    then the period's unconfirmed séances, semi-privé groups and consultations
+    (ConfirmationList), grouped by trainer, oldest first: a checkbox per row
+    and per trainer, « Tout sélectionner » when several trainers show, one
+    gold « Confirmer (N) ». A semi-privé group is one row and one checkbox.
+    The checkboxes belong to the empty #confirm_form through their `form`
+    attribute, so each row's Turbo frame can hold an edit card (its own form)
+    without nesting forms. %>
+<% content_for :nav_section, "plus" %>
+<% content_for :title, "Confirmations" %>
+<% content_for :page_wide, true %>
+<% filters = { employee_id: @filter_params[:employee_id], q: @filter_params[:q] }.compact %>
+<% groups = @list.groups %>
+
+<div class="stack confirmations" data-controller="confirm-selection" data-action="change->confirm-selection#changed">
+  <div class="page-header">
+    <h1>Confirmations</h1>
+  </div>
+
+  <%= form_with url: confirmations_path, method: :get, class: "confirmations__filters",
+        data: { controller: "autosubmit", action: "change->autosubmit#submit" } do %>
+    <div class="field field--compact">
+      <label class="field__box" for="periode">
+        <span class="field__label">Période</span>
+        <%= select_tag :periode, options_for_select(@periods.map { |p| [ p.label, p.to_param ] }, @period.to_param),
+              id: "periode", class: "field__input" %>
+      </label>
+    </div>
+    <div class="field field--compact">
+      <label class="field__box" for="employee_id">
+        <span class="field__label">Entraîneur·e</span>
+        <%= select_tag :employee_id, options_for_select(@staff.map { |u| [ u.full_name, u.id ] }, @filter_params[:employee_id]),
+              include_blank: "Tous", id: "employee_id", class: "field__input" %>
+      </label>
+    </div>
+    <div class="field field--compact">
+      <label class="field__box" for="q">
+        <span class="field__label">Client·e ou prospect</span>
+        <%= search_field_tag :q, @filter_params[:q], id: "q", class: "field__input", placeholder: "Nom", autocomplete: "off" %>
+      </label>
+    </div>
+    <noscript><button type="submit" class="btn btn--ghost">Filtrer</button></noscript>
+  <% end %>
+
+  <% if @earlier %>
+    <p class="confirmations__earlier">
+      <%= @earlier[:count] %> séance(s) ou consultation(s) non confirmée(s) dans des périodes précédentes.
+      <%= link_to "Voir la période du #{@earlier[:period].label}",
+            confirmations_path(filters.merge(periode: @earlier[:period].to_param)) %>
+    </p>
+  <% end %>
+
+  <% if groups.empty? %>
+    <p class="empty-state">
+      Rien à confirmer pour cette période.
+    </p>
+  <% else %>
+    <%= form_with url: confirm_confirmations_path, method: :patch, id: "confirm_form",
+          data: { turbo_confirm: "Confirmer la sélection?" } do %>
+      <% filters.each do |name, value| %>
+        <%= hidden_field_tag name, value, id: nil %>
+      <% end %>
+      <%= hidden_field_tag :periode, @period.to_param, id: nil %>
+    <% end %>
+    <% if groups.size > 1 %>
+      <label class="checkbox confirmations__all">
+        <input type="checkbox" class="checkbox__input" data-confirm-selection-target="all">
+        <span class="checkbox__label">Tout sélectionner</span>
+      </label>
+    <% end %>
+
+    <div class="confirm-rows">
+      <%= render "sessions/seance_head", context: "confirmations" %>
+      <% groups.each do |trainer, rows| %>
+        <section id="<%= dom_id(trainer, :confirm_section) %>" class="confirm-group" aria-labelledby="<%= dom_id(trainer, :confirm_group) %>">
+          <header class="confirm-group__head">
+            <label class="checkbox confirm-group__check">
+              <input type="checkbox" class="checkbox__input" data-confirm-selection-target="group" data-group="<%= trainer.id %>">
+              <span class="visually-hidden">Tout sélectionner pour <%= trainer.full_name %></span>
+            </label>
+            <h2 id="<%= dom_id(trainer, :confirm_group) %>" class="confirm-group__title"><%= trainer.full_name %></h2>
+            <span id="<%= dom_id(trainer, :confirm_count) %>" class="text-muted text-small numeric"><%= confirmations_count(rows.size) %></span>
+          </header>
+          <ul class="list confirm-group__list">
+            <% rows.each do |row| %>
+              <% case row %>
+              <% when Session %>
+                <li id="<%= dom_id(row, :item) %>"><%= render "sessions/seance", session: row, context: "confirmations", number: @numbers[row.id] %></li>
+              <% when Consultation %>
+                <li id="<%= dom_id(row, :item) %>"><%= render "confirmations/consultation", consultation: row %></li>
+              <% else %>
+                <li id="<%= semi_prive_group_item_id(row) %>"><%= render "confirmations/group", group: row %></li>
+              <% end %>
+            <% end %>
+          </ul>
+        </section>
+      <% end %>
+    </div>
+
+    <div class="confirmations__bar">
+      <button type="submit" form="confirm_form" class="btn btn--primary" disabled data-confirm-selection-target="submit">
+        <span>Confirmer (<span data-confirm-selection-target="count">0</span>)</span><%= button_arrow %>
+      </button>
+    </div>
+  <% end %>
+</div>

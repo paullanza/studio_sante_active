@@ -1,0 +1,67 @@
+<%# A consultation on Confirmations, as a sessions/_seance row in the same
+    list and columns (application/_seance_row.scss): checkbox, « Consultation »
+    over the presence, the prospect and their phone, « 1 h », when, the
+    service it is linked to (or « Aucun achat »), note, buttons. In its Turbo
+    frame: « Modifier » swaps in consultations/_edit_card (context
+    "confirmations") and gets this row back (ConsultationsController#card_partial).
+    Locals: consultation, context (ignored; the edit card passes it). %>
+<% context = "confirmations" %>
+<% can_edit = policy(consultation).update? %>
+<% can_delete = policy(consultation).destroy? %>
+<% service = consultation.fliip_service %>
+<%= turbo_frame_tag dom_id(consultation), class: "seance-frame" do %>
+  <article class="card seance-row seance-row--confirmations seance-row--compact<%= " seance-card--absence" if consultation.present == false %>">
+    <div class="seance-row__check">
+      <label class="checkbox">
+        <input type="checkbox" name="consultation_ids[]" value="<%= consultation.id %>" form="confirm_form"
+               class="checkbox__input" data-confirm-selection-target="item" data-group="<%= consultation.user_id %>">
+        <span class="visually-hidden">Sélectionner la consultation du <%= seance_datetime(consultation.occurred_at) %></span>
+      </label>
+    </div>
+    <div class="seance-row__tag">
+      <span class="seance-row__number">Consultation</span>
+      <% if consultation.present %>
+        <span class="badge badge--chargee">Présent·e</span>
+      <% elsif consultation.present == false %>
+        <span class="badge badge--absence">Absent·e</span>
+      <% end %>
+    </div>
+    <div class="seance-row__who">
+      <span class="seance-row__client"><%= consultation.full_name.presence || "—" %></span>
+      <span class="seance-row__service text-muted text-small">
+        Consultation<% if consultation.phone_number.present? %> · <span class="numeric"><%= format_phone(consultation.phone_number) %></span><% end %>
+      </span>
+    </div>
+    <span class="seance-row__duration numeric"><%= format_count(Timesheet::CONSULTATION_HOURS) %> h</span>
+    <div class="seance-row__when numeric">
+      <span class="seance-row__date"><strong><%= seance_datetime(consultation.occurred_at) %></strong></span>
+      <span class="seance-row__created text-muted text-small">créée : <%= consultation.created_at.strftime("%d/%m/%Y %H:%M") %></span>
+      <% if consultation.created_by_id != consultation.user_id %>
+        <span class="text-muted text-small">Saisie par <%= consultation.created_by&.full_name.presence || "—" %></span>
+      <% end %>
+    </div>
+    <div class="seance-row__usage text-small">
+      <% if service %>
+        <span>liée à <%= link_to service.service_name.presence || "Service", fliip_service_path(service), data: { turbo_frame: "_top" } %></span>
+      <% elsif consultation.fliip_user %>
+        <span>liée à <%= link_to consultation.fliip_user.full_name.presence || "Client·e", fliip_user_path(consultation.fliip_user), data: { turbo_frame: "_top" } %> (sans service)</span>
+      <% elsif consultation.no_purchase? %>
+        <span class="badge badge--neutral">Aucun achat</span>
+      <% end %>
+    </div>
+    <p class="seance-row__note"><% if consultation.note.present? %><span class="seance-card__note-label">Note :</span> <%= consultation.note %><% end %></p>
+    <% if can_edit || can_delete %>
+      <div class="seance-card__actions seance-card__actions--stacked">
+        <% if can_edit %>
+          <%= link_to "Modifier", edit_consultation_path(consultation, context: context), class: "btn btn--secondary btn--small" %>
+        <% end %>
+        <% if can_delete %>
+          <%= button_to "Supprimer", consultation_path(consultation), method: :delete,
+                params: { context: context },
+                class: "btn btn--danger btn--small",
+                form: { data: { turbo_confirm: "Supprimer cette consultation? Cette action est irréversible." } } %>
+        <% end %>
+      </div>
+    <% end %>
+  </article>
+<% end %>

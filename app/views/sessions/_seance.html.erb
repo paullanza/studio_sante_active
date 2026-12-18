@@ -18,7 +18,7 @@
     <% if parts[:check] %>
       <div class="seance-row__check">
         <label class="checkbox">
-          <input type="checkbox" name="session_ids[]" value="<%= session.id %>" form="confirm_sessions_form"
+          <input type="checkbox" name="session_ids[]" value="<%= session.id %>" form="confirm_form"
                  class="checkbox__input" data-confirm-selection-target="item" data-group="<%= session.user_id %>">
           <span class="visually-hidden">Sélectionner la séance du <%= seance_datetime(session.occurred_at) %></span>
         </label>

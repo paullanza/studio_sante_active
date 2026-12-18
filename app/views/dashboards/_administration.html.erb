@@ -7,11 +7,11 @@
     <p class="text-muted text-small">Période de paie du <%= period.label %></p>
   </div>
   <nav class="count-tiles count-tiles--admin" aria-label="Administration">
-    <%= link_to session_confirmations_path(periode: period.to_param), class: "count-tile count-tile--all" do %>
+    <%= link_to confirmations_path(periode: period.to_param), class: "count-tile count-tile--all" do %>
       <span class="count-tile__value numeric"><%= counts[:sessions_to_confirm] %></span>
       <span class="count-tile__label">Séances à confirmer</span>
     <% end %>
-    <%= link_to consultation_confirmations_path(periode: period.to_param), class: "count-tile count-tile--all" do %>
+    <%= link_to confirmations_path(periode: period.to_param), class: "count-tile count-tile--all" do %>
       <span class="count-tile__value numeric"><%= counts[:consultations_to_confirm] %></span>
       <span class="count-tile__label">Consultations à confirmer</span>
     <% end %>

@@ -38,7 +38,6 @@
           <% day.items.in_groups(3, false).reject(&:empty?).each do |column| %>
             <ul class="ts-items__column">
               <% column.each do |item| %>
-                <% unconfirmed = admin[:unconfirmed] && !item.confirmed %>
                 <li class="ts-item">
                   <span class="ts-item__time"><%= l(item.occurred_at, format: "%H:%M") %></span>
                   <% if item.is_a?(Timesheet::Group) %>
@@ -56,7 +55,6 @@
                     <span class="ts-item__meta"><%= timesheet_item_category(item, show_to_define: admin[:category_to_define]) %> · <%= item.duration_short %></span>
                     <span class="ts-item__badges">
                       <span class="badge <%= outcome_badge_class(item) %>"><%= item.outcome_label %></span>
-                      <% if unconfirmed %><abbr class="badge badge--unconfirmed" title="Non confirmée">NC</abbr><% end %>
                     </span>
                   <% else %>
                     <span class="ts-item__who">Consultation · <%= item.first_name %> <%= item.last_name %></span>
@@ -67,7 +65,6 @@
                       <% else %>
                         <span class="badge badge--chargee">Présent·e</span>
                       <% end %>
-                      <% if unconfirmed %><abbr class="badge badge--unconfirmed" title="Non confirmée">NC</abbr><% end %>
                     </span>
                   <% end %>
                 </li>
