@@ -54,4 +54,24 @@ RSpec.describe TimesheetCorrectionPolicy, type: :policy do
   it "permits the column, hours, day worked and note" do
     expect(described_class.new(owner, correction("ceg")).permitted_attributes).to eq(%i[column hours worked_on note])
   end
+
+  describe "an automatic correction" do
+    # Paid on the second period's timesheet, the first one Transmise.
+    before { travel_to Time.zone.local(2027, 1, 5, 17, 0) }
+
+    let(:current) { Timesheet.for(owner, PayPeriod.new(PayPeriod::FIRST_KEPT + PayPeriod::LENGTH)) }
+    let(:automatic) { create(:timesheet_correction, :automatic, timesheet: current) }
+
+    it "can't be removed by anyone: it follows its séance" do
+      [ owner, user_for(:manager), user_for(:admin), user_for(:super_admin) ].each do |user|
+        expect(described_class.new(user, automatic)).to forbid_action(:destroy)
+      end
+    end
+
+    it "can't be removed by a super admin on a Transmise timesheet either" do
+      current.update_columns(status: Timesheet.statuses[:transmise])
+
+      expect(described_class.new(user_for(:super_admin), automatic)).to forbid_action(:destroy)
+    end
+  end
 end

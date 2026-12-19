@@ -7,8 +7,16 @@
 # - signed hours, at most two decimals (« 1,5 », « -0,25 »), never 0;
 # - the day worked (`worked_on`), before the timesheet's period;
 # - a required note saying why;
-# - its author. Automatic corrections (ENG-229) will have none
-#   (« Automatique ») and a link to the séance or consultation behind them.
+# - its author, or, for an automatic correction (« Automatique », ADR 0004,
+#   Timesheet.correct_late_changes!), none: instead, the Transmise timesheet
+#   whose hours it makes up for (`transmitted_timesheet`) and what caused it
+#   (`source`: the séance, the consultation, or the semi-privé group; nil once
+#   deleted, its type and id kept).
+#
+# Nobody removes an automatic correction: the séance is the only control.
+# While unpaid (its timesheet isn't Transmise), it follows its séance,
+# changed or deleted by the app (Timesheet#correct_late_change!). An admin
+# who doesn't want a séance paid adds a correction by hand.
 #
 # They count in the timesheet's period total and its pay category totals,
 # and in week 1 of the payroll CSV (Timesheet#payroll_weeks).
@@ -26,6 +34,8 @@ class TimesheetCorrection < ApplicationRecord
 
   belongs_to :timesheet
   belongs_to :author, class_name: "User", optional: true
+  belongs_to :transmitted_timesheet, class_name: "Timesheet", optional: true
+  belongs_to :source, polymorphic: true, optional: true
 
   # The reason for a super admin's change to a Transmise timesheet (#add,
   # #remove): logged, not stored on the correction.
@@ -40,14 +50,19 @@ class TimesheetCorrection < ApplicationRecord
   validates :worked_on, presence: true
   validates :note, presence: true, length: { maximum: NOTE_MAX_LENGTH }
   validates :hours, presence: true
-  # Until automatic corrections (ENG-229) arrive, every correction is by hand.
-  validates :author, presence: true
+  # A correction by hand has its author; an automatic one has none.
+  validates :author, presence: true, unless: :automatic?
   validate :hours_typed_as_signed_hours
   validate :worked_on_before_the_period
 
   # Accepts « 1,5 » as well as « 1.5 ».
   def hours=(value)
     super(value.is_a?(String) ? value.strip.tr(",", ".") : value)
+  end
+
+  # Made by the app for a late change to a Transmise timesheet (ADR 0004).
+  def automatic?
+    transmitted_timesheet_id.present?
   end
 
   def computed_column?

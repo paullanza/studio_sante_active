@@ -290,6 +290,21 @@ RSpec.describe TimesheetsHelper, type: :helper do
       expect(helper.timesheet_log_tag(added)).to eq([ "Note", "note" ])
     end
 
+    it "reads an automatic correction made, changed or dropped, with its note" do
+      made = entry("automatic_correction_changed", author: nil, column: "prive_present", before: "0.0", after: "1.0", reason: "Séance tardive")
+      changed = entry("automatic_correction_changed", author: nil, column: "prive_present", before: "1.0", after: "0.5")
+      dropped = Nokogiri::HTML.fragment(helper.timesheet_log_what(entry("automatic_correction_changed", column: "prive_present", before: "-0.5", after: "0.0")))
+
+      expect(helper.timesheet_log_tag(made)).to eq([ "Ajustement auto.", "adjust" ])
+      expect(helper.timesheet_log_about(made)).to eq("pour le mar. 22/12/2026")
+      expect(text(helper.timesheet_log_what(made))).to eq("Ent. privé, Présent +1 h")
+      expect(text(helper.timesheet_log_what(changed))).to eq("Ent. privé, Présent +1 h → +0,5 h")
+      expect(dropped.at_css("del").text).to eq("-0,5 h")
+      expect(dropped.text.squish).to eq("Ent. privé, Présent -0,5 h retiré")
+      expect(helper.timesheet_log_why(made)).to eq("Séance tardive")
+      expect(helper.timesheet_log_author(made)).to eq("Automatique")
+    end
+
     it "reads a status change as two badges, by « Automatique » without an author" do
       status = entry("status", day: nil, column: nil, before: "fermee", after: "verifiee", author: nil)
 

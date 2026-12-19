@@ -52,6 +52,12 @@ class Consultation < ApplicationRecord
   # Linking a service means the prospect bought: « Aucun achat » no longer holds.
   before_save :clear_no_purchase, if: -> { will_save_change_to_fliip_service_id? && fliip_service_id.present? }
 
+  # A consultation logged, changed or deleted late, in a Transmise timesheet,
+  # gets an automatic hours correction (ADR 0004). These attributes move its
+  # hours (1 h, Présent or Absent): trainer, day and presence.
+  HOURS_ATTRIBUTES = %w[user_id occurred_at present].freeze
+  include CorrectsTransmittedHours
+
   # ⛔️ Removed name-mirroring callbacks so we keep the user-typed name
   # after_save :sync_names_from_service, if: :saved_change_to_fliip_service_id?
   # after_save :sync_names_from_client,  if: :saved_change_to_fliip_user_id?

@@ -157,6 +157,23 @@ module TimesheetsHelper
     "#{timesheet_weekday(date)} #{l(date)}"
   end
 
+  # An automatic correction's link (ADR 0004): what caused it, « Séance :
+  # Jean Tremblay », « Semi-privé : Jean Tremblay, Léa Roy » or
+  # « Consultation : Léa Roy » (« Séance supprimée »… once deleted), opening
+  # the Transmise timesheet it makes up for, where that day's detail lists it.
+  SOURCE_LABELS = { "Session" => "Séance", "SemiPriveGroup" => "Semi-privé", "Consultation" => "Consultation" }.freeze
+
+  def timesheet_correction_source(correction)
+    source = correction.source
+    label = case source
+    when Session then "Séance : #{source.fliip_user&.full_name || 'client·e inconnu·e'}"
+    when SemiPriveGroup then "Semi-privé : #{source.sessions.map { |s| s.fliip_user&.full_name }.compact.join(', ')}"
+    when Consultation then "Consultation : #{source.full_name}"
+    else "#{SOURCE_LABELS.fetch(correction.source_type, 'Séance')} supprimé#{'e' unless correction.source_type == 'SemiPriveGroup'}"
+    end
+    link_to label, timesheet_page_path(correction.transmitted_timesheet), class: "ts-adjustment__source"
+  end
+
   # The column choices of the correction form: those the viewer may correct
   # (TimesheetPolicy#correction_columns), named in full.
   def timesheet_correction_column_choices(columns)
@@ -313,7 +330,8 @@ module TimesheetsHelper
     "note_deleted" => [ "Note", "note" ],
     "status" => [ "Statut", "status" ],
     "correction_added" => [ "Ajustement", "adjust" ],
-    "correction_removed" => [ "Ajustement", "adjust" ]
+    "correction_removed" => [ "Ajustement", "adjust" ],
+    "automatic_correction_changed" => [ "Ajustement auto.", "adjust" ]
   }.merge(TimesheetLogEntry::TRANSMITTED_KINDS.index_with { [ "Après transmission", "warning" ] }).freeze
 
   # The entries (newest first) grouped by the day the change was made:
@@ -357,6 +375,7 @@ module TimesheetsHelper
     when "status"
       safe_join([ timesheet_status_tag(entry.before), tag.span("→", class: "ts-log__arrow", aria: { hidden: true }),
                   timesheet_status_tag(entry.after) ], " ")
+    when "automatic_correction_changed" then timesheet_log_automatic_what(entry)
     else
       return entry.kind unless entry.correction?
 
@@ -377,7 +396,7 @@ module TimesheetsHelper
     when "note_deleted" then tag.del(entry.before, class: "ts-log__before")
     when *TimesheetLogEntry::TRANSMITTED_KINDS
       safe_join([ tag.span("Raison", class: "ts-log__why-label"), " ", entry.reason ])
-    when "correction_added", "correction_removed" then entry.reason.presence
+    when "correction_added", "correction_removed", "automatic_correction_changed" then entry.reason.presence
     end
   end
 
@@ -387,6 +406,20 @@ module TimesheetsHelper
   end
 
   private
+
+  # An automatic correction made (« +1 h »), changed (« +1 h → +0,5 h ») or
+  # dropped (« +1 h » struck, « retiré »), after its column.
+  def timesheet_log_automatic_what(entry)
+    before = entry.before.to_d
+    after = entry.after.to_d
+    change = if before.zero? then [ tag.span("#{timesheet_signed_hours(after)} h", class: "ts-log__hours") ]
+    elsif after.zero? then [ tag.del("#{timesheet_signed_hours(before)} h", class: "ts-log__hours"), tag.span("retiré", class: "ts-log__removed") ]
+    else
+      [ tag.del("#{timesheet_signed_hours(before)} h", class: "ts-log__before"), tag.span("→", class: "ts-log__arrow", aria: { hidden: true }),
+        tag.span("#{timesheet_signed_hours(after)} h", class: "ts-log__hours") ]
+    end
+    safe_join([ tag.span(timesheet_log_column(entry), class: "ts-log__col"), *change ], " ")
+  end
 
   def timesheet_log_column(entry)
     TIMESHEET_COLUMN_LABELS.fetch(entry.column.to_s.to_sym, entry.column.to_s)

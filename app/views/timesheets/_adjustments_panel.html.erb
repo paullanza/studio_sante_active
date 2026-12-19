@@ -1,6 +1,7 @@
 <%# The « Ajustements » panel's body: each hours correction (signed hours,
     column, « pour le » the day worked, its note, who added it, « Automatique »
-    for none, and when), with « Supprimer » where TimesheetCorrectionPolicy
+    for none, and when; for an automatic one, the séance or consultation
+    behind it, timesheet_correction_source), with « Supprimer » where TimesheetCorrectionPolicy
     #destroy? allows it (on a Transmise timesheet, a <details> asking for the
     reason); then the add form while TimesheetPolicy#add_corrections? allows
     it (timesheets/_correction_form). TimesheetCorrectionsController replaces
@@ -19,6 +20,9 @@
               · pour le <%= timesheet_day_worked(correction.worked_on) %>
             </span>
             <span class="ts-adjustment__note">« <%= correction.note %> »</span>
+            <% if correction.automatic? %>
+              <%= timesheet_correction_source(correction) %>
+            <% end %>
             <span class="ts-adjustment__meta"><%= correction.author&.full_name || "Automatique" %> · <%= l(correction.created_at, format: "%d/%m/%Y %H:%M") %></span>
             <% if policy(correction).destroy? %>
               <% if timesheet.transmise? %>

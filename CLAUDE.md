@@ -130,7 +130,6 @@ RSpec, FactoryBot (`spec/factories/`), Shoulda Matchers and Faker, with config i
 - Every new file or class gets specs in the same pass. Controller changes ship with their request specs, and policy changes with their policy specs.
 - When adding to an existing spec file, add only the new block. Don't rewrite the whole file.
 - Request specs shouldn't match on `response.body` unless there is no other way. Prefer flat `context` structures over deeply nested ones.
-- `after_commit` callbacks don't fire in RSpec (transactions wrap specs and never truly commit). Test the private method directly via `send` instead.
 
 ---
 

@@ -136,4 +136,20 @@ RSpec.describe TimesheetCorrection do
                                                                     reason: "Payée deux fois")
     end
   end
+
+  describe "an automatic correction" do
+    let(:current) { Timesheet.for(owner, PayPeriod.new(PayPeriod::FIRST_KEPT + PayPeriod::LENGTH)) }
+
+    it "needs no author, unlike one by hand" do
+      expect(build(:timesheet_correction, :automatic, timesheet: current)).to be_valid
+      expect(correction(author: nil)).not_to be_valid
+    end
+
+    it "counts on the timesheet where it is paid and as made for its Transmise timesheet" do
+      automatic = create(:timesheet_correction, :automatic, timesheet: current)
+
+      expect(current.corrections).to eq([ automatic ])
+      expect(automatic.transmitted_timesheet.automatic_corrections_made).to eq([ automatic ])
+    end
+  end
 end
