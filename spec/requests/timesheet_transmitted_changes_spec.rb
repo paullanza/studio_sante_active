@@ -1,11 +1,13 @@
 require "rails_helper"
+require "csv"
 
 # A super admin's change to a Transmise timesheet (ENG-230, ADR 0004).
 RSpec.describe "Changes to a Transmise timesheet", type: :request do
   before { travel_to Time.zone.local(2027, 1, 6, 12, 0) } # after the first period's transmission
 
   let(:period) { PayPeriod.new(PayPeriod::FIRST_KEPT) }
-  let(:owner) { create(:user) }
+  # On staff before the period, so the period's lists and downloads include them.
+  let(:owner) { create(:user, first_name: "Julie", last_name: "Tremblay", created_at: Time.zone.local(2026, 12, 1)) }
   let(:super_admin) { create(:user, :super_admin, first_name: "Sophie", last_name: "Lavoie") }
   let(:monday) { Date.new(2026, 12, 21) }
   let(:turbo) { { "Accept" => "text/vnd.turbo-stream.html, text/html" } }
@@ -129,5 +131,24 @@ RSpec.describe "Changes to a Transmise timesheet", type: :request do
     expect(messages.first).to include("Sophie Lavoie", "06/01/2027", "Ent. privé, Présent, lun. 21/12 : 0 → 1", "Séance oubliée")
     expect(messages.last).to include("Admin, lun. 21/12 : 2 → 1,5", "Faute de frappe")
     expect(page.at_css("#timesheet_transmitted_change")).to be_nil
+  end
+
+  it "shows the changed figures in both payroll CSV downloads" do
+    timesheet.change_transmitted(worked_on: monday, column: :admin, hours: "1,5", reason: "Faute de frappe", by: super_admin)
+    timesheet.change_transmitted(worked_on: monday, column: :prive_present, hours: "0,75", reason: "Séance oubliée", by: super_admin)
+    sign_in super_admin
+
+    get weekly_timesheets_csv_path(periode: period.to_param)
+    weekly = CSV.parse(response.body).select { |row| row.first == "Julie Tremblay" }
+
+    expect(weekly).to eq([
+      [ "Julie Tremblay", "1", "2026-12-20", "2026-12-26", "1.50", "0.00", "0.00", "0.75", "0.00", "0.00", "2.25", "Transmise" ],
+      [ "Julie Tremblay", "2", "2026-12-27", "2027-01-02", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "Transmise" ]
+    ])
+
+    get period_timesheets_csv_path(periode: period.to_param)
+    totals = CSV.parse(response.body).find { |row| row.first == "Julie Tremblay" }
+
+    expect(totals).to eq([ "Julie Tremblay", "2026-12-20", "2027-01-02", "1.50", "0.00", "0.00", "0.75", "0.00", "0.00", "2.25", "Transmise" ])
   end
 end
