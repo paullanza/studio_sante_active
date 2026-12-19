@@ -2,7 +2,8 @@
     signed-in one's or, from « Feuilles de temps », anyone's (with a link
     back to the period page, and « ‹ Précédent » / « Suivant › » through
     its list). Every total is in the top bar; under it
-    the 14 days in one sheet, a labelled band per week, then the log of
+    the 14 days in one sheet, a labelled band per week, then its hours
+    corrections, then the log of
     changes others made and status changes. The status sits under the
     header, after any super admin's changes to it once Transmise. See docs/ui.md « Feuille de temps ». %>
 <% own = @timesheet.user_id == current_user.id %>
@@ -44,5 +45,8 @@
 
   <%= render "timesheets/totals", timesheet: @timesheet, weeks: weeks %>
   <%= render "timesheets/sheet", timesheet: @timesheet, weeks: weeks, admin: admin %>
+  <% if policy(@timesheet).show_corrections? %>
+    <%= render "timesheets/corrections", timesheet: @timesheet %>
+  <% end %>
   <%= render "timesheets/log", timesheet: @timesheet %>
 </div>

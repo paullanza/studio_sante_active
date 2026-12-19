@@ -134,8 +134,53 @@ module TimesheetsHelper
     when "status" then "Statut : #{timesheet_status_label(entry.before)} → #{timesheet_status_label(entry.after)}"
     when "transmitted_change"
       "Modifiée après transmission, #{timesheet_hours_change(entry)} · Raison : « #{entry.reason} »"
+    when "correction_added" then "Correction ajoutée : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
+    when "correction_removed" then "Correction supprimée : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
+    when "transmitted_correction_added"
+      "Modifiée après transmission, correction ajoutée : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
+    when "transmitted_correction_removed"
+      "Modifiée après transmission, correction supprimée : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
     else entry.kind
     end
+  end
+
+  # What a super admin's change to a Transmise timesheet changed, for the
+  # message at its top: a cell's hours before → after, or a correction
+  # added or removed.
+  def timesheet_transmitted_change_what(entry)
+    case entry.kind
+    when "transmitted_correction_added" then "Correction ajoutée : #{timesheet_logged_correction(entry)}"
+    when "transmitted_correction_removed" then "Correction supprimée : #{timesheet_logged_correction(entry)}"
+    else timesheet_hours_change(entry)
+    end
+  end
+
+  # « CEG, +1,5 pour le jeu. 10/12/2026 »: a correction as its log line
+  # kept it (TimesheetLogEntry: the signed hours in `after` when added,
+  # `before` when removed).
+  def timesheet_logged_correction(entry)
+    "#{TIMESHEET_COLUMN_LABELS.fetch(entry.column.to_s.to_sym, entry.column)}, " \
+      "#{timesheet_signed_hours(entry.after || entry.before)} pour le #{timesheet_day_worked(entry.day)}"
+  end
+
+  # Hours with their sign, French style: « +1,5 », « -0,25 ».
+  def timesheet_signed_hours(value)
+    number = value.to_d
+    "#{'+' if number.positive?}#{timesheet_decimal_hours(number)}"
+  end
+
+  # « jeu. 10/12/2026 »: a correction's day worked, which may be in another
+  # year than the timesheet.
+  def timesheet_day_worked(date)
+    return "—" unless date
+
+    "#{timesheet_weekday(date)} #{l(date)}"
+  end
+
+  # The column choices of the correction form: those the viewer may correct
+  # (TimesheetPolicy#correction_columns), named in full.
+  def timesheet_correction_column_choices(columns)
+    columns.map { |column| [ TIMESHEET_COLUMN_LABELS.fetch(column), column.to_s ] }
   end
 
   # « Admin, lun. 21/12 : 1,5 → 2 »: one cell's hours before and after.

@@ -120,6 +120,29 @@ RSpec.describe "Payroll CSV downloads", type: :request do
         .to eq([ "Julie Tremblay", "1", "2026-12-20", "2026-12-26", "0.00", "0.00", "0.00", "1.00", "0.00", "0.00", "1.00", "Transmise" ])
     end
 
+    # Hours corrections (ENG-228): week 1, since the payroll software only
+    # takes week 1 or 2; the period file's totals include them.
+    it "adds hours corrections to week 1, and to the period totals" do
+      fill_period
+      sheet = Timesheet.for(trainer, period)
+      create(:timesheet_correction, timesheet: sheet, column: "ceg", hours: 2, worked_on: Date.new(2026, 12, 30))
+      create(:timesheet_correction, :computed, timesheet: sheet, column: "speciaux_present", hours: -0.5, worked_on: Date.new(2026, 12, 31))
+
+      get weekly_timesheets_csv_path(periode: "2027-01-03")
+      julie = csv.select { |row| row[0] == "Julie Tremblay" }
+      expect(julie).to eq([
+        [ "Julie Tremblay", "1", "2027-01-03", "2027-01-09", "0.00", "3.50", "0.00", "1.25", "0.50", "-0.50", "4.75", "Ouverte" ],
+        [ "Julie Tremblay", "2", "2027-01-10", "2027-01-16", "0.00", "0.00", "0.00", "1.00", "0.00", "1.00", "2.00", "Ouverte" ]
+      ])
+
+      get period_timesheets_csv_path(periode: "2027-01-03")
+      expect(csv.find { |row| row[0] == "Julie Tremblay" })
+        .to eq([ "Julie Tremblay", "2027-01-03", "2027-01-16", "0.00", "3.50", "0.00", "2.25", "0.50", "0.50", "6.75", "Ouverte" ])
+
+      get timesheets_path(periode: "2027-01-03")
+      expect(page_rows.fetch("Julie Tremblay")).to eq(julie.map { |row| row[4..10].map(&:to_f) })
+    end
+
     it "leaves out the super admins, like the page" do
       boss = create(:user, :super_admin)
 

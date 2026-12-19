@@ -15,6 +15,11 @@
 #   timesheet pages. « Vérifier », « Rouvrir » and « Transmettre » are for
 #   admins and super admins, where the status allows them.
 # - A Transmise timesheet: only a super admin changes it (change_transmitted?).
+# - Hours corrections (behind `timesheet_corrections` for non-admins): the
+#   owner, and a manager on someone else's, on the current timesheet while it
+#   is open, in entered columns only; admins and super admins on any
+#   timesheet until Transmise, computed columns included; a super admin on a
+#   Transmise one, with a reason.
 #
 # While a switch is off, only admins and super admins see what it hides.
 # Nothing else checks the switches: controllers and views ask this policy.
@@ -62,6 +67,40 @@ class TimesheetPolicy < ApplicationPolicy
   # can do it. Everyone who sees the timesheet sees the changes made.
   def change_transmitted?
     super_admin? && show? && record.transmise?
+  end
+
+  # Hours corrections (TimesheetCorrection) on the timesheet: its
+  # « Corrections » row and list. Behind `timesheet_corrections`: while it is
+  # off, only admins and super admins see them.
+  def show_corrections?
+    show? && corrections_released?
+  end
+
+  # Adding an hours correction, and removing one (TimesheetCorrectionPolicy,
+  # which also checks the column, correct_column?):
+  # - the owner, and a manager on someone else's (as for entered hours): only
+  #   on the current timesheet (Timesheet#current?) while it is open;
+  # - admins and super admins: on any timesheet until it is Transmise;
+  # - on a Transmise timesheet, only a super admin's change
+  #   (change_transmitted?), which needs a reason.
+  def add_corrections?
+    return false unless show_corrections?
+    return change_transmitted? if record.transmise?
+
+    admin_or_above? || (record.open? && record.current?)
+  end
+
+  # Whether a correction may go in `column`: entered columns (Admin, CEG,
+  # Comptoir, Dossiers) for everyone who may add one; computed columns
+  # (séance hours) for admins and super admins only, for a justified
+  # exception. A column that isn't one is left to the correction's checks.
+  def correct_column?(column)
+    admin_or_above? || Timesheet::COMPUTED_COLUMNS.exclude?(column.to_s.to_sym)
+  end
+
+  # The columns offered in the correction form, in Timesheet::COLUMNS order.
+  def correction_columns
+    admin_or_above? ? Timesheet::COLUMNS : Timesheet::ENTERED_COLUMNS
   end
 
   # « Vérifier »: Fermée → Vérifiée.
@@ -126,6 +165,10 @@ class TimesheetPolicy < ApplicationPolicy
 
   def transmission_released?
     admin_or_above? || FeatureSwitch.on?(:timesheet_transmission)
+  end
+
+  def corrections_released?
+    admin_or_above? || FeatureSwitch.on?(:timesheet_corrections)
   end
 
   def others_visible?

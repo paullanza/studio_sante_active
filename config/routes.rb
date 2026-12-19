@@ -202,6 +202,8 @@ Rails.application.routes.draw do
                                                                  as: :timesheet_transmitted_changes
   # Day notes on a timesheet (TimesheetNotePolicy).
   resources :timesheet_notes, only: %i[show create edit update destroy], path: "feuille-de-temps/notes"
+  # Hours corrections on a timesheet (TimesheetCorrectionPolicy).
+  resources :timesheet_corrections, only: %i[create destroy], path: "feuille-de-temps/corrections"
 
   # Mes services: the services the signed-in staff member works on.
   get "mes-services", to: "my_services#index", as: :my_services

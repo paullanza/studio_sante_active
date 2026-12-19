@@ -28,6 +28,11 @@
 # (TimesheetSavedFigure, ADR 0004) and shown from then on. TimesheetStatusJob
 # runs the automatic ones every hour (Timesheet.close_due!, .transmit_due!).
 # The one exception is a super admin's change (#change_transmitted).
+#
+# Hours corrections (TimesheetCorrection, ADR 0004) make up for hours missed
+# or wrong in an earlier period: they belong to the timesheet where they are
+# paid, count in its period total and pay category totals, and go in week 1
+# of the payroll CSV (#payroll_weeks). They are not part of any day or week.
 class Timesheet < ApplicationRecord
   belongs_to :user
   has_many :entries, class_name: "TimesheetEntry", dependent: :delete_all
@@ -38,6 +43,8 @@ class Timesheet < ApplicationRecord
   has_many :log_entries, class_name: "TimesheetLogEntry", dependent: :delete_all
   # The computed hours saved when it became Transmise.
   has_many :saved_figures, class_name: "TimesheetSavedFigure", dependent: :delete_all
+  # Hours corrections paid on this timesheet.
+  has_many :corrections, class_name: "TimesheetCorrection", inverse_of: :timesheet, dependent: :delete_all
 
   # Ordinals are stored: never renumber. Only the transitions below change
   # it, so the enum's own bang methods are left out.
@@ -419,20 +426,54 @@ class Timesheet < ApplicationRecord
     self
   end
 
+  # Forgets the hours read so far, after a change.
+  def reload(*)
+    @days = @corrections_list = @corrections_hours = @notes_by_day = nil
+    super
+  end
+
   def weeks
     days.each_slice(7).with_index(1).map { |week_days, number| Week.new(number: number, days: week_days) }
   end
 
+  # The period's hours: its days, plus its hours corrections.
   def hours
-    Hours.sum(days.map(&:hours))
+    Hours.sum(days.map(&:hours)) + corrections_hours
   end
 
-  # What the payroll CSV sends (TimesheetPayrollCsv): each week's hours,
-  # week 1 then week 2. Hours corrections (ENG-228) are to be added to week
-  # 1 here, since the payroll software only takes week 1 or 2; the period
-  # file adds these two up, so it gets them too.
+  # What the payroll CSV and « Feuilles de temps » show: each week's hours,
+  # week 1 then week 2, with the hours corrections added to week 1, since the
+  # payroll software only takes week 1 or 2. The period file adds these two
+  # up, so it gets them too.
   def payroll_weeks
-    weeks.map(&:hours)
+    first, second = weeks.map(&:hours)
+    [ first + corrections_hours, second ]
+  end
+
+  # ---------------------------------------------------------------------
+  # Hours corrections
+  # ---------------------------------------------------------------------
+
+  # The corrections, oldest day worked first, with their authors (and
+  # this timesheet as theirs, for their policy).
+  def corrections_list
+    @corrections_list ||= corrections.chronological.includes(:author).to_a
+  end
+
+  # The corrections added up by column (the sheet's « Corrections » row).
+  def corrections_hours
+    @corrections_hours ||= Hours.sum(corrections_list.map { |c| Hours.new(c.column.to_sym => c.hours.to_f) })
+  end
+
+  def corrections?
+    corrections_list.any?
+  end
+
+  # The staff member's current timesheet: the one for the period holding
+  # today (the first kept period while today is before it). The owner and
+  # managers add hours corrections only there (TimesheetPolicy).
+  def current?(today: Date.current)
+    starts_on == self.class.default_period(today: today).starts_on
   end
 
   # ---------------------------------------------------------------------

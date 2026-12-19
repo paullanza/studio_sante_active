@@ -233,6 +233,63 @@ RSpec.describe Timesheet do
     end
   end
 
+  # Hours corrections (ENG-228): paid on this timesheet, outside its days.
+  describe "hours corrections" do
+    def correct(column, hours, worked_on: Date.new(2026, 12, 10))
+      create(:timesheet_correction, timesheet: timesheet, column: column, hours: hours, worked_on: worked_on)
+    end
+
+    before do
+      seance(prive, Time.zone.local(2026, 12, 21, 9, 0))
+      seance(speciaux, Time.zone.local(2026, 12, 28, 9, 0))
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 22), column: :ceg, hours: "1")
+      correct("ceg", "1,5")
+      correct("prive_present", "-0,5", worked_on: Date.new(2026, 12, 19))
+      correct("prive_present", "2")
+    end
+
+    it "adds them up by column, apart from the days and weeks" do
+      expect(timesheet.corrections_hours[:ceg]).to eq(1.5)
+      expect(timesheet.corrections_hours[:prive_present]).to eq(1.5)
+      expect(timesheet.corrections_hours.total).to eq(3.0)
+      expect(timesheet.weeks.sum { |week| week.hours.total }).to eq(3.0)
+    end
+
+    it "counts them in the period total and the pay category totals" do
+      expect(timesheet.hours.total).to eq(6.0)
+      expect(timesheet.hours.by_category).to include(ceg: 2.5, entrainement_prive: 2.5, services_speciaux: 1.0)
+    end
+
+    it "puts them in week 1 of the payroll weeks, which still add up to the period" do
+      week1, week2 = timesheet.payroll_weeks
+
+      expect(week1.by_category).to include(ceg: 2.5, entrainement_prive: 2.5)
+      expect(week2.by_category).to include(ceg: 0.0, entrainement_prive: 0.0, services_speciaux: 1.0)
+      expect(Timesheet::Hours.sum(timesheet.payroll_weeks).total).to eq(timesheet.hours.total)
+    end
+
+    it "lists them oldest day worked first" do
+      expect(timesheet.corrections_list.map(&:worked_on)).to eq([ Date.new(2026, 12, 10), Date.new(2026, 12, 10), Date.new(2026, 12, 19) ])
+    end
+
+    it "keeps them on top of the saved figures once Transmise" do
+      timesheet.close!(now: timesheet.closes_at)
+      timesheet.transmit!(by: create(:user, :admin))
+
+      expect(described_class.find(timesheet.id).hours.total).to eq(6.0)
+    end
+  end
+
+  # Where the owner and managers add hours corrections (TimesheetPolicy).
+  describe "#current?" do
+    it "is the timesheet for the period holding today, or the first kept one before it" do
+      expect(timesheet).to be_current
+      travel_to Time.zone.local(2027, 1, 3, 9, 0)
+      expect(described_class.find(timesheet.id)).not_to be_current
+      expect(described_class.for(trainer, PayPeriod.new(Date.new(2027, 1, 3)))).to be_current
+    end
+  end
+
   # The lock for the owner and managers (TimesheetPolicy, TimesheetNotePolicy).
   describe "#open?" do
     it "stays open until the end of the Sunday after the period, Eastern time" do

@@ -142,3 +142,6 @@ load Rails.root.join("db/seeds/ninety_minutes.rb") if Rails.env.development?
 # Timesheet statuses on the period « Feuilles de temps » opens on: d@d.d Fermée,
 # e@e.e Vérifiée, b@b.b Transmise (c@c.c and a@a.a stay Ouverte).
 load Rails.root.join("db/seeds/timesheet_statuses.rb") if Rails.env.development?
+# Hours corrections on c@c.c's « Feuille de temps », one by c@c.c and one by
+# a@a.a on a computed column (logged).
+load Rails.root.join("db/seeds/timesheet_corrections.rb") if Rails.env.development?

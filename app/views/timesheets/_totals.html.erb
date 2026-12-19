@@ -1,12 +1,20 @@
 <%# The top bar: one tile per pay category (the spreadsheet's Total row),
     then the total, each with the period's hours and the two weeks on their
-    own lines. Every total on the page lives here.
+    own lines. The period's hours include the hours corrections; when there
+    are any (and the viewer sees them, TimesheetPolicy#show_corrections?),
+    every tile adds a « Corrections » line under the weeks. Every total on
+    the page lives here.
     Locals: timesheet, weeks. %>
+<% by_category = timesheet.hours.by_category %>
+<% with_corrections = timesheet.corrections? && policy(timesheet).show_corrections? %>
+<% corrections = timesheet.corrections_hours %>
+<% lines = ->(hours) { weeks.map { |w| hours.call(w.hours) } + (with_corrections ? [ hours.call(corrections) ] : []) } %>
 <% tiles = TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.map do |key, label|
-     [ label, timesheet.hours.by_category.fetch(key), weeks.map { |w| w.hours.by_category.fetch(key) }, false ]
+     [ label, by_category.fetch(key), lines.call(->(h) { h.by_category.fetch(key) }), false ]
    end %>
-<% tiles << [ "Total", timesheet.hours.total, weeks.map { |w| w.hours.total }, true ] %>
-<section class="timesheet-totals" id="timesheet_totals" aria-label="Totaux par catégorie">
+<% tiles << [ "Total", timesheet.hours.total, lines.call(->(h) { h.total }), true ] %>
+<% line_labels = [ "Semaine 1", "Semaine 2", "Corrections" ] %>
+<section class="<%= class_names("timesheet-totals", "timesheet-totals--corrections" => with_corrections) %>" id="timesheet_totals" aria-label="Totaux par catégorie">
   <% tiles.each do |label, period_hours, week_hours, total| %>
     <div class="<%= class_names("timesheet-tile", "timesheet-tile--total" => total) %>">
       <div class="timesheet-tile__head">
@@ -15,7 +23,7 @@
       </div>
       <dl class="timesheet-tile__weeks">
         <% week_hours.each_with_index do |hours, i| %>
-          <div><dt>Semaine <%= i + 1 %></dt><dd><%= timesheet_hours(hours, zero_hhmm: true) %></dd></div>
+          <div><dt><%= line_labels[i] %></dt><dd><%= timesheet_hours(hours, zero_hhmm: true) %></dd></div>
         <% end %>
       </dl>
     </div>

@@ -1,7 +1,8 @@
 <%# « Feuilles de temps » (managers and above, TimesheetPolicy#index?):
     every staff member of a pay period (Timesheet.staff_in) the viewer may
     see, two rows each (week 1 and week 2) with the hours by pay category
-    and the total, and each timesheet's status. Opens on the oldest period
+    and the total (hours corrections in week 1, as in the payroll CSV), and
+    each timesheet's status. Opens on the oldest period
     not yet Transmise. Admins get « Transmettre » for the Vérifiée ones and
     the payroll CSV downloads (TimesheetExportsController).
     Each name opens that staff member's timesheet for the
@@ -70,21 +71,22 @@
         </thead>
         <% @timesheets.each do |timesheet| %>
           <tbody class="timesheet-period__staff">
-            <% timesheet.totals_only!.weeks.each do |week| %>
-              <% by_category = week.hours.by_category %>
+            <%# Hours corrections count in week 1, as in the payroll CSV. %>
+            <% timesheet.totals_only!.payroll_weeks.each.with_index(1) do |hours, number| %>
+              <% by_category = hours.by_category %>
               <tr>
-                <% if week.number == 1 %>
+                <% if number == 1 %>
                   <th scope="rowgroup" rowspan="2" class="timesheet-period__name">
                     <%= link_to timesheet.user.full_name, staff_timesheet_path(timesheet.user_id, periode: @period.to_param) %>
                     <span class="timesheet-period__sub"><%= timesheet.user.translated_role %><%= " · inactif·ve" unless timesheet.user.active? %></span>
                   </th>
                   <td rowspan="2" class="timesheet-period__status"><%= timesheet_status_badge(timesheet) %></td>
                 <% end %>
-                <td class="timesheet-period__week">Sem. <%= week.number %></td>
+                <td class="timesheet-period__week">Sem. <%= number %></td>
                 <% TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.each_key do |key| %>
                   <td class="numeric"><%= timesheet_hours(by_category.fetch(key), blank_zero: true) %></td>
                 <% end %>
-                <td class="numeric timesheet-period__total"><%= timesheet_hours(week.hours.total) %></td>
+                <td class="numeric timesheet-period__total"><%= timesheet_hours(hours.total) %></td>
               </tr>
             <% end %>
           </tbody>

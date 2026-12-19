@@ -224,6 +224,62 @@
   border-left: 1px solid var(--ts-rule);
 }
 
+// With hours corrections, every tile has a fifth row: « Corrections »
+// under the two weeks (timesheets/_totals).
+.timesheet-totals--corrections .timesheet-tile {
+  grid-row: span 5;
+}
+
+.timesheet-totals--corrections .timesheet-tile__weeks {
+  grid-row: span 3;
+}
+
+.timesheet-totals--corrections .timesheet-tile--total {
+  grid-row: auto;
+}
+
+.timesheet-totals--corrections .timesheet-tile--total .timesheet-tile__weeks {
+  grid-row: auto;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+// Hours corrections under the sheet (timesheets/_corrections): the log's
+// list, each line with its note, then who and when and « Supprimer ».
+.timesheet-corrections {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timesheet-corrections .timesheet-log__title,
+.timesheet-corrections > p {
+  margin: 0;
+}
+
+.timesheet-correction__body {
+  overflow-wrap: anywhere;
+}
+
+.timesheet-correction__note {
+  display: block;
+  color: var(--text-muted);
+}
+
+.timesheet-correction__side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.timesheet-correction__remove > summary {
+  list-style: none;
+}
+
+.timesheet-correction__remove > summary::-webkit-details-marker {
+  display: none;
+}
+
 // ---------------------------------------------------------------------
 // The sheet.
 // ---------------------------------------------------------------------
@@ -567,7 +623,8 @@
   margin-left: auto;
 }
 
-.ts .ts-note__action {
+.ts .ts-note__action,
+.timesheet-correction .ts-note__action {
   padding: 0;
   border: 0;
   background: none;
@@ -580,11 +637,13 @@
   cursor: pointer;
 }
 
-.ts .ts-note__action:hover {
+.ts .ts-note__action:hover,
+.timesheet-correction .ts-note__action:hover {
   color: var(--text);
 }
 
-.ts .ts-note__delete {
+.ts .ts-note__delete,
+.timesheet-correction .ts-note__delete {
   color: var(--danger);
 }
 
@@ -672,6 +731,15 @@
     grid-row: span 2;
     grid-template-columns: none;
     grid-template-rows: subgrid;
+  }
+
+  .timesheet-totals--corrections .timesheet-tile--total {
+    grid-row: span 5;
+  }
+
+  .timesheet-totals--corrections .timesheet-tile--total .timesheet-tile__weeks {
+    grid-row: span 3;
+    grid-template-columns: none;
   }
 
   .timesheet-tile--total .timesheet-tile__weeks {

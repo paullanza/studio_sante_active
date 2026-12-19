@@ -3,6 +3,7 @@
     (disclosure_controller.js). On a phone the sheet scrolls sideways in its
     own box with the header and date column fixed; from 1024 px the header
     sticks under the nav. No subtotal rows: totals are in the top bar.
+    Last, the « Corrections » row, for those who see hours corrections.
     Locals: timesheet, weeks, admin ({ category_to_define: }, admins only). %>
 <div class="timesheet-sheet">
   <table class="ts">
@@ -33,15 +34,6 @@
         <% end %>
       </tr>
     </thead>
-    <%# Hours corrections fill this row later (ENG-228); empty for now, like the spreadsheet. %>
-    <tbody>
-      <tr class="ts__adjust">
-        <th scope="row" class="ts__date">Ajustements</th>
-        <% Timesheet::COLUMNS.each do %><td></td><% end %>
-        <td class="ts__total"><%= timesheet_hours(0) %></td>
-        <td class="ts__notes"></td>
-      </tr>
-    </tbody>
     <% weeks.each do |week| %>
       <tbody>
         <tr class="ts__week">
@@ -53,6 +45,24 @@
       <% week.days.each do |day| %>
         <%= render "timesheets/day", timesheet: timesheet, day: day, admin: admin %>
       <% end %>
+    <% end %>
+    <%# The hours corrections paid on this timesheet, added up by column, under
+        the days (TimesheetPolicy#show_corrections?); the list is under the
+        sheet (timesheets/_corrections). %>
+    <% if policy(timesheet).show_corrections? %>
+      <% corrections = timesheet.corrections_hours %>
+      <tbody>
+        <tr class="ts__adjust">
+          <th scope="row" class="ts__date">Corrections</th>
+          <% Timesheet::COLUMNS.each do |column| %><td><%= timesheet_hours(corrections[column], blank_zero: true) %></td><% end %>
+          <td class="ts__total"><%= timesheet_hours(corrections.total) %></td>
+          <td class="ts__notes">
+            <% if timesheet.corrections? %>
+              <%= link_to pluralize(timesheet.corrections_list.size, "correction"), "#corrections" %>
+            <% end %>
+          </td>
+        </tr>
+      </tbody>
     <% end %>
   </table>
 </div>

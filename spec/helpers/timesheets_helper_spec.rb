@@ -97,6 +97,37 @@ RSpec.describe TimesheetsHelper, type: :helper do
     end
   end
 
+  describe "hours corrections" do
+    def logged(kind, **attrs)
+      build(:timesheet_log_entry, kind: kind, day: Date.new(2026, 12, 10), column: "ceg", before: nil, after: "1.5",
+                                  reason: "Cours oublié", **attrs)
+    end
+
+    it "reads each kind as one line in the log" do
+      expect(helper.timesheet_log_change(logged("correction_added")))
+        .to eq("Correction ajoutée : CEG, +1,5 pour le jeu. 10/12/2026 · « Cours oublié »")
+      expect(helper.timesheet_log_change(logged("correction_removed", before: "-0.25", after: nil)))
+        .to eq("Correction supprimée : CEG, -0,25 pour le jeu. 10/12/2026 · « Cours oublié »")
+      expect(helper.timesheet_log_change(logged("transmitted_correction_added", reason: "Oubli")))
+        .to eq("Modifiée après transmission, correction ajoutée : CEG, +1,5 pour le jeu. 10/12/2026 · Raison : « Oubli »")
+    end
+
+    it "says what a change after transmission did, for the message at the top" do
+      expect(helper.timesheet_transmitted_change_what(logged("transmitted_correction_removed", before: "1.5", after: nil)))
+        .to eq("Correction supprimée : CEG, +1,5 pour le jeu. 10/12/2026")
+    end
+
+    it "signs hours" do
+      expect(helper.timesheet_signed_hours(BigDecimal("1.5"))).to eq("+1,5")
+      expect(helper.timesheet_signed_hours("-0.25")).to eq("-0,25")
+    end
+
+    it "offers the columns the viewer may correct" do
+      expect(helper.timesheet_correction_column_choices(Timesheet::ENTERED_COLUMNS))
+        .to eq([ %w[Admin admin], %w[CEG ceg], %w[Comptoir comptoir], %w[Dossiers dossiers] ])
+    end
+  end
+
   it "gives an entered cell and a day's total their stream ids" do
     expect(helper.timesheet_cell_id(Date.new(2026, 12, 21), :admin)).to eq("ts-cell-2026-12-21-admin")
     expect(helper.timesheet_day_total_id(Date.new(2026, 12, 21))).to eq("ts-total-2026-12-21")
