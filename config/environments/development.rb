@@ -11,10 +11,10 @@ Rails.application.configure do
   # Do not eager load code on boot.
   config.eager_load = false
 
-  # The timesheet starts six pay periods before production's 20 Dec 2026, so
-  # the seeds can fill past periods in every status (PayPeriod::FIRST_KEPT,
-  # ENG-242). Read in development only.
-  config.x.timesheet_first_kept = Date.new(2026, 9, 27)
+  # The timesheet starts two pay periods before production's 20 Dec 2026
+  # (22 Nov 2026), so the seeds can fill past periods to click through
+  # (PayPeriod::FIRST_KEPT, ENG-244). Read in development only.
+  config.x.timesheet_periods_before_launch = 2
 
   # Show full error reports.
   config.consider_all_requests_local = true

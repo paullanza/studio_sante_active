@@ -140,5 +140,5 @@ load Rails.root.join("db/seeds/confirmations.rb") if Rails.env.development?
 # A client on allocation 1690 (90-minute séances), and a 1 h 30 séance on c@c.c's timesheet.
 load Rails.root.join("db/seeds/ninety_minutes.rb") if Rails.env.development?
 # Timesheet statuses by the age of the period: the current one Ouverte, the one
-# before Fermée, then Vérifiée, older ones Transmise, and a super admin change.
+# before Fermée, older ones (and always the oldest) Transmise, and a super admin change.
 load Rails.root.join("db/seeds/timesheet_statuses.rb") if Rails.env.development?

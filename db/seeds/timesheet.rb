@@ -1,7 +1,7 @@
 # Development only (db/seeds.rb loads it in development, never on Render):
 # turns every feature switch on, and gives c@c.c (employee) and a@a.a (admin)
 # séances in each pay category and consultations in every kept period, from
-# PayPeriod::FIRST_KEPT (27 Sep 2026 in development, ENG-242) up to the one
+# PayPeriod::FIRST_KEPT (22 Nov 2026 in development, ENG-244) up to the one
 # « Feuille de temps » opens on, with half-hour séances, absences, -24h and
 # some confirmed. Past periods leave a few séances out, so they don't all
 # look alike, and are confirmed. Idempotent: switches already on stay as they
