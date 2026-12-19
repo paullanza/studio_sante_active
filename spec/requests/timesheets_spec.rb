@@ -120,13 +120,20 @@ RSpec.describe "Feuille de temps", type: :request do
       expect(Nokogiri::HTML(response.body).css("[title='Non confirmée']")).to be_empty
     end
 
-    it "starts the sheet with an empty « Ajustements » row" do
+    it "starts the sheet with an « Ajustements » row above week 1 once timesheet_corrections is on" do
+      FeatureSwitch.turn_on!(:timesheet_corrections)
       get timesheet_path
 
       sheet = Nokogiri::HTML(response.body).at_css("table.ts")
       adjust = sheet.at_css("tr.ts__adjust")
-      expect(adjust.at_css("th").text.strip).to eq("Ajustements")
+      expect(adjust.at_css("th").text.strip).to start_with("Ajustements")
       expect(sheet.css("tr").index(adjust)).to be < sheet.css("tr").index(sheet.at_css(".ts__week"))
+    end
+
+    it "has no « Ajustements » row while timesheet_corrections is off" do
+      get timesheet_path
+
+      expect(Nokogiri::HTML(response.body).at_css("tr.ts__adjust")).to be_nil
     end
 
     it "lists a day's séances and consultations in time order" do

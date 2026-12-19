@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_032811) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_192700) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
@@ -323,6 +323,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_032811) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
+  create_table "timesheet_corrections", force: :cascade do |t|
+    t.bigint "timesheet_id", null: false
+    t.bigint "author_id"
+    t.date "worked_on", null: false
+    t.string "column", null: false
+    t.decimal "hours", precision: 5, scale: 2, null: false
+    t.text "note", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_timesheet_corrections_on_author_id"
+    t.index ["timesheet_id"], name: "index_timesheet_corrections_on_timesheet_id"
+  end
+
   create_table "timesheet_entries", force: :cascade do |t|
     t.bigint "timesheet_id", null: false
     t.date "worked_on", null: false
@@ -427,6 +440,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_032811) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "timesheet_corrections", "timesheets"
+  add_foreign_key "timesheet_corrections", "users", column: "author_id"
   add_foreign_key "timesheet_entries", "timesheets"
   add_foreign_key "timesheet_log_entries", "timesheets"
   add_foreign_key "timesheet_log_entries", "users", column: "author_id"

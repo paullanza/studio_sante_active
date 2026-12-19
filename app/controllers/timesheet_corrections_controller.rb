@@ -1,0 +1,59 @@
+# Hours corrections on « Feuille de temps » (TimesheetCorrection), shown as
+# « Ajustements »: « Ajouter un ajustement » and « Supprimer ». Who may, in which columns and until
+# when is TimesheetCorrectionPolicy's call; the column, hours, day worked and
+# note are checked by TimesheetCorrection. A change to someone else's
+# timesheet goes in its log; on a Transmise timesheet (a super admin's change)
+# it needs a reason and shows at the top of the timesheet.
+#
+# Saved or removed, it goes back to the timesheet, whose totals then include
+# it. A refused correction draws the form again, open, with its errors (Turbo
+# Stream), or redirects with them in the flash without Turbo.
+class TimesheetCorrectionsController < ApplicationController
+  before_action :authenticate_user!
+
+  def create
+    @timesheet = Timesheet.find(params.dig(:timesheet_correction, :timesheet_id))
+    @correction = @timesheet.corrections.build(author: current_user)
+    @correction.assign_attributes(permitted_attributes(@correction))
+    authorize @correction
+
+    if @correction.add(by: current_user, reason: reason_param)
+      redirect_to helpers.timesheet_page_path(@timesheet), notice: "Ajustement ajouté.", status: :see_other
+    else
+      refused
+    end
+  end
+
+  def destroy
+    correction = TimesheetCorrection.find(params[:id])
+    authorize correction
+    timesheet = correction.timesheet
+
+    if correction.remove(by: current_user, reason: reason_param)
+      redirect_to helpers.timesheet_page_path(timesheet), notice: "Ajustement supprimé.", status: :see_other
+    else
+      redirect_to helpers.timesheet_page_path(timesheet), alert: correction.errors.full_messages.to_sentence, status: :see_other
+    end
+  end
+
+  private
+
+  # A super admin's reason for changing a Transmise timesheet.
+  def reason_param
+    params.dig(:timesheet_correction, :reason).to_s
+  end
+
+  def refused
+    respond_to do |format|
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.replace("timesheet_correction_form",
+                                                  partial: "timesheets/correction_form",
+                                                  locals: { timesheet: @timesheet, correction: @correction }),
+               status: :unprocessable_content
+      end
+      format.html do
+        redirect_to helpers.timesheet_page_path(@timesheet), alert: @correction.errors.full_messages.to_sentence, status: :see_other
+      end
+    end
+  end
+end

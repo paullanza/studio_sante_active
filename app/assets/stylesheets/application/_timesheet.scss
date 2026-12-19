@@ -224,6 +224,25 @@
   border-left: 1px solid var(--ts-rule);
 }
 
+// With hours corrections, every tile has a fifth row: « Corrections »
+// under the two weeks (timesheets/_totals).
+.timesheet-totals--corrections .timesheet-tile {
+  grid-row: span 5;
+}
+
+.timesheet-totals--corrections .timesheet-tile__weeks {
+  grid-row: span 3;
+}
+
+.timesheet-totals--corrections .timesheet-tile--total {
+  grid-row: auto;
+}
+
+.timesheet-totals--corrections .timesheet-tile--total .timesheet-tile__weeks {
+  grid-row: auto;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
 // ---------------------------------------------------------------------
 // The sheet.
 // ---------------------------------------------------------------------
@@ -246,8 +265,9 @@
   font-variant-numeric: tabular-nums;
 }
 
+// Wide enough for « Ajustements » with its « + ».
 .ts__col-date {
-  width: 112px;
+  width: 128px;
 }
 
 .ts__col-hours {
@@ -328,9 +348,113 @@
   font-weight: 700;
 }
 
-// « Ajustements »: hours corrections, empty until ENG-228.
+// « Ajustements » (timesheets/_adjustments): the hours corrections' row,
+// its label a toggle like a day's date, with « + » beside it; under it the
+// list (like a day's séances) and the add form.
 .ts__adjust > * {
   background: var(--badge-unconfirmed-bg);
+}
+
+.ts__adjust-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+}
+
+.ts__adjust-label .ts__toggle,
+.ts__adjust-label .ts__plain {
+  flex: 1;
+  min-width: 0;
+}
+
+.ts__add {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--brand-light);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--brand-light);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ts .ts__adjust-count {
+  color: var(--text-muted);
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.ts__add:hover,
+.ts__add[aria-expanded="true"] {
+  background: var(--brand-light);
+  color: var(--surface);
+}
+
+.ts__add:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+.ts-adjustments,
+.ts-adjustment-form {
+  position: sticky;
+  left: 0;
+  width: min(100%, calc(100vw - 34px));
+}
+
+.ts-adjustments {
+  margin: 0;
+  padding: 6px 10px 8px 22px;
+  list-style: none;
+}
+
+.ts-adjustment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 3px 0;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.ts-adjustment + .ts-adjustment {
+  border-top: 1px solid var(--border);
+}
+
+.ts-adjustment__what {
+  font-weight: 700;
+}
+
+.ts-adjustment__note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ts-adjustment__meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ts-adjustment__remove > summary {
+  list-style: none;
+}
+
+.ts-adjustment__remove > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ts-adjustment-form {
+  max-width: 760px;
+  padding: 10px 10px 12px 22px;
+  white-space: normal;
 }
 
 .ts .ts__adjust .ts__date {
@@ -672,6 +796,15 @@
     grid-row: span 2;
     grid-template-columns: none;
     grid-template-rows: subgrid;
+  }
+
+  .timesheet-totals--corrections .timesheet-tile--total {
+    grid-row: span 5;
+  }
+
+  .timesheet-totals--corrections .timesheet-tile--total .timesheet-tile__weeks {
+    grid-row: span 3;
+    grid-template-columns: none;
   }
 
   .timesheet-tile--total .timesheet-tile__weeks {

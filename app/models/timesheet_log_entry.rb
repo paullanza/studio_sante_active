@@ -16,8 +16,20 @@
 #   entered or computed (`day`, `column`, the hours `before` and `after`), and
 #   the required `reason`. Logged whoever owns the timesheet, and shown as a
 #   message at the top of it (.transmitted_changes).
+# - correction_added, correction_removed: an hours correction
+#   (TimesheetCorrection) on someone else's timesheet: the day worked (`day`,
+#   before the period), its `column`, its signed hours (`after` when added,
+#   `before` when removed) and its note (`reason`).
+# - transmitted_correction_added, transmitted_correction_removed: the same, by
+#   a super admin on a Transmise timesheet, with their required `reason`.
+#   Logged whoever owns the timesheet, and shown at the top of it with the
+#   transmitted changes.
 class TimesheetLogEntry < ApplicationRecord
-  KINDS = %w[hours note_added note_edited note_deleted status transmitted_change].freeze
+  KINDS = %w[hours note_added note_edited note_deleted status transmitted_change
+             correction_added correction_removed transmitted_correction_added transmitted_correction_removed].freeze
+  # A super admin's changes to a Transmise timesheet (ADR 0004).
+  TRANSMITTED_KINDS = %w[transmitted_change transmitted_correction_added transmitted_correction_removed].freeze
+  CORRECTION_KINDS = %w[correction_added correction_removed transmitted_correction_added transmitted_correction_removed].freeze
   REASON_MAX_LENGTH = 1000
 
   belongs_to :timesheet
@@ -32,19 +44,38 @@ class TimesheetLogEntry < ApplicationRecord
     validates :reason, presence: true, length: { maximum: REASON_MAX_LENGTH }
     validate :day_in_timesheet_period
   end
+  with_options if: -> { CORRECTION_KINDS.include?(kind) } do
+    validates :column, inclusion: { in: Timesheet::COLUMNS.map(&:to_s) }
+    validates :day, presence: true
+  end
+  with_options if: -> { TRANSMITTED_KINDS.include?(kind) && kind != "transmitted_change" } do
+    validates :author, presence: true
+    validates :reason, presence: true, length: { maximum: REASON_MAX_LENGTH }
+  end
 
   normalizes :reason, with: ->(reason) { reason.strip }
 
   scope :newest_first, -> { order(created_at: :desc, id: :desc) }
-  scope :transmitted_changes, -> { where(kind: "transmitted_change") }
+  scope :transmitted_changes, -> { where(kind: TRANSMITTED_KINDS) }
 
   # Logs a change `by` someone to `timesheet`, unless they own it. Returns the
   # entry, or nil when nothing was logged.
-  def self.record!(timesheet:, by:, kind:, day: nil, column: nil, before: nil, after: nil)
+  def self.record!(timesheet:, by:, kind:, day: nil, column: nil, before: nil, after: nil, reason: nil)
     return if by.nil? || by.id == timesheet.user_id
 
     create!(timesheet: timesheet, author: by, kind: kind.to_s, day: day, column: column&.to_s,
-            before: before&.to_s, after: after&.to_s)
+            before: before&.to_s, after: after&.to_s, reason: reason)
+  end
+
+  # Logs a super admin's change to a Transmise timesheet (`by`, with a
+  # `reason`), whoever owns it.
+  def self.record_transmitted!(timesheet:, by:, kind:, reason:, day: nil, column: nil, before: nil, after: nil)
+    create!(timesheet: timesheet, author: by, kind: kind.to_s, day: day, column: column&.to_s,
+            before: before&.to_s, after: after&.to_s, reason: reason)
+  end
+
+  def correction?
+    CORRECTION_KINDS.include?(kind)
   end
 
   # Logs a status change `by` an admin, or by the app when `by` is nil.

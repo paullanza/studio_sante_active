@@ -1,0 +1,43 @@
+<%# « + » on the « Ajustements » row (TimesheetPolicy#add_corrections?): the
+    row under it holding the form for one hours correction: the column (those
+    the viewer may correct, TimesheetPolicy#correction_columns), the signed
+    hours, the day worked (before the period) and the required note. On a
+    Transmise timesheet (a super admin's change), also the required reason.
+    Hidden until « + » opens it (adjustments_controller.js).
+    TimesheetCorrectionsController redirects back once saved, or draws this
+    again, open, with the errors.
+    Locals: timesheet, correction (a refused TimesheetCorrection, or nil). %>
+<% correction ||= TimesheetCorrection.new(timesheet: timesheet) %>
+<% refused = correction.errors.any? %>
+<tr class="ts__detail ts__adjust-form" id="timesheet_correction_form" <%= "hidden" unless refused %> data-adjustments-target="form">
+  <td colspan="<%= Timesheet::COLUMNS.size + 3 %>">
+    <%= form_with model: correction, url: timesheet_corrections_path, method: :post,
+          builder: StudioFormBuilder, class: "form ts-adjustment-form" do |f| %>
+      <%= f.hidden_field :timesheet_id %>
+      <p class="text-muted text-small">
+        Des heures d'une période précédente, payées sur cette feuille de temps. Un ajustement négatif retire des heures.
+        <% if timesheet.transmise? %>
+          Cette feuille est transmise : l'ajustement s'affichera en haut de la feuille, avec la raison.
+        <% end %>
+      </p>
+      <%= f.base_errors %>
+      <div class="form-grid">
+        <%= f.select_field :column, timesheet_correction_column_choices(policy(timesheet).correction_columns), label: "Colonne" %>
+        <%= f.field :hours, label: "Heures", inputmode: "decimal", autocomplete: "off", required: true,
+              value: refused ? correction.hours_before_type_cast.to_s.tr(".", ",") : "", hint: "Ex. 1,25 ou -0,5" %>
+        <%= f.field :worked_on, label: "Jour travaillé", as: :date, required: true, max: (timesheet.starts_on - 1).iso8601,
+              hint: "Avant le #{l(timesheet.starts_on)}" %>
+        <%= f.field :note, label: "Note", as: :textarea, rows: 2, required: true,
+              maxlength: TimesheetCorrection::NOTE_MAX_LENGTH, hint: "Pourquoi ces heures sont ajustées", field_class: "form-grid__wide" %>
+        <% if timesheet.transmise? %>
+          <%= f.field :reason, label: "Raison de la modification", as: :textarea, rows: 2, required: true,
+                maxlength: TimesheetLogEntry::REASON_MAX_LENGTH, field_class: "form-grid__wide" %>
+        <% end %>
+      </div>
+      <div class="form-actions">
+        <%= f.submit "Ajouter l'ajustement", variant: :secondary %>
+        <button type="button" class="btn btn--ghost" data-action="adjustments#closeForm">Annuler</button>
+      </div>
+    <% end %>
+  </td>
+</tr>

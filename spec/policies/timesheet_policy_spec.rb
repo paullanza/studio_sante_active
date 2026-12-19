@@ -396,4 +396,90 @@ RSpec.describe TimesheetPolicy, type: :policy do
       expect(described_class.new(admin, timesheet_in(:transmise, user: admin))).to forbid_action(:change_transmitted)
     end
   end
+
+  # Hours corrections (ENG-228), behind `timesheet_corrections`.
+  describe "hours corrections" do
+    # Inside the first kept period: 20 Dec 2026 – 2 Jan 2027, its current one.
+    before do
+      travel_to Time.zone.local(2026, 12, 23, 12, 0)
+      FeatureSwitch.turn_on!(:timesheet)
+      FeatureSwitch.turn_on!(:timesheet_transmission)
+    end
+
+    let(:owner) { create(:user) }
+
+    def timesheet_in(status, user: owner, starts_on: period.starts_on)
+      build(:timesheet, user: user, starts_on: starts_on, status: status)
+    end
+
+    context "with the timesheet_corrections switch off" do
+      it "keeps the owner and a manager from seeing or adding corrections" do
+        [ owner, user_for(:manager) ].each do |user|
+          expect(described_class.new(user, timesheet_in(:ouverte))).to forbid_actions(%i[show_corrections add_corrections])
+        end
+      end
+
+      %i[admin super_admin].each do |role|
+        it "still lets a#{'n' if role == :admin} #{role} see and add them, computed columns included" do
+          policy = described_class.new(user_for(role), timesheet_in(:fermee))
+
+          expect(policy).to permit_actions(%i[show_corrections add_corrections])
+          expect(policy.correct_column?(:prive_present)).to be(true)
+          expect(policy.correction_columns).to eq(Timesheet::COLUMNS)
+        end
+      end
+    end
+
+    context "with the timesheet_corrections switch on" do
+      before { FeatureSwitch.turn_on!(:timesheet_corrections) }
+
+      it "lets the owner and a manager add them on the current timesheet while Ouverte, in entered columns only" do
+        [ owner, user_for(:manager) ].each do |user|
+          policy = described_class.new(user, timesheet_in(:ouverte))
+
+          expect(policy).to permit_actions(%i[show_corrections add_corrections])
+          expect(policy.correct_column?(:ceg)).to be(true)
+          expect(policy.correct_column?(:prive_present)).to be(false)
+          expect(policy.correction_columns).to eq(Timesheet::ENTERED_COLUMNS)
+        end
+      end
+
+      it "refuses the owner and a manager once it isn't Ouverte" do
+        [ owner, user_for(:manager) ].each do |user|
+          %i[fermee verifiee transmise].each do |status|
+            policy = described_class.new(user, timesheet_in(status))
+
+            expect(policy).to permit_action(:show_corrections)
+            expect(policy).to forbid_action(:add_corrections)
+          end
+        end
+      end
+
+      it "refuses the owner on a timesheet that isn't the current one, even while Ouverte" do
+        travel_to Time.zone.local(2027, 1, 3, 9, 0) # the Sunday after: the first period is still open
+
+        expect(described_class.new(owner, timesheet_in(:ouverte))).to forbid_action(:add_corrections)
+        expect(described_class.new(owner, timesheet_in(:ouverte, starts_on: Date.new(2027, 1, 3)))).to permit_action(:add_corrections)
+      end
+
+      it "keeps an employee off someone else's timesheet" do
+        expect(described_class.new(user_for(:employee), timesheet_in(:ouverte))).to forbid_actions(%i[show_corrections add_corrections])
+      end
+
+      %i[admin super_admin].each do |role|
+        it "lets a#{'n' if role == :admin} #{role} add them on any timesheet until Transmise" do
+          user = user_for(role)
+
+          %i[ouverte fermee verifiee].each do |status|
+            expect(described_class.new(user, timesheet_in(status, starts_on: Date.new(2027, 1, 3)))).to permit_action(:add_corrections)
+          end
+        end
+      end
+
+      it "on a Transmise timesheet, lets only a super admin add them (their change after transmission)" do
+        expect(described_class.new(user_for(:admin), timesheet_in(:transmise))).to forbid_action(:add_corrections)
+        expect(described_class.new(user_for(:super_admin), timesheet_in(:transmise))).to permit_action(:add_corrections)
+      end
+    end
+  end
 end

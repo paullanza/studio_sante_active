@@ -11,7 +11,7 @@
         <%= icon_svg(LayoutHelper::WARNING_ICON, size: 22) %>
         <div class="timesheet-change__body">
           <strong>Modifiée après transmission par <%= change.author&.full_name %>, le <%= l(change.created_at, format: "%d/%m/%Y à %H:%M") %></strong>
-          <span class="timesheet-change__what"><%= timesheet_hours_change(change) %></span>
+          <span class="timesheet-change__what"><%= timesheet_transmitted_change_what(change) %></span>
           <span class="timesheet-change__why">Raison : « <%= change.reason %> »</span>
         </div>
       </div>

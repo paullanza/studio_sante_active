@@ -79,4 +79,29 @@ RSpec.describe TimesheetLogEntry do
       expect(timesheet.transmitted_changes).to eq([ kept ])
     end
   end
+
+  # Hours corrections (ENG-228).
+  describe "a correction added or removed" do
+    def logged(kind, **attrs)
+      build(:timesheet_log_entry, timesheet: timesheet, kind: kind, day: timesheet.starts_on - 10, column: "prive_present",
+                                  before: nil, after: "-1.0", reason: "Compté deux fois", **attrs)
+    end
+
+    it "keeps a day worked before the period and any column" do
+      expect(logged("correction_added")).to be_valid
+      expect(logged("correction_removed", column: "total")).not_to be_valid
+      expect(logged("correction_added", day: nil)).not_to be_valid
+    end
+
+    it "needs an author and a reason after transmission, and is listed among those changes" do
+      super_admin = create(:user, :super_admin)
+
+      expect(logged("transmitted_correction_added", author: nil)).not_to be_valid
+      expect(logged("transmitted_correction_added", author: super_admin, reason: " ")).not_to be_valid
+      kept = logged("transmitted_correction_removed", author: super_admin).tap(&:save!)
+      logged("correction_added").save!
+
+      expect(timesheet.transmitted_changes).to eq([ kept ])
+    end
+  end
 end

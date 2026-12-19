@@ -3,6 +3,7 @@
     (disclosure_controller.js). On a phone the sheet scrolls sideways in its
     own box with the header and date column fixed; from 1024 px the header
     sticks under the nav. No subtotal rows: totals are in the top bar.
+    First, the « Ajustements » row (hours corrections), for those who see them.
     Locals: timesheet, weeks, admin ({ category_to_define: }, admins only). %>
 <div class="timesheet-sheet">
   <table class="ts">
@@ -33,15 +34,9 @@
         <% end %>
       </tr>
     </thead>
-    <%# Hours corrections fill this row later (ENG-228); empty for now, like the spreadsheet. %>
-    <tbody>
-      <tr class="ts__adjust">
-        <th scope="row" class="ts__date">Ajustements</th>
-        <% Timesheet::COLUMNS.each do %><td></td><% end %>
-        <td class="ts__total"><%= timesheet_hours(0) %></td>
-        <td class="ts__notes"></td>
-      </tr>
-    </tbody>
+    <% if policy(timesheet).show_corrections? %>
+      <%= render "timesheets/adjustments", timesheet: timesheet %>
+    <% end %>
     <% weeks.each do |week| %>
       <tbody>
         <tr class="ts__week">

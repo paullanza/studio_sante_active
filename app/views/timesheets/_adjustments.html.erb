@@ -1,0 +1,77 @@
+<%# « Ajustements »: the hours corrections (TimesheetCorrection) paid on this
+    timesheet, in their own <tbody> above week 1, like the spreadsheet, for
+    those who see them (TimesheetPolicy#show_corrections?). The row adds
+    them up by column, with their count in the Notes cell. With corrections, its label is a button that opens
+    the row under it listing each one (column and signed hours, day worked,
+    note, who and when, and « Supprimer » where
+    TimesheetCorrectionPolicy#destroy? allows it), like a day's séances.
+    « + » beside it, while TimesheetPolicy#add_corrections? allows it, opens
+    the add form under the row (timesheets/_correction_form).
+    adjustments_controller.js shows and hides both. Locals: timesheet. %>
+<% corrections = timesheet.corrections_list %>
+<% hours = timesheet.corrections_hours %>
+<% can_add = policy(timesheet).add_corrections? %>
+<% span = Timesheet::COLUMNS.size + 3 %>
+<tbody class="ts__adjustments" data-controller="adjustments">
+  <tr class="ts__adjust">
+    <th scope="row" class="ts__date">
+      <span class="ts__adjust-label">
+        <% if corrections.any? %>
+          <button type="button" class="ts__toggle" aria-expanded="false" aria-controls="ajustements"
+                  data-adjustments-target="toggle" data-action="adjustments#toggleList">
+            Ajustements
+          </button>
+        <% else %>
+          <span class="ts__plain">Ajustements</span>
+        <% end %>
+        <% if can_add %>
+          <button type="button" class="ts__add" aria-expanded="false" aria-controls="timesheet_correction_form"
+                  aria-label="Ajouter un ajustement" title="Ajouter un ajustement"
+                  data-adjustments-target="add" data-action="adjustments#toggleForm">+</button>
+        <% end %>
+      </span>
+    </th>
+    <% Timesheet::COLUMNS.each do |column| %><td><%= timesheet_hours(hours[column], blank_zero: true) %></td><% end %>
+    <td class="ts__total"><%= timesheet_hours(hours.total) %></td>
+    <td class="ts__notes ts__adjust-count"><%= pluralize(corrections.size, "ajustement") if corrections.any? %></td>
+  </tr>
+  <% if can_add %>
+    <%= render "timesheets/correction_form", timesheet: timesheet, correction: nil %>
+  <% end %>
+  <% if corrections.any? %>
+    <tr class="ts__detail" id="ajustements" hidden data-adjustments-target="list">
+      <td colspan="<%= span %>">
+        <ul class="ts-adjustments">
+          <% corrections.each do |correction| %>
+            <li class="ts-adjustment" id="<%= dom_id(correction) %>">
+              <span class="ts-adjustment__what">
+                <%= TimesheetsHelper::TIMESHEET_COLUMN_LABELS.fetch(correction.column.to_sym) %>, <%= timesheet_signed_hours(correction.hours) %> h
+              </span>
+              <span class="ts-adjustment__day">pour le <%= timesheet_day_worked(correction.worked_on) %></span>
+              <span class="ts-adjustment__note">« <%= correction.note %> »</span>
+              <span class="ts-adjustment__meta"><%= correction.author&.full_name || "Automatique" %> · <%= l(correction.created_at, format: "%d/%m/%Y %H:%M") %></span>
+              <% if policy(correction).destroy? %>
+                <% if timesheet.transmise? %>
+                  <details class="ts-adjustment__remove">
+                    <summary class="ts-note__action ts-note__delete">Supprimer</summary>
+                    <%= form_with model: correction, url: timesheet_correction_path(correction), method: :delete,
+                          builder: StudioFormBuilder, namespace: dom_id(correction, :remove), class: "ts-note-form" do |f| %>
+                      <%= f.field :reason, label: "Raison", as: :textarea, rows: 2, required: true,
+                            maxlength: TimesheetLogEntry::REASON_MAX_LENGTH %>
+                      <%= f.submit "Supprimer l'ajustement", variant: :danger %>
+                    <% end %>
+                  </details>
+                <% else %>
+                  <%= button_to "Supprimer", timesheet_correction_path(correction), method: :delete,
+                        class: "ts-note__action ts-note__delete",
+                        aria: { label: "Supprimer l'ajustement du #{timesheet_day_worked(correction.worked_on)}" },
+                        form: { data: { turbo_confirm: "Supprimer cet ajustement?" } } %>
+                <% end %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      </td>
+    </tr>
+  <% end %>
+</tbody>
