@@ -286,8 +286,11 @@
   white-space: nowrap;
 }
 
-.ts th:last-child,
-.ts td:last-child {
+// The outer edge has no rule (the box draws it). Only rows whose last cell
+// is the Total column: the sub-header row ends on « Abs. », which keeps its
+// rule against Total.
+.ts thead tr:first-child > th:last-child,
+.ts tbody tr > :last-child {
   border-right: 0;
 }
 
@@ -967,9 +970,11 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
+  // `clip`, unlike `hidden`, isn't a scroll container: the header still
+  // sticks under the nav, and the cells stay inside the rounded corners.
   .timesheet-sheet {
     max-height: none;
-    overflow: visible;
+    overflow: clip;
   }
 
   .ts thead th {
