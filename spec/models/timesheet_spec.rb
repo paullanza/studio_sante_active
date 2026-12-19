@@ -770,4 +770,191 @@ RSpec.describe Timesheet do
       expect(described_class.find(timesheet.id).hours[:admin]).to eq(2.0)
     end
   end
+
+  describe "automatic corrections" do
+    let(:admin) { create(:user, :admin) }
+    let(:monday) { Date.new(2026, 12, 21) }
+    let(:nine) { Time.zone.local(2026, 12, 21, 9, 0) }
+    # The current timesheet once the first period is Transmise.
+    let(:current) { described_class.for(trainer, PayPeriod.new(Date.new(2027, 1, 3))) }
+
+    before { FeatureSwitch.turn_on!(:timesheet_corrections) }
+
+    # Tuesday 5 January, after the first period's transmission.
+    def transmit(*sheets)
+      travel_to Time.zone.local(2027, 1, 5, 17, 0)
+      sheets.each { |sheet| sheet.close! && sheet.transmit!(by: admin) }
+    end
+
+    # The after-commit trigger: after_commit doesn't fire in RSpec.
+    def late(record)
+      record.send(:correct_transmitted_hours)
+    end
+
+    def corrections_on(sheet = current)
+      described_class.find(sheet.id).corrections_list.map { |c| [ c.worked_on, c.column, c.hours.to_f ] }
+    end
+
+    it "puts a séance logged after transmission on the current timesheet, linked, dated and noted" do
+      transmit(timesheet)
+      session = seance(prive, nine)
+      late(session)
+
+      correction = described_class.find(current.id).corrections_list.sole
+      expect([ correction.worked_on, correction.column, correction.hours.to_f ]).to eq([ monday, "prive_present", 1.0 ])
+      expect(correction.source).to eq(session)
+      expect(correction.transmitted_timesheet).to eq(timesheet)
+      expect(correction.author).to be_nil
+      expect(correction).to be_automatic
+      expect(correction.note).to eq("Séance du 21 déc. enregistrée après transmission")
+      expect(described_class.find(current.id).hours[:prive_present]).to eq(1.0)
+      expect(described_class.find(timesheet.id).hours[:prive_present]).to eq(0.0)
+    end
+
+    it "doesn't count the same change twice" do
+      transmit(timesheet)
+      session = seance(prive, nine)
+      2.times { late(session) }
+
+      expect(corrections_on).to eq([ [ monday, "prive_present", 1.0 ] ])
+    end
+
+    it "corrects only what isn't corrected yet across repeated edits" do
+      session = seance(prive, nine)
+      transmit(timesheet)
+
+      session.update!(present: false)
+      late(session)
+      session.update!(duration: 0.5)
+      late(session)
+
+      expect(corrections_on).to eq([
+        [ monday, "prive_present", -1.0 ], [ monday, "prive_absent", 1.0 ], [ monday, "prive_absent", -0.5 ]
+      ])
+      expect(described_class.find(current.id).corrections_hours.total).to eq(-0.5)
+    end
+
+    it "moves the hours when the time moves to another day" do
+      session = seance(prive, nine)
+      transmit(timesheet)
+
+      session.update!(occurred_at: nine + 1.day)
+      late(session)
+
+      expect(corrections_on).to eq([ [ monday, "prive_present", -1.0 ], [ monday + 1, "prive_present", 1.0 ] ])
+      expect(described_class.find(current.id).corrections_list.map(&:note).uniq)
+        .to eq([ "Séance du 21 déc. modifiée après transmission", "Séance du 22 déc. modifiée après transmission" ])
+    end
+
+    it "corrects both trainers when a séance moves to another trainer" do
+      other = create(:user)
+      others = described_class.for(other, period)
+      session = seance(prive, nine)
+      transmit(timesheet, others)
+
+      session.update!(user: other)
+      late(session)
+
+      expect(corrections_on).to eq([ [ monday, "prive_present", -1.0 ] ])
+      expect(corrections_on(described_class.for(other, current.period))).to eq([ [ monday, "prive_present", 1.0 ] ])
+    end
+
+    it "takes the hours off when a séance is deleted" do
+      session = seance(prive, nine)
+      transmit(timesheet)
+
+      session.destroy!
+      late(session)
+
+      correction = described_class.find(current.id).corrections_list.sole
+      expect([ correction.column, correction.hours.to_f ]).to eq([ "prive_present", -1.0 ])
+      expect(correction.note).to eq("Séance du 21 déc. supprimée après transmission")
+      expect(correction.source).to be_nil
+      expect(correction.source_type).to eq("Session")
+    end
+
+    it "makes one correction for a semi-privé group's edit, not one per client" do
+      group = create(:semi_prive_group, size: 3, trainer: trainer, occurred_at: nine)
+      transmit(timesheet)
+
+      first = group.sessions.first
+      first.present = false
+      expect(first.save_with_group).to be(true)
+      group.sessions.reload.each { |session| late(session) }
+
+      expect(corrections_on).to eq([ [ monday, "semi_present", -1.0 ], [ monday, "semi_absent", 1.0 ] ])
+    end
+
+    it "corrects a consultation logged after transmission at 1 h" do
+      transmit(timesheet)
+      late(consultation(nine, present: false))
+
+      correction = described_class.find(current.id).corrections_list.sole
+      expect([ correction.column, correction.hours.to_f ]).to eq([ "prive_absent", 1.0 ])
+      expect(correction.note).to eq("Consultation du 21 déc. enregistrée après transmission")
+    end
+
+    it "creates nothing for a period not yet Transmise" do
+      travel_to Time.zone.local(2027, 1, 4, 9, 0)
+      timesheet.close!
+      late(seance(prive, nine))
+
+      expect(TimesheetCorrection.count).to eq(0)
+      expect(described_class.find(timesheet.id).hours[:prive_present]).to eq(1.0)
+    end
+
+    it "creates nothing for a séance before 20 December 2026" do
+      earlier = described_class.new(user: trainer, starts_on: Date.new(2026, 12, 6), status: :transmise)
+      earlier.save!(validate: false)
+      transmit(timesheet)
+
+      late(seance(prive, Time.zone.local(2026, 12, 7, 9, 0)))
+
+      expect(TimesheetCorrection.count).to eq(0)
+    end
+
+    it "creates nothing while the timesheet_corrections switch is off" do
+      FeatureSwitch.turn_off!(:timesheet_corrections)
+      transmit(timesheet)
+      late(seance(prive, nine))
+
+      expect(TimesheetCorrection.count).to eq(0)
+    end
+
+    it "does nothing when the edit doesn't move hours" do
+      session = seance(prive, nine)
+      transmit(timesheet)
+
+      session.update!(note: "Client en retard")
+      late(session)
+
+      expect(TimesheetCorrection.count).to eq(0)
+    end
+
+    it "pays on the next timesheet when the current one was transmitted early" do
+      transmit(timesheet)
+      current.close!(now: Time.zone.local(2027, 1, 18, 0, 0))
+      current.transmit!(by: admin)
+
+      late(create(:session, fliip_service: prive, user: trainer, occurred_at: nine))
+
+      expect(corrections_on).to be_empty
+      expect(corrections_on(described_class.for(trainer, current.period.next))).to eq([ [ monday, "prive_present", 1.0 ] ])
+    end
+
+    it "keeps a removed automatic correction counted, so it doesn't come back, and logs the removal" do
+      transmit(timesheet)
+      session = seance(prive, nine)
+      late(session)
+      correction = described_class.find(current.id).corrections_list.sole
+
+      expect(correction.remove(by: admin)).to be(true)
+      late(session)
+
+      expect(corrections_on).to be_empty
+      expect(described_class.find(current.id).hours.total).to eq(0.0)
+      log = current.log_entries.sole
+      expect([ log.kind, log.author, log.day, log.column, log.before ]).to eq([ "automatic_correction_removed", admin, monday, "prive_present", "1.0" ])
+    end
+  end
 end

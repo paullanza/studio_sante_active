@@ -16,5 +16,22 @@ FactoryBot.define do
       hours { -1 }
       note { "Séance comptée deux fois" }
     end
+
+    # An automatic correction (ADR 0004): no author, made for a Transmise
+    # timesheet of the period before, linked to the séance behind it.
+    trait :automatic do
+      timesheet { association :timesheet, starts_on: PayPeriod::FIRST_KEPT + PayPeriod::LENGTH }
+      author { nil }
+      transmitted_timesheet do
+        Timesheet.for(timesheet.user, timesheet.period.previous).tap do |transmitted|
+          transmitted.update_columns(status: Timesheet.statuses[:transmise])
+        end
+      end
+      source { association :session, user: timesheet.user }
+      column { "prive_present" }
+      hours { 1 }
+      worked_on { transmitted_timesheet.starts_on + 1 }
+      note { "Séance du 21 déc. enregistrée après transmission" }
+    end
   end
 end

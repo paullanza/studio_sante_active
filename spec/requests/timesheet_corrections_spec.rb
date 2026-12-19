@@ -243,4 +243,54 @@ RSpec.describe "Hours corrections", type: :request do
       expect(timesheet.transmitted_changes.sole.kind).to eq("transmitted_correction_removed")
     end
   end
+
+  # Automatic corrections (ENG-229), made by the app for a late séance.
+  context "an automatic correction on the owner's current timesheet" do
+    let(:current) { Timesheet.for(owner, period.next) }
+    let(:client) { create(:fliip_user, user_firstname: "Léa", user_lastname: "Roy") }
+    let!(:correction) do
+      create(:timesheet_correction, :automatic, timesheet: current,
+                                                source: create(:session, user: owner, fliip_service: create(:fliip_service, fliip_user: client)))
+    end
+
+    before do
+      travel_to Time.zone.local(2027, 1, 5, 17, 0)
+      switches_on(:timesheet, :timesheet_transmission, :timesheet_corrections)
+    end
+
+    it "shows the owner its link and « Automatique », without « Supprimer »" do
+      sign_in owner
+      get timesheet_path
+
+      item = page.at_css("#ajustements ##{ActionView::RecordIdentifier.dom_id(correction)}")
+      expect(item.text).to include("Automatique", "« Séance du 21 déc. enregistrée après transmission »")
+      link = item.at_css("a.ts-adjustment__source")
+      expect(link.text).to eq("Séance : Léa Roy")
+      expect(link["href"]).to eq(timesheet_path(periode: period.to_param))
+      expect(item.at_css(".ts-note__delete")).to be_nil
+    end
+
+    it "refuses the owner's removal" do
+      sign_in owner
+      delete timesheet_correction_path(correction)
+
+      expect(flash[:alert]).to eq("Non autorisé·e.")
+      expect(Timesheet.find(current.id).corrections_list).to eq([ correction ])
+    end
+
+    it "lets an admin remove it, logged, and it stops counting" do
+      admin = create(:user, :admin)
+      sign_in admin
+
+      delete timesheet_correction_path(correction)
+
+      expect(flash[:notice]).to eq("Ajustement supprimé.")
+      expect(Timesheet.find(current.id).corrections_list).to be_empty
+      expect(Timesheet.find(current.id).hours.total).to eq(0.0)
+      expect(current.log_entries.sole).to have_attributes(kind: "automatic_correction_removed", author: admin, before: "1.0")
+
+      get staff_timesheet_path(owner, periode: current.period.to_param)
+      expect(page.at_css("#timesheet_log").text).to include("Ajustement automatique supprimé : Ent. privé, Présent, +1 pour le lun. 21/12/2026")
+    end
+  end
 end

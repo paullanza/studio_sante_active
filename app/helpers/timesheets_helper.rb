@@ -136,6 +136,8 @@ module TimesheetsHelper
       "Modifiée après transmission, #{timesheet_hours_change(entry)} · Raison : « #{entry.reason} »"
     when "correction_added" then "Ajustement ajouté : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
     when "correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
+    when "automatic_correction_removed"
+      "Ajustement automatique supprimé : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
     when "transmitted_correction_added"
       "Modifiée après transmission, ajustement ajouté : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
     when "transmitted_correction_removed"
@@ -175,6 +177,20 @@ module TimesheetsHelper
     return "—" unless date
 
     "#{timesheet_weekday(date)} #{l(date)}"
+  end
+
+  # An automatic correction's link (ADR 0004): the séance or consultation
+  # behind it, « Séance : Jean Tremblay » or « Consultation : Léa Roy »
+  # (« Séance supprimée » once deleted), opening the Transmise timesheet it
+  # makes up for, where that day's detail lists it.
+  def timesheet_correction_source(correction)
+    source = correction.source
+    label = case source
+    when Session then "Séance : #{source.fliip_user&.full_name || 'client·e inconnu·e'}"
+    when Consultation then "Consultation : #{source.full_name}"
+    else "#{correction.source_type == 'Consultation' ? 'Consultation' : 'Séance'} supprimée"
+    end
+    link_to label, timesheet_page_path(correction.transmitted_timesheet), class: "ts-adjustment__source"
   end
 
   # The column choices of the correction form: those the viewer may correct

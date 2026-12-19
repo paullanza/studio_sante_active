@@ -133,6 +133,13 @@ class Session < ApplicationRecord
   #     group only (deleting the group itself deletes them all)
   before_destroy :keep_semi_prive_of_two, if: :semi_prive_group_id?
 
+  #   - After commit: a séance logged, changed or deleted late, in a Transmise
+  #     timesheet, gets an automatic hours correction (ADR 0004). These
+  #     attributes move its hours: trainer, day, duration, presence, the
+  #     service's pay category, and counting once in a semi-privé group.
+  HOURS_ATTRIBUTES = %w[user_id occurred_at duration present fliip_service_id semi_prive_group_id].freeze
+  include CorrectsTransmittedHours
+
   # -----------------------------------------
   # Scopes (status)
   # -----------------------------------------

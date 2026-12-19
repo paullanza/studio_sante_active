@@ -7,8 +7,15 @@
 # - signed hours, at most two decimals (« 1,5 », « -0,25 »), never 0;
 # - the day worked (`worked_on`), before the timesheet's period;
 # - a required note saying why;
-# - its author. Automatic corrections (ENG-229) will have none
-#   (« Automatique ») and a link to the séance or consultation behind them.
+# - its author, or, for an automatic correction (« Automatique », ADR 0004,
+#   Timesheet.correct_late_changes!), none: instead, the Transmise timesheet
+#   whose hours it makes up for (`transmitted_timesheet`) and the séance or
+#   consultation that caused it (`source`, nil once that is deleted).
+#
+# An admin's removal of an automatic correction only marks it removed
+# (`removed_at`): it no longer counts on the timesheet, but still counts as
+# made for its Transmise timesheet, so the next change there doesn't bring it
+# back.
 #
 # They count in the timesheet's period total and its pay category totals,
 # and in week 1 of the payroll CSV (Timesheet#payroll_weeks).
@@ -26,6 +33,8 @@ class TimesheetCorrection < ApplicationRecord
 
   belongs_to :timesheet
   belongs_to :author, class_name: "User", optional: true
+  belongs_to :transmitted_timesheet, class_name: "Timesheet", optional: true
+  belongs_to :source, polymorphic: true, optional: true
 
   # The reason for a super admin's change to a Transmise timesheet (#add,
   # #remove): logged, not stored on the correction.
@@ -33,6 +42,8 @@ class TimesheetCorrection < ApplicationRecord
 
   # Oldest day worked first, then in the order they were added.
   scope :chronological, -> { order(:worked_on, :created_at, :id) }
+  # Not removed by an admin: those count on the timesheet.
+  scope :kept, -> { where(removed_at: nil) }
 
   normalizes :note, with: ->(note) { note.strip }
 
@@ -40,14 +51,19 @@ class TimesheetCorrection < ApplicationRecord
   validates :worked_on, presence: true
   validates :note, presence: true, length: { maximum: NOTE_MAX_LENGTH }
   validates :hours, presence: true
-  # Until automatic corrections (ENG-229) arrive, every correction is by hand.
-  validates :author, presence: true
+  # A correction by hand has its author; an automatic one has none.
+  validates :author, presence: true, unless: :automatic?
   validate :hours_typed_as_signed_hours
   validate :worked_on_before_the_period
 
   # Accepts « 1,5 » as well as « 1.5 ».
   def hours=(value)
     super(value.is_a?(String) ? value.strip.tr(",", ".") : value)
+  end
+
+  # Made by the app for a late change to a Transmise timesheet (ADR 0004).
+  def automatic?
+    transmitted_timesheet_id.present?
   end
 
   def computed_column?
@@ -69,7 +85,9 @@ class TimesheetCorrection < ApplicationRecord
     end
   end
 
-  # Deletes it, with the same rules as #add. Returns whether it was removed.
+  # Deletes it, with the same rules as #add. An automatic correction is only
+  # marked removed (see the top of this file), and its removal is logged
+  # whoever owns the timesheet. Returns whether it was removed.
   def remove(by:, reason: nil)
     self.reason = reason
     transaction do
@@ -77,13 +95,19 @@ class TimesheetCorrection < ApplicationRecord
       transmitted = timesheet.transmise?
       next false unless reason_given?(transmitted)
 
-      destroy!
-      log!(transmitted ? :transmitted_correction_removed : :correction_removed, by: by, before: hours)
+      automatic? ? update!(removed_at: Time.current) : destroy!
+      log!(removal_kind(transmitted), by: by, before: hours)
       true
     end
   end
 
   private
+
+  def removal_kind(transmitted)
+    return :transmitted_correction_removed if transmitted
+
+    automatic? ? :automatic_correction_removed : :correction_removed
+  end
 
   def reason_given?(transmitted)
     errors.clear
@@ -102,6 +126,9 @@ class TimesheetCorrection < ApplicationRecord
                    before: before&.to_d&.to_s("F"), after: after&.to_d&.to_s("F") }
     if kind.to_s.start_with?("transmitted_")
       TimesheetLogEntry.record_transmitted!(**attributes, reason: reason.to_s.strip)
+    elsif kind == :automatic_correction_removed
+      TimesheetLogEntry.create!(timesheet: timesheet, author: by, kind: kind.to_s, day: worked_on, column: column,
+                                before: attributes[:before], reason: note)
     else
       TimesheetLogEntry.record!(**attributes, reason: note)
     end
