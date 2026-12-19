@@ -19,7 +19,8 @@
 # with a `reason`, logged and shown at the top of the timesheet whoever owns it.
 class TimesheetCorrection < ApplicationRecord
   NOTE_MAX_LENGTH = 1000
-  MAX_HOURS = 24
+  # Enough for a whole missed week in one correction.
+  MAX_HOURS = 100
   # After a comma became a point: « 2 », « -1.5 », « +0.25 », « .5 ».
   HOURS_FORMAT = /\A[+-]?(\d+(\.\d{1,2})?|\.\d{1,2})\z/
 
@@ -118,7 +119,7 @@ class TimesheetCorrection < ApplicationRecord
     if value.zero?
       errors.add(:hours, "ne peuvent pas être 0")
     elsif value.abs > MAX_HOURS
-      errors.add(:hours, "ne peuvent pas dépasser #{MAX_HOURS} h pour un jour")
+      errors.add(:hours, "ne peuvent pas dépasser #{MAX_HOURS} h")
     end
   end
 

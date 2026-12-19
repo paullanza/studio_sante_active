@@ -1,5 +1,5 @@
-# Hours corrections on « Feuille de temps » (TimesheetCorrection): « Ajouter
-# une correction » and « Supprimer ». Who may, in which columns and until
+# Hours corrections on « Feuille de temps » (TimesheetCorrection), shown as
+# « Ajustements »: « Ajouter un ajustement » and « Supprimer ». Who may, in which columns and until
 # when is TimesheetCorrectionPolicy's call; the column, hours, day worked and
 # note are checked by TimesheetCorrection. A change to someone else's
 # timesheet goes in its log; on a Transmise timesheet (a super admin's change)
@@ -18,7 +18,7 @@ class TimesheetCorrectionsController < ApplicationController
     authorize @correction
 
     if @correction.add(by: current_user, reason: reason_param)
-      redirect_to helpers.timesheet_page_path(@timesheet), notice: "Correction ajoutée.", status: :see_other
+      redirect_to helpers.timesheet_page_path(@timesheet), notice: "Ajustement ajouté.", status: :see_other
     else
       refused
     end
@@ -30,7 +30,7 @@ class TimesheetCorrectionsController < ApplicationController
     timesheet = correction.timesheet
 
     if correction.remove(by: current_user, reason: reason_param)
-      redirect_to helpers.timesheet_page_path(timesheet), notice: "Correction supprimée.", status: :see_other
+      redirect_to helpers.timesheet_page_path(timesheet), notice: "Ajustement supprimé.", status: :see_other
     else
       redirect_to helpers.timesheet_page_path(timesheet), alert: correction.errors.full_messages.to_sentence, status: :see_other
     end

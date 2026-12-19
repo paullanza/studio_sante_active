@@ -134,12 +134,12 @@ module TimesheetsHelper
     when "status" then "Statut : #{timesheet_status_label(entry.before)} → #{timesheet_status_label(entry.after)}"
     when "transmitted_change"
       "Modifiée après transmission, #{timesheet_hours_change(entry)} · Raison : « #{entry.reason} »"
-    when "correction_added" then "Correction ajoutée : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
-    when "correction_removed" then "Correction supprimée : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
+    when "correction_added" then "Ajustement ajouté : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
+    when "correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
     when "transmitted_correction_added"
-      "Modifiée après transmission, correction ajoutée : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
+      "Modifiée après transmission, ajustement ajouté : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
     when "transmitted_correction_removed"
-      "Modifiée après transmission, correction supprimée : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
+      "Modifiée après transmission, ajustement supprimé : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
     else entry.kind
     end
   end
@@ -149,8 +149,8 @@ module TimesheetsHelper
   # added or removed.
   def timesheet_transmitted_change_what(entry)
     case entry.kind
-    when "transmitted_correction_added" then "Correction ajoutée : #{timesheet_logged_correction(entry)}"
-    when "transmitted_correction_removed" then "Correction supprimée : #{timesheet_logged_correction(entry)}"
+    when "transmitted_correction_added" then "Ajustement ajouté : #{timesheet_logged_correction(entry)}"
+    when "transmitted_correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)}"
     else timesheet_hours_change(entry)
     end
   end

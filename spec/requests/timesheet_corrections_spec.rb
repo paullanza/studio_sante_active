@@ -41,7 +41,7 @@ RSpec.describe "Hours corrections", type: :request do
       add
 
       expect(response).to redirect_to(timesheet_path(periode: period.to_param))
-      expect(flash[:notice]).to eq("Correction ajoutée.")
+      expect(flash[:notice]).to eq("Ajustement ajouté.")
       expect(TimesheetCorrection.sole).to have_attributes(author: owner, column: "ceg", hours: BigDecimal("1.5"),
                                                           worked_on: Date.new(2026, 12, 10), note: "Cours oublié")
       expect(timesheet.log_entries).to be_empty
@@ -53,7 +53,7 @@ RSpec.describe "Hours corrections", type: :request do
 
       get timesheet_path
 
-      expect(page.at_css("tr.ts__adjust th").text.strip).to eq("Corrections")
+      expect(page.at_css("tr.ts__adjust th").text.strip).to eq("Ajustements")
       expect(page.at_css("#corrections .timesheet-correction").text).to include("CEG, -0,5 h", "pour le dim. 13/12/2026", "« Compté deux fois »")
       expect(page.at_css("#timesheet_correction_form")).to be_present
       expect(page.css("#timesheet_correction_form select option").map { |o| o["value"] }).to eq(Timesheet::ENTERED_COLUMNS.map(&:to_s))
@@ -86,7 +86,7 @@ RSpec.describe "Hours corrections", type: :request do
 
       delete timesheet_correction_path(correction)
 
-      expect(flash[:notice]).to eq("Correction supprimée.")
+      expect(flash[:notice]).to eq("Ajustement supprimé.")
       expect(TimesheetCorrection.count).to eq(0)
     end
 
@@ -205,7 +205,7 @@ RSpec.describe "Hours corrections", type: :request do
 
       expect(TimesheetCorrection.count).to eq(1)
       get staff_timesheet_path(owner, periode: period.to_param)
-      expect(page.at_css(".timesheet-changes").text).to include("Correction ajoutée : CEG, +1,5 pour le jeu. 10/12/2026",
+      expect(page.at_css(".timesheet-changes").text).to include("Ajustement ajouté : CEG, +1,5 pour le jeu. 10/12/2026",
                                                                 "Raison : « Oubli à la transmission »")
     end
 

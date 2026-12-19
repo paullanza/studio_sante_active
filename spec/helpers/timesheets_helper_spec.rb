@@ -105,16 +105,16 @@ RSpec.describe TimesheetsHelper, type: :helper do
 
     it "reads each kind as one line in the log" do
       expect(helper.timesheet_log_change(logged("correction_added")))
-        .to eq("Correction ajoutée : CEG, +1,5 pour le jeu. 10/12/2026 · « Cours oublié »")
+        .to eq("Ajustement ajouté : CEG, +1,5 pour le jeu. 10/12/2026 · « Cours oublié »")
       expect(helper.timesheet_log_change(logged("correction_removed", before: "-0.25", after: nil)))
-        .to eq("Correction supprimée : CEG, -0,25 pour le jeu. 10/12/2026 · « Cours oublié »")
+        .to eq("Ajustement supprimé : CEG, -0,25 pour le jeu. 10/12/2026 · « Cours oublié »")
       expect(helper.timesheet_log_change(logged("transmitted_correction_added", reason: "Oubli")))
-        .to eq("Modifiée après transmission, correction ajoutée : CEG, +1,5 pour le jeu. 10/12/2026 · Raison : « Oubli »")
+        .to eq("Modifiée après transmission, ajustement ajouté : CEG, +1,5 pour le jeu. 10/12/2026 · Raison : « Oubli »")
     end
 
     it "says what a change after transmission did, for the message at the top" do
       expect(helper.timesheet_transmitted_change_what(logged("transmitted_correction_removed", before: "1.5", after: nil)))
-        .to eq("Correction supprimée : CEG, +1,5 pour le jeu. 10/12/2026")
+        .to eq("Ajustement supprimé : CEG, +1,5 pour le jeu. 10/12/2026")
     end
 
     it "signs hours" do

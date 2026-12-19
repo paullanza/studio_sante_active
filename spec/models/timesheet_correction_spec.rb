@@ -19,11 +19,17 @@ RSpec.describe TimesheetCorrection do
       expect(correction(hours: "-0,25").hours).to eq(BigDecimal("-0.25"))
     end
 
-    it "refuses 0, more than two decimals, text and more than 24 h either way, in French" do
+    it "takes a whole missed week, up to 100 h either way" do
+      expect(correction(hours: "40")).to be_valid
+      expect(correction(hours: "-100")).to be_valid
+    end
+
+    it "refuses 0, more than two decimals, text and more than 100 h either way, in French" do
       expect(correction(hours: "0").tap(&:validate).errors[:hours]).to eq([ "ne peuvent pas être 0" ])
       expect(correction(hours: "1,255")).not_to be_valid
       expect(correction(hours: "beaucoup")).not_to be_valid
-      expect(correction(hours: "-24,5")).not_to be_valid
+      expect(correction(hours: "-100,5").tap(&:validate).errors[:hours]).to eq([ "ne peuvent pas dépasser 100 h" ])
+      expect(correction(hours: "101")).not_to be_valid
       expect(correction(hours: "")).not_to be_valid
     end
 

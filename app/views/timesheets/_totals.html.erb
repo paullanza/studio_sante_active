@@ -2,7 +2,7 @@
     then the total, each with the period's hours and the two weeks on their
     own lines. The period's hours include the hours corrections; when there
     are any (and the viewer sees them, TimesheetPolicy#show_corrections?),
-    every tile adds a « Corrections » line under the weeks. Every total on
+    every tile adds an « Ajustements » line under the weeks. Every total on
     the page lives here.
     Locals: timesheet, weeks. %>
 <% by_category = timesheet.hours.by_category %>
@@ -13,7 +13,7 @@
      [ label, by_category.fetch(key), lines.call(->(h) { h.by_category.fetch(key) }), false ]
    end %>
 <% tiles << [ "Total", timesheet.hours.total, lines.call(->(h) { h.total }), true ] %>
-<% line_labels = [ "Semaine 1", "Semaine 2", "Corrections" ] %>
+<% line_labels = [ "Semaine 1", "Semaine 2", "Ajustements" ] %>
 <section class="<%= class_names("timesheet-totals", "timesheet-totals--corrections" => with_corrections) %>" id="timesheet_totals" aria-label="Totaux par catégorie">
   <% tiles.each do |label, period_hours, week_hours, total| %>
     <div class="<%= class_names("timesheet-tile", "timesheet-tile--total" => total) %>">
