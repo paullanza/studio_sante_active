@@ -453,6 +453,7 @@ DEPENDENCIES
   brakeman
   bullet
   bundler-audit
+  csv
   dartsass-rails
   debug
   devise

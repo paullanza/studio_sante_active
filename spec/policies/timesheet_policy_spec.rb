@@ -202,6 +202,24 @@ RSpec.describe TimesheetPolicy, type: :policy do
     end
   end
 
+  # The payroll CSV downloads (ENG-227): admins only, behind no switch.
+  describe "download?" do
+    it "lets admins and super admins download, switches off" do
+      %i[admin super_admin].each do |role|
+        expect(described_class.new(user_for(role), Timesheet)).to permit_action(:download)
+      end
+    end
+
+    it "refuses managers and employees, switches on" do
+      FeatureSwitch.turn_on!(:timesheet)
+      FeatureSwitch.turn_on!(:timesheet_transmission)
+
+      %i[employee manager].each do |role|
+        expect(described_class.new(user_for(role), Timesheet)).to forbid_action(:download)
+      end
+    end
+  end
+
   # Statuses (ENG-83): edits follow the status, and only admins move it on.
   describe "statuses" do
     before do

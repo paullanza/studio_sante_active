@@ -427,6 +427,14 @@ class Timesheet < ApplicationRecord
     Hours.sum(days.map(&:hours))
   end
 
+  # What the payroll CSV sends (TimesheetPayrollCsv): each week's hours,
+  # week 1 then week 2. Hours corrections (ENG-228) are to be added to week
+  # 1 here, since the payroll software only takes week 1 or 2; the period
+  # file adds these two up, so it gets them too.
+  def payroll_weeks
+    weeks.map(&:hours)
+  end
+
   # ---------------------------------------------------------------------
   # Entered hours
   # ---------------------------------------------------------------------

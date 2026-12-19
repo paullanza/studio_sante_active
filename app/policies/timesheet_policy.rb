@@ -85,6 +85,12 @@ class TimesheetPolicy < ApplicationPolicy
     admin_or_above?
   end
 
+  # « Télécharger (semaines) » and « Télécharger (période) » on the period
+  # page: the payroll CSV. Admins only, so behind no switch.
+  def download?
+    admin_or_above?
+  end
+
   # « Catégorie à définir » on a séance whose allocation has no pay category
   # (it still counts under Entraînement privé for everyone): only admins can
   # set the category.

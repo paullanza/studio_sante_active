@@ -192,6 +192,9 @@ Rails.application.routes.draw do
   post "feuilles-de-temps/:id/verifier", to: "timesheets#verify", as: :verify_timesheet
   post "feuilles-de-temps/:id/rouvrir", to: "timesheets#reopen", as: :reopen_timesheet
   post "feuilles-de-temps/:id/transmettre", to: "timesheets#transmit", as: :transmit_timesheet
+  # The payroll CSV downloads (admins, TimesheetPolicy#download?).
+  get "feuilles-de-temps/telecharger/semaines", to: "timesheet_exports#weekly", as: :weekly_timesheets_csv
+  get "feuilles-de-temps/telecharger/periode", to: "timesheet_exports#period", as: :period_timesheets_csv
   # One day's entered hours in one column, saved in place (TimesheetEntriesController).
   patch "feuilles-de-temps/:timesheet_id/heures", to: "timesheet_entries#update", as: :timesheet_entries
   # A super admin's change to a Transmise timesheet (TimesheetTransmittedChangesController).
