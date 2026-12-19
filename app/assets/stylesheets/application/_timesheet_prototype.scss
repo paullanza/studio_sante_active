@@ -482,19 +482,20 @@
 .proto-ic__foot { display: flex; align-items: center; gap: 6px; }
 .proto-ic__open { margin-left: auto; color: var(--brand-light); }
 
-// ---- Index D: list + categories by week ------------------------------
+// ---- Index D: list, weeks stacked -----------------------------------
 .proto-id { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-.proto-id th, .proto-id td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.proto-id th, .proto-id td { padding: 5px 8px; vertical-align: middle; text-align: left; white-space: nowrap; }
 .proto-id .numeric { text-align: right; }
-.proto-id thead th { color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; }
-.proto-id__cat { border-bottom: 3px solid var(--cat, var(--accent)) !important; color: var(--text) !important; text-align: center !important; }
-.proto-id__sub th { padding-top: 3px; padding-bottom: 3px; font-size: 11px !important; text-align: right !important; }
-.proto-id .is-s2 { border-right: 1px solid var(--border); }
-.proto-id td.is-s2 { color: var(--text-muted); }
+.proto-id thead th { border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.proto-id__cat { border-bottom: 3px solid var(--cat, var(--accent)) !important; color: var(--text) !important; text-align: right !important; }
+.proto-id__staff > tr:last-child > *, .proto-id__staff td[rowspan], .proto-id__staff th[rowspan] { border-bottom: 1px solid var(--border); }
+.proto-id tr.is-s2 > td:not([rowspan]) { color: var(--text-muted); }
+.proto-id__week { color: var(--text-muted); font-size: 12px; }
 .proto-id__name { position: sticky; left: 0; z-index: 1; background: var(--bg); }
 .proto-id__name a { display: block; font-weight: 700; }
-.proto-id tbody tr:hover > * { background: var(--surface-2); }
+.proto-id__staff:hover > tr > * { background: var(--surface-2); }
 .proto-id__tot { background: color-mix(in srgb, var(--surface-2) 60%, transparent); font-weight: 700; }
 .proto-id__period { background: var(--surface-2); }
-.proto-id tfoot > tr > * { border-top: 2px solid var(--border-strong); border-bottom: 0; font-weight: 700; }
+.proto-id tfoot > tr:first-child > * { border-top: 2px solid var(--border-strong); }
+.proto-id tfoot > tr > * { font-weight: 700; }
 .proto-id__adj { margin-left: 2px; color: var(--badge-planned-fg); font-weight: 700; cursor: help; }
