@@ -51,6 +51,16 @@
   --badge-retire-bg: #3A1F22;
   --badge-retire-fg: #F08A8A;
 
+  // Timesheet pay categories (« Feuille de temps », « Feuilles de temps »):
+  // a card's top rule and a column's underline. Built on the badge colours,
+  // so they follow light mode.
+  --cat-admin: var(--badge-planned-fg);
+  --cat-ceg: var(--accent-text);
+  --cat-comptoir: var(--text-muted);
+  --cat-entrainement-prive: var(--brand-light);
+  --cat-semi-prive: var(--badge-warning-fg);
+  --cat-services-speciaux: var(--badge-moins24-fg);
+
   // Progress bars: colours and rules unchanged from the old layout
   --progress-track: #26332B;
   --progress-primary: #0D6EFD;

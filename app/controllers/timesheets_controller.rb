@@ -5,7 +5,8 @@
 #   period and the current one). The signed-in staff member's own at
 #   /feuille-de-temps; anyone's from the period page at
 #   /feuilles-de-temps/personnel/:user_id, with « ‹ Précédent » and
-#   « Suivant › » through the period page's list.
+#   « Suivant › » through the period page's list. `?jour=` opens a day's
+#   panel, or « ajustements », on load.
 # - index: the period page, every staff member of the period
 #   (Timesheet.staff_in) the viewer may see, with each week's totals by pay
 #   category and each timesheet's status. Opens on the oldest period not yet
@@ -33,6 +34,7 @@ class TimesheetsController < ApplicationController
     @timesheet = Timesheet.for(owner, period)
     authorize @timesheet
     @periods = Timesheet.periods
+    @open_panel = open_panel(params[:jour])
     load_neighbours
   end
 
@@ -70,6 +72,17 @@ class TimesheetsController < ApplicationController
     else
       redirect_to helpers.timesheet_page_path(timesheet), alert: "Le statut de cette feuille de temps a déjà changé.", status: :see_other
     end
+  end
+
+  # The panel `?jour=` opens on load: a day of the period (YYYY-MM-DD), or
+  # « ajustements » for those who see them. Anything else opens none.
+  def open_panel(value)
+    return "ajustements" if value == "ajustements" && policy(@timesheet).show_corrections?
+
+    date = Date.iso8601(value.to_s)
+    date.iso8601 if @timesheet.period.range.cover?(date)
+  rescue Date::Error
+    nil
   end
 
   # The period page's timesheets, in its order, as the viewer may see them.

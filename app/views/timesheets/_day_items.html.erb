@@ -1,0 +1,56 @@
+<%# A day's séances and consultations in its panel, a compact table in time
+    order (Timesheet::Day#items): Heure, Client (linking to the service; a
+    semi-privé group lists its clients), Type (the short pay category, with
+    « À définir » for admins, TimesheetPolicy#show_category_to_define?),
+    Durée and the outcome. Never whether it is confirmed.
+    Locals: day (Timesheet::Day), admin ({ category_to_define: }). %>
+<% if day.items? %>
+  <table class="ts-items">
+    <thead>
+      <tr>
+        <th scope="col">Heure</th>
+        <th scope="col">Client</th>
+        <th scope="col">Type</th>
+        <th scope="col" class="numeric">Durée</th>
+        <th scope="col">Résultat</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% day.items.each do |item| %>
+        <tr class="ts-item">
+          <td class="ts-item__time numeric"><%= l(item.occurred_at, format: "%H:%M") %></td>
+          <% if item.is_a?(Timesheet::Group) %>
+            <td class="ts-item__who">
+              <% item.sessions.each_with_index do |session, i| %><%= ", " if i.positive? %><%= link_to session.fliip_user.full_name, fliip_service_path(session.fliip_service), title: session.fliip_service.service_name %><% end %>
+            </td>
+            <td class="ts-item__type">Semi-privé · <%= pluralize(item.sessions.size, "client·e", plural: "client·es") %></td>
+            <td class="numeric"><%= item.duration_short %></td>
+            <td class="ts-item__badges">
+              <% item.outcomes.each do |session| %>
+                <span class="badge <%= outcome_badge_class(session) %>"><%= session.outcome_label %></span>
+              <% end %>
+            </td>
+          <% elsif item.is_a?(Session) %>
+            <td class="ts-item__who"><%= link_to item.fliip_user.full_name, fliip_service_path(item.fliip_service), title: item.fliip_service.service_name %></td>
+            <td class="ts-item__type"><%= timesheet_item_category(item, show_to_define: admin[:category_to_define]) %></td>
+            <td class="numeric"><%= item.duration_short %></td>
+            <td class="ts-item__badges"><span class="badge <%= outcome_badge_class(item) %>"><%= item.outcome_label %></span></td>
+          <% else %>
+            <td class="ts-item__who"><%= item.first_name %> <%= item.last_name %></td>
+            <td class="ts-item__type">Consultation</td>
+            <td class="numeric">1 h</td>
+            <td class="ts-item__badges">
+              <% if item.present == false %>
+                <span class="badge badge--absence">Absent·e</span>
+              <% else %>
+                <span class="badge badge--chargee">Présent·e</span>
+              <% end %>
+            </td>
+          <% end %>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p class="ts-panel__empty text-muted text-small">Aucune séance ni consultation.</p>
+<% end %>

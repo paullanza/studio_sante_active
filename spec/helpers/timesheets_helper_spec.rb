@@ -1,6 +1,10 @@
 require "rails_helper"
 
 RSpec.describe TimesheetsHelper, type: :helper do
+  def text(html)
+    Nokogiri::HTML.fragment(html.to_s).text.squish
+  end
+
   describe "#timesheet_hours" do
     before do
       policy = instance_double(TimesheetPolicy, show_hhmm?: false)
@@ -83,9 +87,11 @@ RSpec.describe TimesheetsHelper, type: :helper do
                                   before: "1.0", after: "0.5", reason: "Faute de frappe")
     end
 
-    it "reads as one line in the log" do
-      expect(helper.timesheet_log_change(change))
-        .to eq("Modifiée après transmission, Semi-privé, Absent, lun. 21/12 : 1 → 0,5 · Raison : « Faute de frappe »")
+    it "reads in the journal as the cell's hours, before and after, with the reason" do
+      expect(helper.timesheet_log_tag(change)).to eq([ "Après transmission", "warning" ])
+      expect(helper.timesheet_log_about(change)).to eq("lun. 21/12")
+      expect(text(helper.timesheet_log_what(change))).to eq("Semi-privé, Absent 1 h → 0,5 h")
+      expect(text(helper.timesheet_log_why(change))).to eq("Raison Faute de frappe")
     end
 
     it "offers the period's 14 days and every column" do
@@ -103,13 +109,20 @@ RSpec.describe TimesheetsHelper, type: :helper do
                                   reason: "Cours oublié", **attrs)
     end
 
-    it "reads each kind as one line in the log" do
-      expect(helper.timesheet_log_change(logged("correction_added")))
-        .to eq("Ajustement ajouté : CEG, +1,5 pour le jeu. 10/12/2026 · « Cours oublié »")
-      expect(helper.timesheet_log_change(logged("correction_removed", before: "-0.25", after: nil)))
-        .to eq("Ajustement supprimé : CEG, -0,25 pour le jeu. 10/12/2026 · « Cours oublié »")
-      expect(helper.timesheet_log_change(logged("transmitted_correction_added", reason: "Oubli")))
-        .to eq("Modifiée après transmission, ajustement ajouté : CEG, +1,5 pour le jeu. 10/12/2026 · Raison : « Oubli »")
+    it "reads each kind in the journal: the column and signed hours, the day worked, and the note or reason" do
+      added = logged("correction_added")
+      expect(helper.timesheet_log_tag(added)).to eq([ "Ajustement", "adjust" ])
+      expect(helper.timesheet_log_about(added)).to eq("pour le jeu. 10/12/2026")
+      expect(text(helper.timesheet_log_what(added))).to eq("CEG +1,5 h")
+      expect(helper.timesheet_log_why(added)).to eq("Cours oublié")
+
+      removed = Nokogiri::HTML.fragment(helper.timesheet_log_what(logged("correction_removed", before: "-0.25", after: nil)))
+      expect(removed.at_css("del.ts-log__hours").text).to eq("-0,25 h")
+      expect(removed.text.squish).to eq("CEG -0,25 h supprimé")
+
+      transmitted = logged("transmitted_correction_added", reason: "Oubli")
+      expect(helper.timesheet_log_tag(transmitted)).to eq([ "Après transmission", "warning" ])
+      expect(text(helper.timesheet_log_why(transmitted))).to eq("Raison Oubli")
     end
 
     it "says what a change after transmission did, for the message at the top" do
@@ -163,6 +176,139 @@ RSpec.describe TimesheetsHelper, type: :helper do
   describe "#timesheet_notes_cell_id" do
     it "names a day's Notes cell by its date" do
       expect(helper.timesheet_notes_cell_id(Date.new(2027, 1, 5))).to eq("notes-2027-01-05")
+    end
+  end
+
+  describe "#timesheet_total_cards" do
+    let(:timesheet) do
+      corrections = Timesheet::Hours.new(ceg: 1.5)
+      week1 = Timesheet::Hours.new(ceg: 2.0, prive_present: 1.0)
+      week2 = Timesheet::Hours.new(semi_present: 0.5)
+      instance_double(Timesheet, payroll_weeks: [ week1 + corrections, week2 ], corrections_hours: corrections,
+                                 hours: week1 + week2 + corrections)
+    end
+
+    it "gives each pay category, then the total, its period and its weeks as payroll enters them" do
+      cards = helper.timesheet_total_cards(timesheet, show_corrections: true)
+
+      expect(cards.map(&:label)).to eq([ "Admin", "CEG", "Comptoir", "Ent. privé", "Semi-privé", "Serv. spéciaux", "Total" ])
+      expect(cards.map { |card| [ card.hours, *card.weeks ] }.values_at(1, 3, 4, 6))
+        .to eq([ [ 3.5, 3.5, 0.0 ], [ 1.0, 1.0, 0.0 ], [ 0.5, 0.0, 0.5 ], [ 5.0, 4.5, 0.5 ] ])
+      expect(cards.map(&:corrections).values_at(1, 6)).to eq([ 1.5, 1.5 ])
+      expect(cards.map(&:empty?).values_at(0, 1)).to eq([ true, false ])
+      expect(cards.last).to be_total
+    end
+
+    it "counts no ajustements in week 1 for those who don't see them" do
+      cards = helper.timesheet_total_cards(timesheet, show_corrections: false)
+
+      expect(cards.map(&:corrections).uniq).to eq([ 0.0 ])
+      expect(cards[1].weeks).to eq([ 3.5, 0.0 ])
+    end
+
+    it "says how much of week 1 is ajustements" do
+      expect(helper.timesheet_corrections_share(1.5)).to eq("(dont +1,5 ajust.)")
+      expect(helper.timesheet_corrections_share(-0.25)).to eq("(dont -0,25 ajust.)")
+    end
+  end
+
+  describe "#timesheet_payroll_cell" do
+    before do
+      policy = instance_double(TimesheetPolicy, show_hhmm?: false)
+      helper.define_singleton_method(:policy) { |_record| policy }
+    end
+
+    it "shows the hours, blank for 0" do
+      expect(helper.timesheet_payroll_cell(2.5)).to eq("2,5")
+      expect(helper.timesheet_payroll_cell(0.0)).to eq("")
+    end
+
+    it "marks hours that include ajustements with « ± », its title saying how much" do
+      cell = Nokogiri::HTML.fragment(helper.timesheet_payroll_cell(3.5, 1.5))
+
+      expect(cell.xpath("text()").text).to eq("3,5")
+      expect(cell.at_css(".timesheet-period__adj")["title"]).to eq("dont +1,5 ajust.")
+      expect(cell.at_css(".visually-hidden").text).to eq(" (dont +1,5 ajust.)")
+      expect(text(helper.timesheet_payroll_cell(0.0, -1.0))).to start_with("0±")
+    end
+  end
+
+  describe "the day panel" do
+    it "reads a day's mix of pay categories, short, skipping those at 0" do
+      hours = Timesheet::Hours.new(prive_present: 1.5, dossiers: 0.5, semi_absent: 1.0, admin: 0.25)
+
+      expect(helper.timesheet_day_mix(hours)).to eq("Admin 0,25 · Privé 2 · Semi 1")
+      expect(helper.timesheet_day_mix(Timesheet::Hours.new)).to eq("")
+    end
+
+    it "titles a day in full and names its stream targets" do
+      expect(helper.timesheet_day_title(Date.new(2027, 1, 5))).to eq("Mardi 5 janvier")
+      expect(helper.timesheet_marks_id(Date.new(2027, 1, 5))).to eq("ts-marks-2027-01-05")
+      expect(helper.timesheet_day_summary_id(Date.new(2027, 1, 5))).to eq("ts-day-summary-2027-01-05")
+    end
+  end
+
+  describe "the journal" do
+    let(:timesheet) { build(:timesheet) }
+
+    def entry(kind, **attrs)
+      build(:timesheet_log_entry, timesheet: timesheet, kind: kind, day: Date.new(2026, 12, 22), **attrs)
+    end
+
+    it "groups entries by the day they were made: today, yesterday, then the date" do
+      today = Date.new(2027, 1, 6)
+      entries = [ Time.zone.local(2027, 1, 6, 9), Time.zone.local(2027, 1, 5, 18), Time.zone.local(2027, 1, 2, 8),
+                  Time.zone.local(2026, 12, 31, 8), Time.zone.local(2026, 12, 31, 7) ].map { |at| entry("hours", created_at: at) }
+
+      days = helper.timesheet_log_days(entries, today: today)
+
+      expect(days.map(&:first)).to eq([ "Aujourd'hui", "Hier", "Samedi 2 janvier", "Jeudi 31 décembre 2026" ])
+      expect(days.last.last.size).to eq(2)
+    end
+
+    it "reads a change to entered hours as the column, the old hours struck, then the new" do
+      what = Nokogiri::HTML.fragment(helper.timesheet_log_what(entry("hours", column: "admin", before: "0.0", after: "2.0")))
+
+      expect(what.text.squish).to eq("Admin 0 h → 2 h")
+      expect(what.at_css("del").text).to eq("0 h")
+      expect(what.at_css("strong").text).to eq("2 h")
+      expect(helper.timesheet_log_tag(entry("hours"))).to eq([ "Heures", "hours" ])
+      expect(helper.timesheet_log_about(entry("hours"))).to eq("mar. 22/12")
+      expect(helper.timesheet_log_why(entry("hours"))).to be_nil
+    end
+
+    it "reads notes as what happened, with the text as the why, the old text struck" do
+      added = entry("note_added", before: nil, after: "Formation")
+      edited = entry("note_edited", before: "Formation", after: "Formation CEG")
+      deleted = entry("note_deleted", before: "Formation", after: nil)
+
+      expect([ added, edited, deleted ].map { |e| helper.timesheet_log_what(e) }).to eq([ "Note ajoutée", "Note modifiée", "Note supprimée" ])
+      expect(helper.timesheet_log_why(added)).to eq("Formation")
+      expect(Nokogiri::HTML.fragment(helper.timesheet_log_why(edited)).at_css("del").text).to eq("Formation")
+      expect(text(helper.timesheet_log_why(edited))).to eq("FormationFormation CEG")
+      expect(Nokogiri::HTML.fragment(helper.timesheet_log_why(deleted)).at_css("del").text).to eq("Formation")
+      expect(helper.timesheet_log_tag(added)).to eq([ "Note", "note" ])
+    end
+
+    it "reads a status change as two badges, by « Automatique » without an author" do
+      status = entry("status", day: nil, column: nil, before: "fermee", after: "verifiee", author: nil)
+
+      badges = Nokogiri::HTML.fragment(helper.timesheet_log_what(status)).css(".badge")
+      expect(badges.map(&:text)).to eq(%w[Fermée Vérifiée])
+      expect(badges.map { |badge| badge["class"] }).to eq([ "badge badge--warning", "badge badge--chargee" ])
+      expect(helper.timesheet_log_about(status)).to be_nil
+      expect(helper.timesheet_log_author(status)).to eq("Automatique")
+    end
+  end
+
+  describe "#timesheet_page_path" do
+    it "opens a panel with `jour`" do
+      owner = build_stubbed(:user)
+      helper.define_singleton_method(:current_user) { owner }
+      timesheet = build(:timesheet, user: owner)
+
+      expect(helper.timesheet_page_path(timesheet, jour: "2026-12-22")).to eq(timesheet_path(periode: "2026-12-20", jour: "2026-12-22"))
+      expect(helper.timesheet_page_path(timesheet)).to eq(timesheet_path(periode: "2026-12-20"))
     end
   end
 end

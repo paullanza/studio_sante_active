@@ -1,0 +1,19 @@
+<%# One day in the panel beside the grid (a sheet from the bottom under
+    1200 px), opened from its row (timesheet_panel_controller.js) or
+    `?jour=YYYY-MM-DD`: its date, its total and mix (timesheets/_day_summary),
+    its séances and consultations (timesheets/_day_items), then its notes
+    and adding one (timesheets/_notes). Rendered with the page, hidden until
+    opened. Locals: timesheet, day (Timesheet::Day), admin, open. %>
+<% key = day.date.iso8601 %>
+<section class="ts-panel__sheet" id="jour-<%= key %>" data-timesheet-panel-target="panel" data-key="<%= key %>"
+         aria-labelledby="jour-<%= key %>-titre" tabindex="-1" <%= "hidden" unless open %>>
+  <header class="ts-panel__head">
+    <div>
+      <h2 class="ts-panel__title" id="jour-<%= key %>-titre"><%= timesheet_day_title(day.date) %></h2>
+      <%= render "timesheets/day_summary", day: day %>
+    </div>
+    <%= render "timesheets/panel_close", timesheet: timesheet %>
+  </header>
+  <%= render "timesheets/day_items", day: day, admin: admin %>
+  <%= render "timesheets/notes", timesheet: timesheet, date: day.date, failed: nil %>
+</section>

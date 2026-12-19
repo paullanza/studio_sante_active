@@ -48,16 +48,16 @@ RSpec.describe "Hours corrections", type: :request do
       expect(Timesheet.find(timesheet.id).hours.by_category[:ceg]).to eq(1.5)
     end
 
-    it "shows the « Ajustements » row with « + », its list and its form" do
+    it "shows the « Ajustements » row with its count, and its panel with the list and the form" do
       create(:timesheet_correction, timesheet: timesheet, column: "ceg", hours: -0.5, note: "Compté deux fois")
 
       get timesheet_path
 
-      expect(page.at_css("tr.ts__adjust th").text.strip).to start_with("Ajustements")
-      expect(page.at_css("tr.ts__adjust .ts__adjust-count").text).to eq("1 ajustement")
-      expect(page.at_css("tr.ts__adjust button.ts__add")).to be_present
-      expect(page.at_css("#ajustements .ts-adjustment").text).to include("CEG, -0,5 h", "pour le dim. 13/12/2026", "« Compté deux fois »")
-      expect(page.at_css("tr#timesheet_correction_form[hidden] form")).to be_present
+      expect(page.at_css("tr.ts__adjust th").text.squish).to start_with("Ajustements")
+      expect(page.at_css("tr.ts__adjust .ts__mark--adjust").text.squish).to eq("1 ajustement")
+      expect(page.at_css("tr.ts__adjust a.ts__open")["href"]).to eq(timesheet_path(periode: period.to_param, jour: "ajustements"))
+      expect(page.at_css("#ajustements .ts-adjustment").text.squish).to include("-0,5 h", "CEG · pour le dim. 13/12/2026", "« Compté deux fois »")
+      expect(page.at_css("#ajustements-panel[hidden] #timesheet_correction_form form")).to be_present
       expect(page.css("#timesheet_correction_form select option").map { |o| o["value"] }).to eq(Timesheet::ENTERED_COLUMNS.map(&:to_s))
     end
 
@@ -109,14 +109,13 @@ RSpec.describe "Hours corrections", type: :request do
       expect(flash[:alert]).to eq("Non autorisé·e.")
     end
 
-    it "shows no « + », form or « Supprimer » once the timesheet is Fermée, but still the list" do
+    it "shows no form or « Supprimer » once the timesheet is Fermée, but still the list" do
       create(:timesheet_correction, timesheet: timesheet)
       timesheet.update_columns(status: Timesheet.statuses[:fermee])
 
       get timesheet_path
 
       expect(page.at_css("#ajustements .ts-adjustment")).to be_present
-      expect(page.at_css("button.ts__add")).to be_nil
       expect(page.at_css("#timesheet_correction_form")).to be_nil
       expect(page.at_css("#ajustements .ts-note__delete")).to be_nil
     end
@@ -241,6 +240,86 @@ RSpec.describe "Hours corrections", type: :request do
       delete timesheet_correction_path(correction), params: { timesheet_correction: { reason: "Payée deux fois" } }
       expect(TimesheetCorrection.count).to eq(0)
       expect(timesheet.transmitted_changes.sole.kind).to eq("transmitted_correction_removed")
+    end
+  end
+
+  # ENG-243: ajustements live in their panel, which stays open.
+  context "in the « Ajustements » panel" do
+    before do
+      switches_on(:timesheet, :timesheet_corrections)
+      sign_in owner
+    end
+
+    def streams
+      page.css("turbo-stream").to_h { |stream| [ stream["target"], Nokogiri::HTML.fragment(stream.at_css("template").inner_html) ] }
+    end
+
+    let(:changed_targets) do
+      %w[timesheet_adjustments_row ajustements timesheet_totals timesheet_log timesheet_transmitted_changes flash]
+    end
+
+    it "draws the row, the panel, the totals and the journal again after adding one" do
+      add(headers: turbo)
+
+      expect(response).to have_http_status(:ok)
+      expect(streams.keys).to eq(changed_targets)
+      expect(streams["ajustements"].at_css(".ts-adjustment").text.squish).to include("+1,5 h", "CEG · pour le jeu. 10/12/2026")
+      expect(streams["ajustements"].at_css("#timesheet_correction_form form")).to be_present
+      expect(streams["timesheet_adjustments_row"].at_css(".ts__total").text).to eq("+1,5")
+      expect(streams["flash"].text).to include("Ajustement ajouté.")
+    end
+
+    it "draws them again after removing one" do
+      correction = create(:timesheet_correction, timesheet: timesheet)
+
+      delete timesheet_correction_path(correction), headers: turbo
+
+      expect(response).to have_http_status(:ok)
+      expect(streams.keys).to eq(changed_targets)
+      expect(streams["ajustements"].text).to include("Aucun ajustement.")
+      expect(TimesheetCorrection.count).to eq(0)
+    end
+
+    it "counts them in week 1 of the top bar, saying how much" do
+      create(:timesheet_correction, timesheet: timesheet, column: "ceg", hours: 1.5)
+
+      get timesheet_path
+
+      ceg = page.css(".timesheet-tile").find { |tile| tile.at_css(".timesheet-tile__label").text == "CEG" }
+      expect(ceg.at_css(".timesheet-tile__value").text).to eq("1,5")
+      expect(ceg.css(".timesheet-tile__weeks dd:not(.timesheet-tile__share)").map(&:text)).to eq(%w[1,5 0])
+      expect(ceg.at_css(".timesheet-tile__share").text).to eq("(dont +1,5 ajust.)")
+    end
+
+    it "opens the panel from `?jour=ajustements`" do
+      get timesheet_path(jour: "ajustements")
+
+      expect(page.at_css("#ajustements-panel")["hidden"]).to be_nil
+      expect(page.at_css(".ts-panel__journal")["hidden"]).not_to be_nil
+    end
+
+    context "as a super admin on a Transmise timesheet" do
+      before do
+        timesheet.update_columns(status: Timesheet.statuses[:transmise])
+        sign_in create(:user, :super_admin)
+      end
+
+      it "draws the changes after transmission at the top again" do
+        add(reason: "Oubli à la transmission", headers: turbo)
+
+        expect(streams["timesheet_transmitted_changes"].at_css(".timesheet-change").text).to include("Oubli à la transmission")
+      end
+
+      it "keeps one without a reason, with the error in the flash" do
+        correction = create(:timesheet_correction, timesheet: timesheet)
+
+        delete timesheet_correction_path(correction), headers: turbo
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(streams.keys).to eq(%w[flash])
+        expect(streams["flash"].text).to include("Raison ne peut pas être vide")
+        expect(TimesheetCorrection.count).to eq(1)
+      end
     end
   end
 end

@@ -1,12 +1,15 @@
 <%# « Feuilles de temps » (managers and above, TimesheetPolicy#index?):
     every staff member of a pay period (Timesheet.staff_in) the viewer may
-    see, two rows each (week 1 and week 2) with the hours by pay category
-    and the total (hours corrections in week 1, as in the payroll CSV), and
-    each timesheet's status. Opens on the oldest period
-    not yet Transmise. Admins get « Transmettre » for the Vérifiée ones and
-    the payroll CSV downloads (TimesheetExportsController).
-    Each name opens that staff member's timesheet for the
-    period, from which « ‹ Précédent » / « Suivant › » follow this list. Scrolls sideways on a phone with the names fixed. %>
+    see, on two rows each, « Sem. 1 » over « Sem. 2 », with the hours by pay
+    category, the week's total, then the period's total and the note count
+    across both rows. Weeks are as payroll enters them (Timesheet
+    #payroll_weeks): week 1 includes the ajustements, marked « ± » (its title
+    says how much). A two-row footer adds up everyone shown. Opens on the
+    oldest period not yet Transmise. Admins get « Transmettre » for the
+    Vérifiée ones and the payroll CSV downloads (TimesheetExportsController).
+    Each name opens that staff member's timesheet for the period, from which
+    « ‹ Précédent » / « Suivant › » follow this list. Scrolls sideways on a
+    phone with the names fixed. %>
 <% content_for :nav_section, "plus" %>
 <% content_for :title, "Feuilles de temps" %>
 <% content_for :page_wide, true %>
@@ -56,6 +59,10 @@
   <% if @timesheets.empty? %>
     <p class="empty-state">Personne n'a de feuille de temps pour cette période.</p>
   <% else %>
+    <% categories = TimesheetsHelper::TIMESHEET_CATEGORY_LABELS %>
+    <% note_counts = TimesheetNote.where(timesheet_id: @timesheets.map(&:id)).group(:timesheet_id).count %>
+    <% rows = @timesheets.map { |timesheet| [ timesheet, timesheet.totals_only!.payroll_weeks, timesheet.corrections_hours ] } %>
+    <% footer = [ 0, 1 ].map { |i| Timesheet::Hours.sum(rows.map { |_timesheet, weeks, _corrections| weeks[i] }) } %>
     <div class="table-scroll">
       <table class="table timesheet-period">
         <thead>
@@ -63,17 +70,19 @@
             <th scope="col" class="timesheet-period__name">Nom</th>
             <th scope="col">Statut</th>
             <th scope="col">Semaine</th>
-            <% TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.each_value do |label| %>
-              <th scope="col" class="numeric"><%= label %></th>
+            <% categories.each do |key, label| %>
+              <th scope="col" class="numeric timesheet-period__category timesheet-period__category--<%= key %>"><%= label %></th>
             <% end %>
-            <th scope="col" class="numeric">Total</th>
+            <th scope="col" class="numeric timesheet-period__category">Total</th>
+            <th scope="col" class="numeric timesheet-period__category">Période</th>
+            <th scope="col" class="timesheet-period__notes"><span class="visually-hidden">Notes</span></th>
           </tr>
         </thead>
-        <% @timesheets.each do |timesheet| %>
+        <% rows.each do |timesheet, weeks, corrections| %>
           <tbody class="timesheet-period__staff">
-            <%# Hours corrections count in week 1, as in the payroll CSV. %>
-            <% timesheet.totals_only!.payroll_weeks.each.with_index(1) do |hours, number| %>
+            <% weeks.each.with_index(1) do |hours, number| %>
               <% by_category = hours.by_category %>
+              <% share = number == 1 ? corrections : Timesheet::Hours.new %>
               <tr>
                 <% if number == 1 %>
                   <th scope="rowgroup" rowspan="2" class="timesheet-period__name">
@@ -83,14 +92,44 @@
                   <td rowspan="2" class="timesheet-period__status"><%= timesheet_status_badge(timesheet) %></td>
                 <% end %>
                 <td class="timesheet-period__week">Sem. <%= number %></td>
-                <% TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.each_key do |key| %>
-                  <td class="numeric"><%= timesheet_hours(by_category.fetch(key), blank_zero: true) %></td>
+                <% categories.each_key do |key| %>
+                  <td class="numeric"><%= timesheet_payroll_cell(by_category.fetch(key), share.by_category.fetch(key)) %></td>
                 <% end %>
-                <td class="numeric timesheet-period__total"><%= timesheet_hours(hours.total) %></td>
+                <td class="numeric timesheet-period__total"><%= timesheet_payroll_cell(hours.total, share.total) %></td>
+                <% if number == 1 %>
+                  <td rowspan="2" class="timesheet-period__period"><%= timesheet_hours(timesheet.hours.total) %></td>
+                  <td rowspan="2" class="timesheet-period__notes">
+                    <% if note_counts[timesheet.id] %>
+                      <span class="ts__mark ts__mark--note" title="<%= pluralize(note_counts[timesheet.id], "note") %>">
+                        <span aria-hidden="true">✎</span> <%= note_counts[timesheet.id] %><span class="visually-hidden"> <%= note_counts[timesheet.id] > 1 ? "notes" : "note" %></span>
+                      </span>
+                    <% end %>
+                  </td>
+                <% end %>
               </tr>
             <% end %>
           </tbody>
         <% end %>
+        <tfoot class="timesheet-period__footer">
+          <% footer.each.with_index(1) do |hours, number| %>
+            <% by_category = hours.by_category %>
+            <tr>
+              <% if number == 1 %>
+                <th scope="rowgroup" rowspan="2" class="timesheet-period__name">Total (<%= rows.size %>)</th>
+                <td rowspan="2"></td>
+              <% end %>
+              <td class="timesheet-period__week">Sem. <%= number %></td>
+              <% categories.each_key do |key| %>
+                <td class="numeric"><%= timesheet_payroll_cell(by_category.fetch(key)) %></td>
+              <% end %>
+              <td class="numeric timesheet-period__total"><%= timesheet_hours(hours.total) %></td>
+              <% if number == 1 %>
+                <td rowspan="2" class="timesheet-period__period"><%= timesheet_hours(footer.sum(&:total)) %></td>
+                <td rowspan="2"></td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tfoot>
       </table>
     </div>
   <% end %>

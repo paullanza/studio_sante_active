@@ -1,8 +1,9 @@
 // « Feuille de temps » (timesheets/show): the header with the period
-// picker, the top bar of totals by pay category, then the sheet. On a phone
-// the sheet scrolls sideways inside its own box with its header and date
-// column fixed; from 1024 px it takes the page's width and its header sticks
-// under the nav. A day opens a compact row of its séances under it.
+// picker, the top bar of cards by pay category, then the grid and its panel.
+// On a phone the grid scrolls sideways inside its own box with its header
+// and date column fixed, and an open day is a sheet from the bottom; from
+// 1024 px the grid's header sticks under the nav, and from 1200 px the panel
+// sits on its right, sticky.
 
 .timesheet-page {
   // The sticky nav's height, where the sheet's header stops on desktop.
@@ -13,6 +14,11 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+// Empty until a super admin changes a Transmise timesheet: no gap for it.
+.timesheet-changes-slot {
+  display: contents;
 }
 
 .timesheet-header {
@@ -106,37 +112,60 @@
   min-width: 0;
 }
 
+
 // ---------------------------------------------------------------------
-// Top bar: a tile per pay category, then the total.
+// Top bar (timesheets/_totals): a card per pay category, then the total,
+// each topped with its category's colour (--cat-*). Every card has the same
+// two rows (title and figure, then the weeks), shared across the cards of a
+// grid row (subgrid), so the weeks line up even when a title wraps or a
+// figure has its hh:mm line.
 // ---------------------------------------------------------------------
 .timesheet-totals {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   font-variant-numeric: tabular-nums;
 }
 
-// Every tile has the same four rows (title, figure, week 1, week 2), shared
-// across the tiles of a grid row (subgrid), so a title that wraps or a
-// figure's hh:mm line never shifts one tile's figures or weeks off the
-// others'.
 .timesheet-tile {
-  display: grid;
-  grid-row: span 4;
-  grid-template-rows: subgrid;
-  row-gap: 0;
-  border: 1px solid var(--ts-rule);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
-}
+  --tile-colour: var(--border-strong);
 
-.timesheet-tile__head {
   display: grid;
   grid-row: span 2;
   grid-template-rows: subgrid;
-  row-gap: 1px;
-  padding: 8px 10px 6px;
+  row-gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--ts-rule);
+  border-top: 3px solid var(--tile-colour);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.timesheet-tile--admin { --tile-colour: var(--cat-admin); }
+.timesheet-tile--ceg { --tile-colour: var(--cat-ceg); }
+.timesheet-tile--comptoir { --tile-colour: var(--cat-comptoir); }
+.timesheet-tile--entrainement_prive { --tile-colour: var(--cat-entrainement-prive); }
+.timesheet-tile--semi_prive { --tile-colour: var(--cat-semi-prive); }
+.timesheet-tile--services_speciaux { --tile-colour: var(--cat-services-speciaux); }
+
+// On a phone the total spans its own row.
+.timesheet-tile--total {
+  --tile-colour: var(--accent);
+
+  grid-column: 1 / -1;
+  background: var(--surface-2);
+}
+
+.timesheet-tile.is-empty .timesheet-tile__value,
+.timesheet-tile.is-empty .timesheet-tile__weeks dd {
+  color: var(--text-muted);
+}
+
+.timesheet-tile__head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
 }
 
 .timesheet-tile__label {
@@ -148,40 +177,48 @@
 }
 
 .timesheet-tile__value {
-  align-self: end;
   font-size: 20px;
   font-weight: 700;
 }
 
-// The two weeks, each a shaded block: « Semaine 1 », then its hours and
-// their hh:mm under it.
+// « Sem. 1 » and « Sem. 2 » side by side, each a shaded block: the label,
+// its hours, and under week 1 the ajustements it includes.
 .timesheet-tile__weeks {
   display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  row-gap: 0;
+  grid-template-columns: 1fr 1fr;
   margin: 0;
   border-top: 1px solid var(--ts-rule);
   background: var(--surface-2);
 }
 
+.timesheet-tile--total .timesheet-tile__weeks {
+  background: var(--surface);
+}
+
 .timesheet-tile__weeks > div {
-  padding: 4px 10px;
-  font-size: 13px;
+  min-width: 0;
+  padding: 4px 10px 6px;
 }
 
 .timesheet-tile__weeks > div + div {
-  border-top: 1px solid var(--ts-rule);
+  border-left: 1px solid var(--ts-rule);
 }
 
 .timesheet-tile__weeks dt {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .timesheet-tile__weeks dd {
   margin: 0;
+  font-size: 14px;
   font-weight: 700;
+}
+
+.timesheet-tile__weeks .timesheet-tile__share {
+  color: var(--badge-planned-fg);
+  font-size: 11px;
+  font-weight: 400;
 }
 
 // A figure's hh:mm, on a smaller muted line under its decimal hours
@@ -195,57 +232,19 @@
   white-space: nowrap;
 }
 
-// On a phone the total spans its own row: the period, then its two weeks
-// side by side.
-.timesheet-tile--total {
-  grid-column: 1 / -1;
-  grid-row: auto;
-  grid-template-columns: 1fr 1.4fr;
-  grid-template-rows: auto;
-  border-color: var(--border-strong);
-}
-
-.timesheet-tile--total .timesheet-tile__head {
-  grid-row: auto;
-  grid-template-rows: auto auto;
-  align-content: start;
-}
-
-.timesheet-tile--total .timesheet-tile__weeks {
-  grid-row: auto;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: auto;
-  border-top: 0;
-  border-left: 1px solid var(--ts-rule);
-}
-
-.timesheet-tile--total .timesheet-tile__weeks > div + div {
-  border-top: 0;
-  border-left: 1px solid var(--ts-rule);
-}
-
-// With hours corrections, every tile has a fifth row: « Corrections »
-// under the two weeks (timesheets/_totals).
-.timesheet-totals--corrections .timesheet-tile {
-  grid-row: span 5;
-}
-
-.timesheet-totals--corrections .timesheet-tile__weeks {
-  grid-row: span 3;
-}
-
-.timesheet-totals--corrections .timesheet-tile--total {
-  grid-row: auto;
-}
-
-.timesheet-totals--corrections .timesheet-tile--total .timesheet-tile__weeks {
-  grid-row: auto;
-  grid-template-columns: 1fr 1fr 1fr;
-}
-
 // ---------------------------------------------------------------------
-// The sheet.
+// The grid and its panel (timesheets/show, timesheet_panel_controller.js).
 // ---------------------------------------------------------------------
+.ts-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ts-layout__grid {
+  min-width: 0;
+}
+
 .timesheet-sheet {
   max-height: calc(100dvh - var(--ts-sticky-top) - 24px);
   overflow: auto;
@@ -256,8 +255,7 @@
 
 .ts {
   width: 100%;
-  // Leaves the Notes column about 220 px when the sheet scrolls sideways.
-  min-width: 1000px;
+  min-width: 780px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -265,7 +263,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-// Wide enough for « Ajustements » with its « + ».
+// Wide enough for « Ajustements » or a date with its two marks.
 .ts__col-date {
   width: 128px;
 }
@@ -286,6 +284,11 @@
   border-bottom: 1px solid var(--ts-rule);
   text-align: right;
   white-space: nowrap;
+}
+
+.ts th:last-child,
+.ts td:last-child {
+  border-right: 0;
 }
 
 .ts thead th {
@@ -314,7 +317,7 @@
   text-decoration: none;
 }
 
-// The date column stays in view while the sheet scrolls sideways.
+// The date column stays in view while the grid scrolls sideways.
 .ts .ts__date {
   position: sticky;
   left: 0;
@@ -327,11 +330,6 @@
 .ts thead .ts__date {
   z-index: 3;
   background: var(--surface-2);
-}
-
-.ts .ts__notes {
-  border-right: 0;
-  text-align: left;
 }
 
 // An entered cell the staff member can type in: the input fills it.
@@ -348,119 +346,84 @@
   font-weight: 700;
 }
 
-// « Ajustements » (timesheets/_adjustments): the hours corrections' row,
-// its label a toggle like a day's date, with « + » beside it; under it the
-// list (like a day's séances) and the add form.
-.ts__adjust > * {
-  background: var(--badge-unconfirmed-bg);
-}
-
-.ts__adjust-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 30px;
-}
-
-.ts__adjust-label .ts__toggle,
-.ts__adjust-label .ts__plain {
-  flex: 1;
-  min-width: 0;
-}
-
-.ts__add {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 1px solid var(--brand-light);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--brand-light);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
+// A row that opens its panel: the date (or « Ajustements ») is its link, and
+// the whole row answers the pointer. The open one is shaded, with a gold
+// rule on its left.
+.ts__row {
   cursor: pointer;
 }
 
-.ts .ts__adjust-count {
-  color: var(--text-muted);
-  font-size: 12px;
-  vertical-align: middle;
+.ts__row:hover > * {
+  background: color-mix(in srgb, var(--brand) 14%, var(--surface));
 }
 
-.ts__add:hover,
-.ts__add[aria-expanded="true"] {
-  background: var(--brand-light);
-  color: var(--surface);
+.ts__row.is-selected > * {
+  background: color-mix(in srgb, var(--brand) 28%, var(--surface));
 }
 
-.ts__add:focus-visible {
-  outline: 2px solid var(--accent-text);
-  outline-offset: 1px;
+.ts__row.is-selected > .ts__date {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.ts-adjustments,
-.ts-adjustment-form {
-  position: sticky;
-  left: 0;
-  width: min(100%, calc(100vw - 34px));
-}
-
-.ts-adjustments {
-  margin: 0;
-  padding: 6px 10px 8px 22px;
-  list-style: none;
-}
-
-.ts-adjustment {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  padding: 3px 0;
-  font-size: 13px;
-  line-height: 1.35;
-  white-space: normal;
-}
-
-.ts-adjustment + .ts-adjustment {
-  border-top: 1px solid var(--border);
-}
-
-.ts-adjustment__what {
+.ts__open {
+  color: var(--brand-light);
   font-weight: 700;
+  text-decoration: none;
 }
 
-.ts-adjustment__note {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.ts__open:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.ts-adjustment__meta {
-  color: var(--text-muted);
-  font-size: 12px;
+.ts__open:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
 }
 
-.ts-adjustment__remove > summary {
-  list-style: none;
-}
-
-.ts-adjustment__remove > summary::-webkit-details-marker {
-  display: none;
-}
-
-.ts-adjustment-form {
-  max-width: 760px;
-  padding: 10px 10px 12px 22px;
-  white-space: normal;
-}
-
-.ts .ts__adjust .ts__date {
-  background: var(--badge-unconfirmed-bg);
+.ts__weekday {
+  display: inline-block;
+  width: 3.2em;
   color: var(--text-muted);
   font-weight: 400;
+}
+
+// A date's marks: its séances' count, ✎ for notes.
+.ts__marks {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 4px;
+  vertical-align: 1px;
+}
+
+.ts__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts__mark--note {
+  background: var(--badge-unconfirmed-bg);
+  color: var(--badge-unconfirmed-fg);
+}
+
+.ts__mark--adjust {
+  background: var(--badge-planned-bg);
+  color: var(--badge-planned-fg);
+}
+
+// « Ajustements » (timesheets/_adjustments): the first row, shaded.
+.ts__adjust > * {
+  background: var(--badge-unconfirmed-bg);
 }
 
 // A week's band.
@@ -491,175 +454,220 @@
   font-weight: 400;
 }
 
-.ts__day.is-weekend > tr:first-child > * {
+.ts__day.is-weekend > tr:not(:hover, .is-selected) > * {
   background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
 }
 
-.ts__day.is-weekend > tr:first-child > // An entered cell the staff member can type in: the input fills it.
-.ts .ts__entry {
-  padding: 0;
-}
-
-.ts__entry-form {
-  height: 100%;
-}
-
-.ts__total {
+.ts__day.is-weekend > tr:not(:hover, .is-selected) > .ts__total {
   background: var(--surface-2);
 }
 
-.ts__weekday {
-  display: inline-block;
-  width: 3.2em;
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
-.ts__plain {
-  display: block;
-  padding-left: 15px;
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
-.ts__toggle {
+// ---------------------------------------------------------------------
+// The panel (.ts-panel): the journal while nothing is open, else one day or
+// « Ajustements » (.ts-panel__sheet). Under 1200 px the journal sits under
+// the grid and an open sheet rises from the bottom of the screen.
+// ---------------------------------------------------------------------
+.ts-panel {
   display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  min-height: 30px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--brand-light);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
-.ts__toggle::before {
-  content: "";
+.ts-panel__journal,
+.ts-panel__sheet {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.ts-panel__sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ts-panel__sheet[hidden],
+.ts-panel__journal[hidden] {
+  display: none;
+}
+
+.ts-panel__sheet:focus {
+  outline: none;
+}
+
+.ts-panel__hint {
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ts-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ts-panel__title {
+  margin: 0;
+  font-size: 17px;
+}
+
+.ts-panel__summary {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.ts-panel__summary strong {
+  color: var(--text);
+}
+
+.ts-panel__close {
+  display: grid;
   flex: none;
-  width: 6px;
-  height: 6px;
-  margin: 0 3px 0 1px;
-  border-right: 2px solid currentcolor;
-  border-bottom: 2px solid currentcolor;
-  transform: rotate(-45deg);
-  transition: transform 0.15s ease;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  margin: -10px -10px 0 0;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
 }
 
-.ts__toggle[aria-expanded="true"]::before {
-  transform: rotate(45deg);
+.ts-panel__close:hover {
+  background: var(--surface-2);
+  color: var(--text);
 }
 
-.ts__toggle:focus-visible {
+.ts-panel__close:focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: -2px;
 }
 
-.ts__count {
-  margin-left: auto;
-  padding: 0 5px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
+.ts-panel__subtitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.ts-panel__body,
+.ts-panel__notes,
+.ts-panel__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ts-panel__body > p,
+.ts-panel__form p,
+.ts-panel__empty {
+  margin: 0;
+}
+
+.ts-panel__form {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ts-panel__actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+@media (max-width: 1199px) {
+  .ts-panel__sheet:not([hidden]) {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    max-height: 75dvh;
+    overflow: auto;
+    padding-right: max(16px, var(--safe-right));
+    padding-bottom: calc(16px + var(--safe-bottom));
+    padding-left: max(16px, var(--safe-left));
+    border-width: 1px 0 0;
+    border-radius: var(--radius-top-card) var(--radius-top-card) 0 0;
+    box-shadow: 0 -10px 40px var(--shadow-menu);
+  }
+}
+
+// A day's séances and consultations (timesheets/_day_items).
+.ts-items {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-items th {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   font-size: 11px;
-}
-
-// A day's séances and consultations, one line each in time order, in three
-// lists (timesheets/_day): stacked into one on a phone, side by side on a
-// wide screen so the columns read down.
-.ts__detail > td {
-  height: auto;
-  padding: 0;
-  border-right: 0;
-  background: var(--bg);
+  font-weight: 700;
   text-align: left;
+  text-transform: uppercase;
 }
 
-.ts-items {
-  position: sticky;
-  left: 0;
-  width: min(100%, calc(100vw - 34px));
-  padding: 6px 10px 8px 22px;
+.ts-items td {
+  padding: 5px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  vertical-align: top;
 }
 
-.ts-items__column {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ts-item {
-  display: flex;
-  height: 22px;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 13px;
-  line-height: 1.35;
+.ts-items .numeric {
+  text-align: right;
   white-space: nowrap;
 }
 
-.ts-item__time {
-  flex: none;
-  font-weight: 700;
-}
-
 .ts-item__who {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-.ts-item__meta {
-  flex: none;
+.ts-item__who a {
+  color: var(--text);
+}
+
+.ts-item__type {
   color: var(--text-muted);
-  font-size: 12px;
-}
-
-.ts-item .badge {
-  flex: none;
-  padding: 0 6px;
-  font-size: 11px;
 }
 
 .ts-item__badges {
   display: flex;
-  flex: none;
+  flex-wrap: wrap;
   gap: 4px;
-  margin-left: auto;
 }
 
-// A day's Notes cell (timesheets/_notes): its notes as a short list, each
-// with its author and time, then « Ajouter une note », which opens a small
-// form in the cell.
-.ts td.ts__notes {
-  min-width: 0;
-  padding: 3px 8px;
-  white-space: normal;
-  vertical-align: top;
+.ts-item__badges .badge {
+  padding: 0 6px;
+  font-size: 11px;
 }
 
+// A day's notes (timesheets/_notes): each in its own frame (timesheets/
+// _note) with its author line, then the form to add one.
 .ts-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .ts-note {
-  padding: 2px 0;
-  line-height: 1.35;
+  padding: 8px 10px;
+  border-left: 3px solid var(--badge-unconfirmed-fg);
+  border-radius: 4px;
+  background: var(--surface-2);
+  line-height: 1.4;
 }
 
-.ts-note + .ts-note {
-  border-top: 1px dashed var(--ts-rule);
-}
-
-// The note's frame (timesheets/_note): the text, then its author line, the
-// « Modifiée par » line under it, and the author's actions on the right.
 .ts-note__frame {
   display: flex;
   flex-wrap: wrap;
@@ -668,95 +676,59 @@
 }
 
 .ts-note__body {
+  flex-basis: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .ts-note__meta {
   color: var(--text-muted);
-  font-size: 11px;
-  white-space: nowrap;
+  font-size: 12px;
 }
 
 .ts-note__edited {
   flex-basis: 100%;
   font-style: italic;
-  white-space: normal;
 }
 
 .ts-note__actions {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 12px;
   margin-left: auto;
 }
 
-.ts .ts-note__action {
+.ts-note__action {
   padding: 0;
   border: 0;
   background: none;
   color: var(--brand-light);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
 }
 
-.ts .ts-note__action:hover {
+.ts-note__action:hover {
   color: var(--text);
 }
 
-.ts .ts-note__delete {
+.ts-note__delete {
   color: var(--danger);
 }
 
 .ts-note__frame > .ts-note-form {
   flex-basis: 100%;
-  padding-top: 2px;
-}
-
-.ts-note-form .ts-note__actions {
-  margin-left: 0;
-}
-
-.ts-note-add > summary {
-  display: inline-block;
-  padding: 3px 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.ts-note-add > summary:hover {
-  color: var(--brand-light);
-}
-
-.ts-note-add > summary::-webkit-details-marker {
-  display: none;
-}
-
-.ts-note-add > summary::before {
-  content: "+ ";
-}
-
-.ts-note-add[open] > summary {
-  color: var(--text-muted);
-}
-
-.ts-note-add > summary:focus-visible {
-  outline: 2px solid var(--accent-text);
-  outline-offset: 2px;
 }
 
 .ts-note-form {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding-bottom: 6px;
+  align-items: flex-end;
+  gap: 6px;
 }
 
 .ts-note-form .field {
@@ -765,6 +737,216 @@
 
 .ts-note-form textarea {
   resize: vertical;
+}
+
+.ts-note-form .ts-note__actions {
+  margin-left: 0;
+}
+
+// The « Ajustements » panel's list (timesheets/_adjustments_panel).
+.ts-adjustments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ts-adjustment {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ts-adjustment__hours {
+  flex: 0 0 64px;
+  padding: 2px 0;
+  border-radius: 4px;
+  background: var(--badge-planned-bg);
+  color: var(--badge-planned-fg);
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-adjustment__hours.is-negative {
+  background: var(--badge-moins24-bg);
+  color: var(--badge-moins24-fg);
+}
+
+.ts-adjustment__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.ts-adjustment__note {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.ts-adjustment__meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ts-adjustment__remove {
+  margin-top: 2px;
+}
+
+.ts-adjustment__remove > summary {
+  width: fit-content;
+  list-style: none;
+}
+
+.ts-adjustment__remove > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ts-adjustment__remove[open] > .ts-note-form {
+  margin-top: 6px;
+}
+
+// ---------------------------------------------------------------------
+// « Journal des modifications » (timesheets/_log), a feed: entries grouped
+// by the day they were made, each tinted by its kind (.ts-log--<tone>).
+// ---------------------------------------------------------------------
+.ts-log__title {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.ts-log__date {
+  margin: 12px 0 6px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ts-log__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ts-log__entry {
+  --tone: var(--border-strong);
+  --tone-bg: var(--surface);
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--tone);
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.ts-log--adjust { --tone: var(--badge-planned-fg); --tone-bg: var(--badge-planned-bg); }
+.ts-log--hours { --tone: var(--brand-light); --tone-bg: var(--badge-chargee-bg); }
+.ts-log--note { --tone: var(--badge-unconfirmed-fg); --tone-bg: var(--badge-unconfirmed-bg); }
+.ts-log--status { --tone: var(--text-muted); --tone-bg: var(--surface); }
+.ts-log--warning { --tone: var(--badge-warning-fg); --tone-bg: var(--badge-warning-bg); }
+
+.ts-log__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ts-log__tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--tone-bg);
+  color: var(--tone);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.ts-log__about,
+.ts-log__time,
+.ts-log__who {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ts-log__time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-log__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-log__before {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.ts-log__arrow,
+.ts-log__removed {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.ts-log__hours {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--badge-planned-bg);
+  color: var(--badge-planned-fg);
+}
+
+.ts-log__what .badge {
+  font-weight: 700;
+}
+
+// The why: italics, cut at three lines.
+.ts-log__why {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-style: italic;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.ts-log__why-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+@media (min-width: 600px) {
+  .timesheet-totals {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .timesheet-tile--total {
+    grid-column: auto;
+  }
 }
 
 @media (min-width: 768px) {
@@ -777,49 +959,14 @@
   .period-picker__form {
     flex: 0 1 300px;
   }
+}
 
+// Desktop: no box, the grid's header sticks under the nav.
+@media (min-width: 1024px) {
   .timesheet-totals {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
-  // From 768 px the total is a tile like the others, in the same rows.
-  .timesheet-tile--total {
-    grid-column: auto;
-    grid-row: span 4;
-    grid-template-columns: none;
-    grid-template-rows: subgrid;
-    background: var(--surface-2);
-  }
-
-  .timesheet-tile--total .timesheet-tile__head,
-  .timesheet-tile--total .timesheet-tile__weeks {
-    grid-row: span 2;
-    grid-template-columns: none;
-    grid-template-rows: subgrid;
-  }
-
-  .timesheet-totals--corrections .timesheet-tile--total {
-    grid-row: span 5;
-  }
-
-  .timesheet-totals--corrections .timesheet-tile--total .timesheet-tile__weeks {
-    grid-row: span 3;
-    grid-template-columns: none;
-  }
-
-  .timesheet-tile--total .timesheet-tile__weeks {
-    border-top: 1px solid var(--ts-rule);
-    border-left: 0;
-  }
-
-  .timesheet-tile--total .timesheet-tile__weeks > div + div {
-    border-top: 1px solid var(--ts-rule);
-    border-left: 0;
-  }
-}
-
-// Desktop: no box, the header sticks under the nav.
-@media (min-width: 1024px) {
   .timesheet-sheet {
     max-height: none;
     overflow: visible;
@@ -832,14 +979,41 @@
   .ts thead .ts__subhead th {
     top: calc(var(--ts-sticky-top) + 26px);
   }
+}
 
-  .ts-items {
-    position: static;
-    width: auto;
-    padding-left: 120px;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
-    column-gap: 18px;
+// The panel on the grid's right, sticky under the nav.
+@media (min-width: 1200px) {
+  .ts-layout {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .ts-layout__grid {
+    flex: 1 1 auto;
+  }
+
+  // Narrower columns, so the grid fits beside the panel from 1200 px.
+  .timesheet-page {
+    --ts-hours-width: 54px;
+  }
+
+  .ts {
+    min-width: 700px;
+  }
+
+  .ts__col-date {
+    width: 120px;
+  }
+
+  .ts__col-total {
+    width: 58px;
+  }
+
+  .ts-panel {
+    position: sticky;
+    top: calc(var(--ts-sticky-top) + 8px);
+    flex: 0 0 400px;
+    max-height: calc(100dvh - var(--ts-sticky-top) - 16px);
+    overflow: auto;
   }
 }

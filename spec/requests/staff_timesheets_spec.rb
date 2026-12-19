@@ -22,7 +22,7 @@ RSpec.describe "Feuilles de temps", type: :request do
   def rows
     page.css("tbody.timesheet-period__staff").to_h do |body|
       [ body.at_css(".timesheet-period__name a").text,
-        body.css("tr").map { |tr| tr.css("td:not(.timesheet-period__status)").map { |td| td.text.strip } } ]
+        body.css("tr").map { |tr| tr.css("td:not([rowspan])").map { |td| td.text.strip } } ]
     end
   end
 
@@ -155,7 +155,11 @@ RSpec.describe "Feuilles de temps", type: :request do
         expect(theirs.log_entries.sole).to have_attributes(author: manager, kind: "hours", before: "1.0", after: "2.0")
 
         get staff_timesheet_path(trainer, periode: "2027-01-03")
-        expect(page.at_css("#timesheet_log").text.squish).to include("Admin, mar. 05/01 : 1 → 2", manager.full_name)
+        entry = page.at_css("#timesheet_log .ts-log__entry")
+        expect(entry.at_css(".ts-log__tag").text).to eq("Heures")
+        expect(entry.at_css(".ts-log__about").text).to eq("mar. 05/01")
+        expect(entry.at_css(".ts-log__what").text.squish).to eq("Admin 1 h → 2 h")
+        expect(entry.at_css(".ts-log__who").text).to eq(manager.full_name)
       end
 
       it "goes back to their timesheet without Turbo" do
@@ -232,7 +236,8 @@ RSpec.describe "Feuilles de temps", type: :request do
 
       get timesheet_path
 
-      expect(page.at_css("#timesheet_log").text.strip).to be_empty
+      expect(page.css("#timesheet_log .ts-log__entry")).to be_empty
+      expect(page.at_css("#timesheet_log").text).to include("Aucune modification par une autre personne.")
     end
   end
 
@@ -295,7 +300,10 @@ RSpec.describe "Feuilles de temps", type: :request do
       get staff_timesheet_path(trainer, periode: "2026-12-20")
       expect(page.at_css(".timesheet-status .badge").text).to eq("Transmise")
       expect(page.css(".timesheet-status form")).to be_empty
-      expect(page.at_css("#timesheet_log").text.squish).to include("Statut : Vérifiée → Fermée", "Automatique")
+      statuses = page.css("#timesheet_log .ts-log--status")
+      expect(statuses.map { |entry| entry.at_css(".ts-log__what").text.squish })
+        .to eq([ "Fermée → Transmise", "Vérifiée → Fermée", "Fermée → Vérifiée", "Ouverte → Fermée" ])
+      expect(statuses.last.at_css(".ts-log__who").text).to eq("Automatique")
 
       post verify_timesheet_path(closed)
       expect(flash[:alert]).to eq("Non autorisé·e.")
@@ -432,6 +440,80 @@ RSpec.describe "Feuilles de temps", type: :request do
       get staff_timesheet_path(trainer)
 
       expect(page.css(".ts-hhmm")).to be_empty
+    end
+  end
+
+  # ENG-243: the period page as payroll reads it.
+  describe "the period page's weeks, ajustements, notes and footer" do
+    let(:colleague) { create(:user, first_name: "Anne", last_name: "Bergeron") }
+
+    before do
+      Timesheet.for(trainer, period).enter_hours(worked_on: Date.new(2027, 1, 4), column: :ceg, hours: "1,5")
+      create(:session, user: colleague, fliip_service: create(:fliip_service))
+        .update_columns(occurred_at: Time.zone.local(2027, 1, 12, 9, 0))
+      create(:timesheet_correction, timesheet: Timesheet.for(trainer, period), column: "ceg", hours: 1)
+      create_list(:timesheet_note, 2, timesheet: Timesheet.for(trainer, period))
+    end
+
+    def body_for(name)
+      page.css("tbody.timesheet-period__staff").find { |body| body.at_css(".timesheet-period__name a").text == name }
+    end
+
+    # A cell's text without its hh:mm line, which admins see.
+    def bare(cell)
+      cell.dup.tap { |copy| copy.css(".ts-hhmm").remove }.text.strip
+    end
+
+    shared_examples "the payroll view" do
+      it "marks week 1's ajustements with « ± », and gives the period and the note count across both weeks" do
+        get timesheets_path(periode: "2027-01-03")
+
+        julie = body_for("Julie Tremblay")
+        expect(julie.css("tr").first.css("td:not([rowspan])").map { |td| bare(td) })
+          .to eq([ "Sem. 1", "", "2,5± (dont +1 ajust.)", "", "", "", "", "2,5± (dont +1 ajust.)" ])
+        expect(julie.at_css(".timesheet-period__adj")["title"]).to eq("dont +1 ajust.")
+        expect(bare(julie.at_css(".timesheet-period__period"))).to eq("2,5")
+        expect(julie.at_css(".timesheet-period__notes").text.squish).to eq("✎ 2 notes")
+        expect(body_for("Anne Bergeron").at_css(".timesheet-period__notes").text.strip).to be_empty
+      end
+
+      it "adds everyone shown up in a two-row footer, with the period" do
+        get timesheets_path(periode: "2027-01-03")
+
+        footer = page.css("tfoot.timesheet-period__footer tr")
+        expect(footer.first.at_css("th").text).to eq("Total (#{page.css('tbody.timesheet-period__staff').size})")
+        expect(footer.map { |tr| bare(tr.at_css("td.timesheet-period__total")) }).to eq(%w[2,5 1])
+        expect(bare(footer.first.at_css(".timesheet-period__period"))).to eq("3,5")
+      end
+
+      it "underlines each pay category's column in its colour" do
+        get timesheets_path(periode: "2027-01-03")
+
+        expect(page.css("th.timesheet-period__category").map { |th| th.text.strip })
+          .to eq([ "Admin", "CEG", "Comptoir", "Ent. privé", "Semi-privé", "Serv. spéciaux", "Total", "Période" ])
+      end
+    end
+
+    context "as a manager, switches on" do
+      before do
+        switches_on
+        FeatureSwitch.turn_on!(:timesheet_corrections)
+        sign_in manager
+      end
+
+      it_behaves_like "the payroll view"
+    end
+
+    context "as an admin" do
+      before { sign_in create(:user, :admin) }
+
+      it_behaves_like "the payroll view"
+
+      it "has no bulk actions: « Transmettre » works on the whole period" do
+        get timesheets_path(periode: "2027-01-03")
+
+        expect(page.css("table.timesheet-period input[type=checkbox]")).to be_empty
+      end
     end
   end
 end

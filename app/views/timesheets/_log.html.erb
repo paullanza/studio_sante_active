@@ -1,18 +1,35 @@
-<%# The timesheet's log (TimesheetLogEntry): changes someone made to this
-    staff member's timesheet, newest first, each with who and when. Nothing
-    shows while it is empty. Entered hours and notes replace it by its id
-    after each change. Locals: timesheet. %>
-<% entries = timesheet.log_entries.newest_first.includes(:author) %>
-<section class="timesheet-log" id="timesheet_log" aria-label="Journal des modifications">
-  <% if entries.any? %>
-    <h2 class="timesheet-log__title">Journal des modifications</h2>
-    <ul class="timesheet-log__list">
-      <% entries.each do |entry| %>
-        <li class="timesheet-log__entry">
-          <span class="timesheet-log__change"><%= timesheet_log_change(entry) %></span>
-          <span class="timesheet-log__meta"><%= entry.author&.full_name || "Automatique" %> · <%= l(entry.created_at, format: "%d/%m/%Y %H:%M") %></span>
+<%# « Journal des modifications » (TimesheetLogEntry), in the panel while no
+    day is open (under the grid on a phone): the changes someone made to this
+    staff member's timesheet and every status change, newest first, grouped
+    by the day they were made (« Aujourd'hui », « Hier », then the date).
+    Each entry: a coloured tag for its kind, the day it is about and the
+    time; the change itself; why, on its own line, cut at three lines; who
+    made it, or « Automatique ». Hours, notes and ajustements replace it by
+    its id. Locals: timesheet. %>
+<% entries = timesheet.log_entries.newest_first.includes(:author).to_a %>
+<section class="ts-log" id="timesheet_log" aria-labelledby="timesheet_log_titre">
+  <h2 class="ts-log__title" id="timesheet_log_titre">Journal des modifications</h2>
+  <% if entries.empty? %>
+    <p class="ts-panel__empty text-muted text-small">Aucune modification par une autre personne.</p>
+  <% end %>
+  <% timesheet_log_days(entries).each do |heading, list| %>
+    <h3 class="ts-log__date"><%= heading %></h3>
+    <ol class="ts-log__list">
+      <% list.each do |entry| %>
+        <% label, tone = timesheet_log_tag(entry) %>
+        <% about = timesheet_log_about(entry) %>
+        <% why = timesheet_log_why(entry) %>
+        <li class="ts-log__entry ts-log--<%= tone %>">
+          <div class="ts-log__top">
+            <span class="ts-log__tag"><%= label %></span>
+            <% if about %><span class="ts-log__about"><%= about %></span><% end %>
+            <time class="ts-log__time" datetime="<%= entry.created_at.iso8601 %>"><%= l(entry.created_at, format: "%H:%M") %></time>
+          </div>
+          <div class="ts-log__what"><%= timesheet_log_what(entry) %></div>
+          <% if why.present? %><p class="ts-log__why"><%= why %></p><% end %>
+          <span class="ts-log__who"><%= timesheet_log_author(entry) %></span>
         </li>
       <% end %>
-    </ul>
+    </ol>
   <% end %>
 </section>

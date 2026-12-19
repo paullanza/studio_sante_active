@@ -1,0 +1,6 @@
+<%# A day panel's total and mix (« 3,5 h · Privé 2 · Semi 1 »). Entered
+    hours replace it by its id. Locals: day (Timesheet::Day). %>
+<% mix = timesheet_day_mix(day.hours) %>
+<p class="ts-panel__summary numeric" id="<%= timesheet_day_summary_id(day.date) %>">
+  <strong><%= timesheet_decimal_hours(day.hours.total) %> h</strong><%= " · #{mix}" if mix.present? %>
+</p>

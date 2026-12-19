@@ -419,7 +419,7 @@ class Timesheet < ApplicationRecord
   end
 
   # For pages that read only the hours (« Feuilles de temps »): skips loading
-  # the clients the days' detail names.
+  # the clients the days' detail names and the corrections' authors.
   def totals_only!
     @totals_only = true
     @days = nil
@@ -455,9 +455,10 @@ class Timesheet < ApplicationRecord
   # ---------------------------------------------------------------------
 
   # The corrections, oldest day worked first, with their authors (and
-  # this timesheet as theirs, for their policy).
+  # this timesheet as theirs, for their policy). Pages that read only the
+  # hours (#totals_only!) skip the authors.
   def corrections_list
-    @corrections_list ||= corrections.chronological.includes(:author).to_a
+    @corrections_list ||= (@totals_only ? corrections.chronological : corrections.chronological.includes(:author)).to_a
   end
 
   # The corrections added up by column (the sheet's « Corrections » row).

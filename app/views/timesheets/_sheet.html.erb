@@ -1,16 +1,16 @@
-<%# The 14 days in one sheet: a band per week, then its days. A day with
-    séances or consultations opens a compact row under it listing them
-    (disclosure_controller.js). On a phone the sheet scrolls sideways in its
-    own box with the header and date column fixed; from 1024 px the header
+<%# The 14 days in one grid: a band per week, then its days, each row opening
+    its day in the panel beside it (timesheets/_day, timesheet_panel_controller.js).
+    First, the « Ajustements » row (hours corrections), for those who see them,
+    which opens them in the panel too. On a phone the grid scrolls sideways in
+    its own box with the header and date column fixed; from 1024 px the header
     sticks under the nav. No subtotal rows: totals are in the top bar.
-    First, the « Ajustements » row (hours corrections), for those who see them.
-    Locals: timesheet, weeks, admin ({ category_to_define: }, admins only). %>
+    Locals: timesheet, weeks. %>
 <div class="timesheet-sheet">
   <table class="ts">
     <colgroup>
       <col class="ts__col-date">
       <% Timesheet::COLUMNS.size.times do %><col class="ts__col-hours"><% end %>
-      <col class="ts__col-total"><col class="ts__col-notes">
+      <col class="ts__col-total">
     </colgroup>
     <thead>
       <tr>
@@ -23,7 +23,6 @@
           <% end %>
         <% end %>
         <th rowspan="2" scope="col">Total</th>
-        <th rowspan="2" scope="col" class="ts__notes">Notes</th>
       </tr>
       <tr class="ts__subhead">
         <% TimesheetsHelper::TIMESHEET_GROUPS.each do |_group, columns| %>
@@ -40,13 +39,13 @@
     <% weeks.each do |week| %>
       <tbody>
         <tr class="ts__week">
-          <th scope="rowgroup" colspan="<%= Timesheet::COLUMNS.size + 3 %>">
+          <th scope="rowgroup" colspan="<%= Timesheet::COLUMNS.size + 2 %>">
             <span>Semaine <%= week.number %> <small>du <%= l(week.days.first.date) %> au <%= l(week.days.last.date) %></small></span>
           </th>
         </tr>
       </tbody>
       <% week.days.each do |day| %>
-        <%= render "timesheets/day", timesheet: timesheet, day: day, admin: admin %>
+        <%= render "timesheets/day", timesheet: timesheet, day: day %>
       <% end %>
     <% end %>
   </table>

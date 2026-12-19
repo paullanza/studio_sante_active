@@ -210,4 +210,58 @@ RSpec.describe "Notes de la feuille de temps", type: :request do
       expect(cell.at_css(".ts-note__action, form")).to be_nil
     end
   end
+
+  # ENG-243: notes live in the day's panel.
+  describe "in the day's panel" do
+    def streams
+      Nokogiri::HTML(response.body).css("turbo-stream").to_h { |stream| [ stream["target"], stream ] }
+    end
+
+    def template(target)
+      Nokogiri::HTML.fragment(streams.fetch(target).at_css("template").inner_html)
+    end
+
+    it "draws the day's notes, its ✎ mark in the grid and the journal again after adding one" do
+      add_note("Formation CEG")
+
+      expect(streams.keys).to eq(%w[notes-2027-01-05 ts-marks-2027-01-05 timesheet_log])
+      expect(template("notes-2027-01-05").css(".ts-note__body").map(&:text)).to eq([ "Formation CEG" ])
+      expect(template("ts-marks-2027-01-05").at_css(".ts__mark--note").text.squish).to eq("✎ 1 note")
+    end
+
+    it "draws the same after an edit and a delete, the mark gone once the day has no note" do
+      note = create(:timesheet_note, timesheet: timesheet, author: me, day: Date.new(2027, 1, 5), body: "Formation CEG")
+
+      patch timesheet_note_path(note), params: { timesheet_note: { body: "Formation CEG à 13 h" } }, headers: turbo
+      expect(streams.keys).to eq(%w[notes-2027-01-05 ts-marks-2027-01-05 timesheet_log])
+
+      delete timesheet_note_path(note), headers: turbo
+      expect(streams.keys).to eq(%w[notes-2027-01-05 ts-marks-2027-01-05 timesheet_log])
+      expect(template("ts-marks-2027-01-05").at_css(".ts__mark--note")).to be_nil
+    end
+
+    it "logs a manager's note on someone else's timesheet in the journal it draws" do
+      FeatureSwitch.turn_on!(:timesheet_transmission)
+      manager = create(:user, :manager, first_name: "Marc", last_name: "Bouchard")
+      sign_in manager
+
+      add_note("Remplacement")
+
+      entry = template("timesheet_log").at_css(".ts-log__entry")
+      expect(entry.at_css(".ts-log__tag").text).to eq("Note")
+      expect(entry.at_css(".ts-log__what").text).to eq("Note ajoutée")
+      expect(entry.at_css(".ts-log__why").text).to eq("Remplacement")
+      expect(entry.at_css(".ts-log__who").text).to eq("Marc Bouchard")
+    end
+
+    it "shows the ✎ mark and the notes in the day's panel on the timesheet" do
+      create_list(:timesheet_note, 2, timesheet: timesheet, author: me, day: Date.new(2027, 1, 5))
+
+      get timesheet_path
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("#ts-marks-2027-01-05 .ts__mark--note").text.squish).to eq("✎2 2 notes")
+      expect(page.css("section#jour-2027-01-05 #notes-2027-01-05 .ts-note").size).to eq(2)
+    end
+  end
 end

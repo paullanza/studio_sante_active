@@ -135,4 +135,16 @@ RSpec.describe "Entered hours on « Feuille de temps »", type: :request do
       expect(entered(sheet)).to eq([ [ "2027-01-05", "admin", 1.0 ] ])
     end
   end
+
+  # ENG-243: the day's panel shows its total and mix too.
+  it "draws the day's total and mix in its panel again" do
+    FeatureSwitch.turn_on!(:timesheet)
+    sign_in me
+    timesheet.enter_hours(worked_on: Date.new(2027, 1, 5), column: :ceg, hours: "1")
+
+    enter(timesheet, "2027-01-05", "1,5")
+
+    summary = Nokogiri::HTML(response.body).at_css("turbo-stream[target='ts-day-summary-2027-01-05'] template")
+    expect(Nokogiri::HTML.fragment(summary.inner_html).text.squish).to eq("2,5 h · Admin 1,5 · CEG 1")
+  end
 end

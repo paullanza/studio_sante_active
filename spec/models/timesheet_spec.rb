@@ -272,6 +272,11 @@ RSpec.describe Timesheet do
       expect(timesheet.corrections_list.map(&:worked_on)).to eq([ Date.new(2026, 12, 10), Date.new(2026, 12, 10), Date.new(2026, 12, 19) ])
     end
 
+    it "loads their authors, except for pages that read only the hours" do
+      expect(described_class.find(timesheet.id).corrections_list.map { |c| c.association(:author).loaded? }.uniq).to eq([ true ])
+      expect(described_class.find(timesheet.id).totals_only!.corrections_list.map { |c| c.association(:author).loaded? }.uniq).to eq([ false ])
+    end
+
     it "keeps them on top of the saved figures once Transmise" do
       timesheet.close!(now: timesheet.closes_at)
       timesheet.transmit!(by: create(:user, :admin))
