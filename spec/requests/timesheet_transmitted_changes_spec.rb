@@ -45,7 +45,7 @@ RSpec.describe "Changes to a Transmise timesheet", type: :request do
     it "saves the change, back on the timesheet, which stays Transmise" do
       change
 
-      expect(response).to redirect_to(staff_timesheet_path(owner, periode: period.to_param))
+      expect(response).to redirect_to(timesheet_path(personnel: owner, periode: period.to_param))
       expect(flash[:notice]).to eq("Modification enregistrée.")
       expect(admin_hours).to eq(1.5)
       expect(timesheet.reload).to be_transmise
@@ -70,7 +70,7 @@ RSpec.describe "Changes to a Transmise timesheet", type: :request do
     it "refuses it without Turbo too, with the reason in the flash" do
       change(reason: "")
 
-      expect(response).to redirect_to(staff_timesheet_path(owner, periode: period.to_param))
+      expect(response).to redirect_to(timesheet_path(personnel: owner, periode: period.to_param))
       expect(flash[:alert]).to include("Raison")
       expect(admin_hours).to eq(2.0)
     end
@@ -86,10 +86,10 @@ RSpec.describe "Changes to a Transmise timesheet", type: :request do
 
     it "shows the form on a Transmise timesheet only" do
       timesheet
-      get staff_timesheet_path(owner, periode: period.to_param)
+      get timesheet_path(personnel: owner, periode: period.to_param)
       expect(page.at_css("#timesheet_transmitted_change form")).to be_present
 
-      get staff_timesheet_path(owner, periode: "2027-01-03")
+      get timesheet_path(personnel: owner, periode: "2027-01-03")
       expect(page.at_css("#timesheet_transmitted_change")).to be_nil
     end
   end
@@ -103,7 +103,7 @@ RSpec.describe "Changes to a Transmise timesheet", type: :request do
 
       expect(flash[:alert]).to be_present
       expect(admin_hours).to eq(2.0)
-      get staff_timesheet_path(owner, periode: period.to_param)
+      get timesheet_path(personnel: owner, periode: period.to_param)
       expect(page.at_css("#timesheet_transmitted_change")).to be_nil
     end
   end

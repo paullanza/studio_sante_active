@@ -1,0 +1,6 @@
+<%# « Fermer » on a panel: back to the journal (the page without `?jour=`).
+    Locals: timesheet. %>
+<%= link_to timesheet_page_path(timesheet), class: "ts-panel__close", aria: { label: "Fermer" }, title: "Fermer",
+      data: { action: "timesheet-panel#close" } do %>
+  <%= icon_svg("M18 6L6 18M6 6l12 12", size: 18) %>
+<% end %>

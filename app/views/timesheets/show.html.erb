@@ -1,11 +1,13 @@
 <%# « Feuille de temps »: a staff member's timesheet for one pay period, the
-    signed-in one's or, from « Feuilles de temps », anyone's (with a link
-    back to the period page, and « ‹ Précédent » / « Suivant › » through
-    its list). Every total is in the top bar; under it
-    the 14 days in one sheet (its « Ajustements » row first), a labelled band
-    per week, then the log of
-    changes others made and status changes. The status sits under the
-    header, after any super admin's changes to it once Transmise. See docs/ui.md « Feuille de temps ». %>
+    signed-in one's or, with `?personnel=`, someone else's. Those who see
+    « Feuilles de temps » get, on every timesheet, their own included, a
+    link back to the period page, a staff menu and « ‹ Précédent » /
+    « Suivant › » through its list. The status sits under the header, after any super admin's
+    changes to it once Transmise. Every total is in the top bar; under it
+    the 14 days in a grid (its « Ajustements » row first), and beside it the
+    panel (timesheet_panel_controller.js): « Journal des modifications »
+    until a day or « Ajustements » is opened (`?jour=` opens one on load).
+    See docs/ui.md « Feuille de temps ». %>
 <% own = @timesheet.user_id == current_user.id %>
 <% content_for :nav_section, own ? "feuille_de_temps" : "plus" %>
 <% content_for :title, "Feuille de temps" %>
@@ -14,6 +16,7 @@
 <% period = @timesheet.period %>
 <% weeks = @timesheet.weeks %>
 <% admin = { category_to_define: policy(@timesheet).show_category_to_define? } %>
+<% show_corrections = policy(@timesheet).show_corrections? %>
 
 <div class="timesheet-page">
   <header class="timesheet-header">
@@ -25,8 +28,14 @@
       <h1 class="timesheet-header__name"><%= @timesheet.user.full_name %></h1>
     </div>
 
-    <%= render "timesheets/period_picker", period: period, periods: @periods,
-          path: ->(p) { own && !@neighbours[:shown] ? timesheet_path(periode: p&.to_param) : staff_timesheet_path(@timesheet.user_id, periode: p&.to_param) } %>
+    <div class="timesheet-header__pickers">
+      <% if @neighbours[:shown] %>
+        <%= render "timesheets/staff_picker", timesheet: @timesheet, neighbours: @neighbours, period: period %>
+      <% end %>
+      <%= render "timesheets/period_picker", period: period, periods: @periods,
+            path: ->(p) { p ? timesheet_page_path(@timesheet, p) : timesheet_path },
+            keep: { personnel: (@timesheet.user_id unless own) } %>
+    </div>
   </header>
 
   <%= render "timesheets/transmitted_changes", timesheet: @timesheet %>
@@ -43,7 +52,34 @@
     <%= render "timesheets/staff_pager", neighbours: @neighbours, period: period %>
   <% end %>
 
-  <%= render "timesheets/totals", timesheet: @timesheet, weeks: weeks %>
-  <%= render "timesheets/sheet", timesheet: @timesheet, weeks: weeks, admin: admin %>
-  <%= render "timesheets/log", timesheet: @timesheet %>
+  <%= render "timesheets/totals", timesheet: @timesheet %>
+
+  <div class="<%= class_names("ts-layout", "has-open-panel" => @open_panel) %>"
+       data-controller="timesheet-panel" data-timesheet-panel-open-value="<%= @open_panel %>">
+    <div class="ts-layout__grid">
+      <%= render "timesheets/sheet", timesheet: @timesheet, weeks: weeks %>
+    </div>
+
+    <aside class="ts-panel" aria-label="Détail de la feuille de temps">
+      <div class="ts-panel__journal" data-timesheet-panel-target="journal" <%= "hidden" if @open_panel %>>
+        <p class="ts-panel__hint text-muted text-small">Choisissez un jour pour voir ses séances et ses notes<%= ", ou « Ajustements »" if show_corrections %>.</p>
+        <%= render "timesheets/log", timesheet: @timesheet %>
+      </div>
+
+      <% if show_corrections %>
+        <section class="ts-panel__sheet" id="ajustements-panel" data-timesheet-panel-target="panel" data-key="ajustements"
+                 aria-labelledby="ajustements-titre" tabindex="-1" <%= "hidden" unless @open_panel == "ajustements" %>>
+          <header class="ts-panel__head">
+            <h2 class="ts-panel__title" id="ajustements-titre">Ajustements</h2>
+            <%= render "timesheets/panel_close", timesheet: @timesheet %>
+          </header>
+          <%= render "timesheets/adjustments_panel", timesheet: @timesheet %>
+        </section>
+      <% end %>
+
+      <% weeks.flat_map(&:days).each do |day| %>
+        <%= render "timesheets/day_panel", timesheet: @timesheet, day: day, admin: admin, open: @open_panel == day.date.iso8601 %>
+      <% end %>
+    </aside>
+  </div>
 </div>

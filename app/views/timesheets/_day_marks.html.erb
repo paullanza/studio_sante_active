@@ -1,0 +1,16 @@
+<%# A day's marks in its date cell: how many séances and consultations it
+    has, and ✎ when it has notes (with their number past one). Notes
+    replace it by its id. Locals: timesheet, day (Timesheet::Day). %>
+<% notes = timesheet.notes_on(day.date).size %>
+<span class="ts__marks" id="<%= timesheet_marks_id(day.date) %>">
+  <% if day.items? %>
+    <span class="ts__mark" title="<%= pluralize(day.items.size, "séance ou consultation", plural: "séances ou consultations") %>">
+      <%= day.items.size %><span class="visually-hidden"> <%= day.items.size > 1 ? "séances ou consultations" : "séance ou consultation" %></span>
+    </span>
+  <% end %>
+  <% if notes.positive? %>
+    <span class="ts__mark ts__mark--note" title="<%= pluralize(notes, "note") %>">
+      <span aria-hidden="true">✎</span><%= notes if notes > 1 %><span class="visually-hidden"> <%= pluralize(notes, "note") %></span>
+    </span>
+  <% end %>
+</span>

@@ -1,6 +1,7 @@
-# Day notes on « Feuille de temps » (TimesheetNote). Adding, editing and
-# deleting answer with a Turbo Stream that draws the day's Notes cell again,
-# so the sheet keeps its scroll; plain HTML requests go back to the
+# Day notes on « Feuille de temps » (TimesheetNote), in the day's panel.
+# Adding, editing and deleting answer with Turbo Streams that draw the day's
+# notes again, its ✎ mark in the grid and the journal, so the page keeps its
+# scroll and the panel stays open; plain HTML requests go back to the
 # timesheet's period. Changes to someone else's timesheet go in its log
 # (TimesheetNote#add, #revise, #remove). A note is edited in place in its own frame
 # (dom_id(note)): « Modifier » loads the form (edit), « Annuler » the note
@@ -69,9 +70,10 @@ class TimesheetNotesController < ApplicationController
     @timesheet = @note.timesheet
   end
 
-  # The day's Notes cell, from a fresh copy of the timesheet, and its log.
-  # `failed` is a new note that didn't save, shown back in the open form with
-  # its error. A day outside the period (a refused note) has no cell to draw.
+  # The day's notes in its panel, its marks in the grid (✎) and the journal,
+  # from a fresh copy of the timesheet. `failed` is a new note that didn't
+  # save, shown back in the form with its error. A day outside the period (a
+  # refused note) has nothing to draw.
   def notes_cell(day, failed: nil)
     return [] unless day && @timesheet.period.range.cover?(day)
 
@@ -79,6 +81,8 @@ class TimesheetNotesController < ApplicationController
     [
       turbo_stream.replace(helpers.timesheet_notes_cell_id(day),
                            partial: "timesheets/notes", locals: { timesheet: timesheet, date: day, failed: failed }),
+      turbo_stream.replace(helpers.timesheet_marks_id(day),
+                           partial: "timesheets/day_marks", locals: { timesheet: timesheet, day: timesheet.totals_only!.days.find { |d| d.date == day } }),
       turbo_stream.replace("timesheet_log", partial: "timesheets/log", locals: { timesheet: timesheet })
     ]
   end

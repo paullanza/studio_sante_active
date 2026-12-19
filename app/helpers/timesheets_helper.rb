@@ -112,37 +112,17 @@ module TimesheetsHelper
     "notes-#{date.iso8601}"
   end
 
-  # A timesheet's page for a period: « Feuille de temps » for one's own,
-  # the staff member's page under « Feuilles de temps » for someone else's.
-  def timesheet_page_path(timesheet, period = timesheet.period)
-    if timesheet.user_id == current_user&.id
-      timesheet_path(periode: period.to_param)
-    else
-      staff_timesheet_path(timesheet.user_id, periode: period.to_param)
-    end
+  # A timesheet's page for a period: « Feuille de temps », with
+  # `?personnel=` when it isn't the viewer's own. `jour` opens a panel on it
+  # (a day's date, or « ajustements »).
+  def timesheet_page_path(timesheet, period = timesheet.period, jour: nil)
+    timesheet_person_path(timesheet.user_id, period, jour: jour)
   end
 
-  # What a log entry (TimesheetLogEntry) changed, in one line:
-  # « Admin, lun. 21/12 : 1,5 → 2 », « Note ajoutée, lun. 21/12 : « … » ».
-  def timesheet_log_change(entry)
-    day = entry.day && "#{timesheet_weekday(entry.day)} #{timesheet_short_date(entry.day)}"
-    case entry.kind
-    when "hours" then timesheet_hours_change(entry)
-    when "note_added" then "Note ajoutée, #{day} : « #{entry.after} »"
-    when "note_edited" then "Note modifiée, #{day} : « #{entry.before} » → « #{entry.after} »"
-    when "note_deleted" then "Note supprimée, #{day} : « #{entry.before} »"
-    when "status" then "Statut : #{timesheet_status_label(entry.before)} → #{timesheet_status_label(entry.after)}"
-    when "transmitted_change"
-      "Modifiée après transmission, #{timesheet_hours_change(entry)} · Raison : « #{entry.reason} »"
-    when "correction_added" then "Ajustement ajouté : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
-    when "correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
-    when "automatic_correction_changed" then timesheet_automatic_correction_change(entry)
-    when "transmitted_correction_added"
-      "Modifiée après transmission, ajustement ajouté : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
-    when "transmitted_correction_removed"
-      "Modifiée après transmission, ajustement supprimé : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
-    else entry.kind
-    end
+  # The same for a staff member by user id, e.g. the pager's neighbours.
+  def timesheet_person_path(user_id, period, jour: nil)
+    personnel = user_id unless user_id == current_user&.id
+    timesheet_path({ periode: period&.to_param, personnel: personnel, jour: jour }.compact)
   end
 
   # What a super admin's change to a Transmise timesheet changed, for the
@@ -154,21 +134,6 @@ module TimesheetsHelper
     when "transmitted_correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)}"
     else timesheet_hours_change(entry)
     end
-  end
-
-  # An automatic correction made, changed or dropped, as its log line keeps
-  # it: « Ajustement automatique ajouté : Ent. privé, Présent +1 h pour le
-  # lun. 23/11/2026 · « note » », « … modifié : … +1 → +0,5 h … », « … retiré :
-  # … -0,5 h … ».
-  def timesheet_automatic_correction_change(entry)
-    before = entry.before.to_d
-    after = entry.after.to_d
-    word, hours = if before.zero? then [ "ajouté", timesheet_signed_hours(after) ]
-    elsif after.zero? then [ "retiré", timesheet_signed_hours(before) ]
-    else [ "modifié", "#{timesheet_signed_hours(before)} → #{timesheet_signed_hours(after)}" ]
-    end
-    column = TIMESHEET_COLUMN_LABELS.fetch(entry.column.to_s.to_sym, entry.column)
-    "Ajustement automatique #{word} : #{column} #{hours} h pour le #{timesheet_day_worked(entry.day)} · « #{entry.reason} »"
   end
 
   # « CEG, +1,5 pour le jeu. 10/12/2026 »: a correction as its log line
@@ -272,5 +237,196 @@ module TimesheetsHelper
   def timesheet_item_category(session, show_to_define:)
     category = session.fliip_service.service_definition&.pay_category
     TIMESHEET_ITEM_CATEGORIES[category] || (show_to_define ? "À définir" : TIMESHEET_ITEM_CATEGORIES.fetch("entrainement_prive"))
+  end
+
+  # ---------------------------------------------------------------------
+  # The top bar's cards (timesheets/_totals)
+  # ---------------------------------------------------------------------
+
+  # One card: a pay category (or the total), its period hours, its two
+  # weeks as payroll enters them, and the ajustements counted in week 1.
+  TotalCard = Data.define(:key, :label, :hours, :weeks, :corrections) do
+    def total? = key == :total
+    def empty? = hours.zero? && corrections.zero?
+  end
+
+  # Every pay category, then the total. The weeks come from
+  # Timesheet#payroll_weeks (week 1 includes the ajustements), so they add up
+  # to the period. `corrections` is 0 for those who don't see ajustements
+  # (TimesheetPolicy#show_corrections?).
+  def timesheet_total_cards(timesheet, show_corrections:)
+    weeks = timesheet.payroll_weeks
+    corrections = timesheet.corrections_hours
+    pickers = TIMESHEET_CATEGORY_LABELS.map { |key, label| [ key, label, ->(hours) { hours.by_category.fetch(key) } ] }
+    pickers << [ :total, "Total", ->(hours) { hours.total } ]
+    pickers.map do |key, label, pick|
+      TotalCard.new(key: key, label: label, hours: pick.call(timesheet.hours), weeks: weeks.map(&pick),
+                    corrections: show_corrections ? pick.call(corrections) : 0.0)
+    end
+  end
+
+  # « (dont +1,5 ajust.) »: the ajustements in a week 1 figure.
+  def timesheet_corrections_share(hours)
+    "(dont #{timesheet_signed_hours(hours)} ajust.)"
+  end
+
+  # One cell of « Feuilles de temps »: the hours (blank for 0), and when
+  # they include ajustements (week 1), a « ± » whose title says how much.
+  def timesheet_payroll_cell(hours, corrections = 0.0)
+    return "" if hours.zero? && corrections.zero?
+
+    mark = unless corrections.zero?
+      share = "dont #{timesheet_signed_hours(corrections)} ajust."
+      safe_join([ tag.span("±", class: "timesheet-period__adj", title: share, aria: { hidden: true }),
+                  tag.span(" (#{share})", class: "visually-hidden") ])
+    end
+    hhmm = tag.span(timesheet_hhmm(hours), class: "ts-hhmm") if timesheet_hhmm? && !hours.zero?
+    safe_join([ timesheet_decimal_hours(hours), mark, hhmm ].compact)
+  end
+
+  # ---------------------------------------------------------------------
+  # The day panel (timesheets/_day_panel)
+  # ---------------------------------------------------------------------
+
+  # A pay category in a day's mix, short.
+  TIMESHEET_MIX_LABELS = {
+    admin: "Admin",
+    ceg: "CEG",
+    comptoir: "Comptoir",
+    entrainement_prive: "Privé",
+    semi_prive: "Semi",
+    services_speciaux: "Spéciaux"
+  }.freeze
+
+  # « Privé 2 · Semi 1 »: a day's pay categories with hours, in order.
+  def timesheet_day_mix(hours)
+    hours.by_category.reject { |_key, value| value.zero? }
+         .map { |key, value| "#{TIMESHEET_MIX_LABELS.fetch(key)} #{timesheet_decimal_hours(value)}" }.join(" · ")
+  end
+
+  # « Mardi 5 janvier »: a day panel's title.
+  def timesheet_day_title(date)
+    l(date, format: "%A %-d %B").upcase_first
+  end
+
+  # Ids the Turbo Streams replace in a day's grid row and its panel: the
+  # date cell's marks (séances, ✎), and the panel's total and mix.
+  def timesheet_marks_id(date)
+    "ts-marks-#{date.iso8601}"
+  end
+
+  def timesheet_day_summary_id(date)
+    "ts-day-summary-#{date.iso8601}"
+  end
+
+  # ---------------------------------------------------------------------
+  # « Journal des modifications » (timesheets/_log), as a feed
+  # ---------------------------------------------------------------------
+
+  # Each kind's tag: its label and its tone (.ts-log--<tone>).
+  TIMESHEET_LOG_TAGS = {
+    "hours" => [ "Heures", "hours" ],
+    "note_added" => [ "Note", "note" ],
+    "note_edited" => [ "Note", "note" ],
+    "note_deleted" => [ "Note", "note" ],
+    "status" => [ "Statut", "status" ],
+    "correction_added" => [ "Ajustement", "adjust" ],
+    "correction_removed" => [ "Ajustement", "adjust" ],
+    "automatic_correction_changed" => [ "Ajustement auto.", "adjust" ]
+  }.merge(TimesheetLogEntry::TRANSMITTED_KINDS.index_with { [ "Après transmission", "warning" ] }).freeze
+
+  # The entries (newest first) grouped by the day the change was made:
+  # [[« Aujourd'hui », entries], [« Hier », entries], [« Lundi 4 janvier », entries]].
+  def timesheet_log_days(entries, today: Date.current)
+    entries.group_by { |entry| entry.created_at.in_time_zone.to_date }.map do |date, list|
+      heading = if date == today then "Aujourd'hui"
+      elsif date == today - 1 then "Hier"
+      else
+        l(date, format: date.year == today.year ? "%A %-d %B" : "%A %-d %B %Y").upcase_first
+      end
+      [ heading, list ]
+    end
+  end
+
+  def timesheet_log_tag(entry)
+    TIMESHEET_LOG_TAGS.fetch(entry.kind, [ "Modification", "status" ])
+  end
+
+  # The day an entry is about: « mar. 05/01 », « pour le jeu. 10/12/2026 »
+  # (an ajustement's day worked), or nil (a status change).
+  def timesheet_log_about(entry)
+    return unless entry.day
+    return "pour le #{timesheet_day_worked(entry.day)}" if entry.correction?
+
+    "#{timesheet_weekday(entry.day)} #{timesheet_short_date(entry.day)}"
+  end
+
+  # The change itself: « Admin 0 h → 2 h » (the old hours struck),
+  # « Ent. privé, Présent +1 h », « Note modifiée », or the status badges.
+  def timesheet_log_what(entry)
+    case entry.kind
+    when "hours", "transmitted_change"
+      safe_join([ tag.span(timesheet_log_column(entry), class: "ts-log__col"),
+                  tag.del("#{timesheet_decimal_hours(entry.before.to_d)} h", class: "ts-log__before"),
+                  tag.span("→", class: "ts-log__arrow", aria: { hidden: true }),
+                  tag.strong("#{timesheet_decimal_hours(entry.after.to_d)} h") ], " ")
+    when "note_added" then "Note ajoutée"
+    when "note_edited" then "Note modifiée"
+    when "note_deleted" then "Note supprimée"
+    when "status"
+      safe_join([ timesheet_status_tag(entry.before), tag.span("→", class: "ts-log__arrow", aria: { hidden: true }),
+                  timesheet_status_tag(entry.after) ], " ")
+    when "automatic_correction_changed" then timesheet_log_automatic_what(entry)
+    else
+      return entry.kind unless entry.correction?
+
+      removed = entry.kind.end_with?("removed")
+      hours = "#{timesheet_signed_hours(entry.after || entry.before)} h"
+      safe_join([ tag.span(timesheet_log_column(entry), class: "ts-log__col"),
+                  removed ? tag.del(hours, class: "ts-log__hours") : tag.span(hours, class: "ts-log__hours"),
+                  (tag.span("supprimé", class: "ts-log__removed") if removed) ].compact, " ")
+    end
+  end
+
+  # Why, on its own line: a reason after « Raison », an ajustement's note, a
+  # note's text (the old text struck when edited or deleted), or nil.
+  def timesheet_log_why(entry)
+    case entry.kind
+    when "note_added" then entry.after
+    when "note_edited" then safe_join([ tag.del(entry.before, class: "ts-log__before"), tag.br, entry.after ])
+    when "note_deleted" then tag.del(entry.before, class: "ts-log__before")
+    when *TimesheetLogEntry::TRANSMITTED_KINDS
+      safe_join([ tag.span("Raison", class: "ts-log__why-label"), " ", entry.reason ])
+    when "correction_added", "correction_removed", "automatic_correction_changed" then entry.reason.presence
+    end
+  end
+
+  # Who made it: their name, or « Automatique » (the app itself).
+  def timesheet_log_author(entry)
+    entry.author&.full_name || "Automatique"
+  end
+
+  private
+
+  # An automatic correction made (« +1 h »), changed (« +1 h → +0,5 h ») or
+  # dropped (« +1 h » struck, « retiré »), after its column.
+  def timesheet_log_automatic_what(entry)
+    before = entry.before.to_d
+    after = entry.after.to_d
+    change = if before.zero? then [ tag.span("#{timesheet_signed_hours(after)} h", class: "ts-log__hours") ]
+    elsif after.zero? then [ tag.del("#{timesheet_signed_hours(before)} h", class: "ts-log__hours"), tag.span("retiré", class: "ts-log__removed") ]
+    else
+      [ tag.del("#{timesheet_signed_hours(before)} h", class: "ts-log__before"), tag.span("→", class: "ts-log__arrow", aria: { hidden: true }),
+        tag.span("#{timesheet_signed_hours(after)} h", class: "ts-log__hours") ]
+    end
+    safe_join([ tag.span(timesheet_log_column(entry), class: "ts-log__col"), *change ], " ")
+  end
+
+  def timesheet_log_column(entry)
+    TIMESHEET_COLUMN_LABELS.fetch(entry.column.to_s.to_sym, entry.column.to_s)
+  end
+
+  def timesheet_status_tag(status)
+    tag.span(timesheet_status_label(status), class: [ "badge", TIMESHEET_STATUS_BADGES.fetch(status.to_s, "badge--neutral") ])
   end
 end

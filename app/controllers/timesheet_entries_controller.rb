@@ -4,14 +4,16 @@
 # the day and the value are checked by TimesheetEntry. A change to someone
 # else's timesheet goes in its log (Timesheet#enter_hours).
 #
-# Turbo Stream answers replace the cell, the day's total and the top bar of
-# totals; a refused value stays in its cell, marked, with the reason in the
-# flash. Without Turbo it redirects back to the timesheet.
+# Turbo Stream answers replace the cell, the day's total (in the grid and
+# in its panel), the top bar of totals and the journal; a refused value
+# stays in its cell, marked, with the reason in the flash. Without Turbo it
+# redirects back to the timesheet.
 class TimesheetEntriesController < ApplicationController
   before_action :authenticate_user!
 
   def update
-    @timesheet = Timesheet.find(params[:timesheet_id])
+    # Its answer draws hours only, never the days' clients.
+    @timesheet = Timesheet.find(params[:timesheet_id]).totals_only!
     authorize @timesheet, :enter_hours?
 
     attributes = entry_params
@@ -38,7 +40,8 @@ class TimesheetEntriesController < ApplicationController
         render turbo_stream: [
           cell_stream,
           turbo_stream.update(helpers.timesheet_day_total_id(@entry.worked_on), helpers.timesheet_hours(day.hours.total)),
-          turbo_stream.replace("timesheet_totals", partial: "timesheets/totals", locals: { timesheet: @timesheet, weeks: @timesheet.weeks }),
+          turbo_stream.replace(helpers.timesheet_day_summary_id(@entry.worked_on), partial: "timesheets/day_summary", locals: { day: day }),
+          turbo_stream.replace("timesheet_totals", partial: "timesheets/totals", locals: { timesheet: @timesheet }),
           turbo_stream.replace("timesheet_log", partial: "timesheets/log", locals: { timesheet: @timesheet }),
           turbo_stream.update("flash", "")
         ].compact

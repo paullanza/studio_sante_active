@@ -1,20 +1,36 @@
-// « Feuilles de temps » (timesheets/index): a row per staff member and week,
-// the name spanning both weeks. Scrolls sideways on a phone with the names
-// fixed on the left.
+// « Feuilles de temps » (timesheets/index): each staff member on two rows,
+// « Sem. 1 » over « Sem. 2 », a column per pay category (underlined in its
+// colour), the week's total, then the period and the note count spanning
+// both rows, and a two-row footer. Scrolls sideways on a phone with the
+// names fixed on the left.
 
 .timesheet-period {
-  min-width: 760px;
+  min-width: 900px;
   font-variant-numeric: tabular-nums;
 }
 
 .timesheet-period td,
 .timesheet-period th {
+  padding: 5px 8px;
   vertical-align: middle;
+  white-space: nowrap;
 }
 
 .timesheet-period .numeric {
   text-align: right;
 }
+
+.timesheet-period th.timesheet-period__category {
+  border-bottom: 3px solid var(--category-colour, var(--accent));
+  color: var(--text);
+}
+
+.timesheet-period__category--admin { --category-colour: var(--cat-admin); }
+.timesheet-period__category--ceg { --category-colour: var(--cat-ceg); }
+.timesheet-period__category--comptoir { --category-colour: var(--cat-comptoir); }
+.timesheet-period__category--entrainement_prive { --category-colour: var(--cat-entrainement-prive); }
+.timesheet-period__category--semi_prive { --category-colour: var(--cat-semi-prive); }
+.timesheet-period__category--services_speciaux { --category-colour: var(--cat-services-speciaux); }
 
 .timesheet-period__name {
   position: sticky;
@@ -25,8 +41,9 @@
   text-align: left;
 }
 
-.timesheet-period tbody .timesheet-period__name {
-  font-weight: 600;
+.timesheet-period__name a {
+  display: block;
+  font-weight: 700;
 }
 
 .timesheet-period__sub {
@@ -38,23 +55,64 @@
 
 .timesheet-period__week {
   color: var(--text-muted);
-  font-size: 13px;
-  white-space: nowrap;
+  font-size: 12px;
 }
 
 .timesheet-period__total {
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   font-weight: 700;
 }
 
-// Week 1's row has no rule under it, so each staff member reads as one block.
-.timesheet-period__staff tr:first-child td {
+.timesheet-period__period {
+  background: var(--surface-2);
+  font-weight: 700;
+  text-align: right;
+}
+
+.timesheet-period__notes {
+  width: 1%;
+}
+
+// « ± »: week 1 includes ajustements; its title says how much.
+.timesheet-period__adj {
+  margin-left: 2px;
+  color: var(--badge-planned-fg);
+  font-weight: 700;
+  cursor: help;
+}
+
+// Week 1's row has no rule under it, so each staff member reads as one
+// block; the cells spanning both rows keep theirs.
+.timesheet-period__staff tr:first-child > td,
+.timesheet-period__staff tr:first-child > th {
   border-bottom-color: transparent;
 }
 
-// The status spans both weeks, like the name, so it keeps the rule under them.
-.timesheet-period__staff tr:first-child td.timesheet-period__status {
+.timesheet-period__staff tr:first-child > [rowspan] {
   border-bottom-color: var(--border);
-  white-space: nowrap;
+}
+
+.timesheet-period tbody tr:hover {
+  background: none;
+}
+
+.timesheet-period__staff:hover > tr > * {
+  background: var(--surface);
+}
+
+.timesheet-period__staff:hover > tr > .timesheet-period__period,
+.timesheet-period__staff:hover > tr > .timesheet-period__total {
+  background: var(--surface-2);
+}
+
+// The footer: everyone shown, Sem. 1 over Sem. 2.
+.timesheet-period__footer td,
+.timesheet-period__footer th {
+  font-weight: 700;
+}
+
+.timesheet-period__footer tr:first-child > * {
+  border-top: 2px solid var(--border-strong);
 }
 
 @media (min-width: 768px) {
@@ -63,71 +121,10 @@
   }
 }
 
-.timesheet-period__staff:hover {
-  background: var(--surface);
-}
-
-.timesheet-period tbody tr:hover {
-  background: none;
-}
-
 // ---------------------------------------------------------------------
-// The timesheet's log (timesheets/_log), under the sheet on
-// timesheets/show: changes others made, newest first.
-// ---------------------------------------------------------------------
-.timesheet-log__title {
-  margin: 6px 0 8px;
-  font-size: 16px;
-}
-
-.timesheet-log__list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.timesheet-log__entry {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 12px;
-  border-top: 1px solid var(--border);
-  font-size: 14px;
-}
-
-.timesheet-log__entry:first-child {
-  border-top: 0;
-}
-
-.timesheet-log__change {
-  overflow-wrap: anywhere;
-}
-
-.timesheet-log__meta {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-@media (min-width: 768px) {
-  .timesheet-log__entry {
-    flex-direction: row;
-    justify-content: space-between;
-    gap: 16px;
-  }
-
-  .timesheet-log__meta {
-    flex-shrink: 0;
-  }
-}
-
-// ---------------------------------------------------------------------
-// « ‹ Précédent » / « Suivant › » (timesheets/_staff_pager) on a timesheet
-// opened from the period page: one row, the position between the buttons.
+// « ‹ Précédent » / « Suivant › » (timesheets/_staff_pager) on a timesheet:
+// one row, the position between the buttons. Each button names who it
+// opens on a second line, cut with « … » (in full in its title).
 // ---------------------------------------------------------------------
 .staff-pager {
   display: flex;
@@ -138,8 +135,45 @@
 
 .staff-pager__step {
   flex: 1;
-  max-width: 180px;
-  justify-content: center;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  max-width: 220px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  text-decoration: none;
+}
+
+.staff-pager__step--previous {
+  align-items: flex-start;
+}
+
+.staff-pager__step--next {
+  align-items: flex-end;
+}
+
+.staff-pager__label {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.staff-pager__name {
+  max-width: 100%;
+  overflow: hidden;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.staff-pager__step:hover .staff-pager__name {
+  color: var(--text);
 }
 
 .staff-pager__step.is-disabled {
@@ -148,5 +182,6 @@
 }
 
 .staff-pager__position {
+  flex: none;
   white-space: nowrap;
 }

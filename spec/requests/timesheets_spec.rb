@@ -116,7 +116,7 @@ RSpec.describe "Feuille de temps", type: :request do
 
       get timesheet_path
 
-      expect(day_detail("2027-01-05")).to include(service.fliip_user.full_name, "Consultation · Prospère")
+      expect(day_rows("2027-01-05").map { |row| row[1..2] }).to eq([ [ service.fliip_user.full_name, "Privé" ], [ "Prospère #{Consultation.last.last_name}".strip, "Consultation" ] ])
       expect(Nokogiri::HTML(response.body).css("[title='Non confirmée']")).to be_empty
     end
 
@@ -155,7 +155,7 @@ RSpec.describe "Feuille de temps", type: :request do
 
       get timesheet_path
 
-      expect(day_detail("2027-01-05")).to include("Privé · 1 h")
+      expect(day_rows("2027-01-05").first[2..3]).to eq([ "Privé", "1 h" ])
       expect(day_detail("2027-01-05")).not_to include("À définir")
     end
   end
@@ -183,7 +183,8 @@ RSpec.describe "Feuille de temps", type: :request do
       get timesheet_path
 
       expect(Nokogiri::HTML(response.body).css("#jour-2027-01-05 .ts-item").size).to eq(1)
-      expect(day_detail("2027-01-05")).to include(*group.sessions.map { |s| s.fliip_user.full_name }, "Semi-privé · 3 client·es · 1 h")
+      expect(day_detail("2027-01-05")).to include(*group.sessions.map { |s| s.fliip_user.full_name })
+      expect(day_rows("2027-01-05").first[2..3]).to eq([ "Semi-privé · 3 client·es", "1 h" ])
       expect(day_detail("2027-01-05")).not_to include("NC")
     end
   end
@@ -227,10 +228,110 @@ RSpec.describe "Feuille de temps", type: :request do
     Nokogiri::HTML(response.body).css("#jour-#{date} .ts-item").map(&:text).join(" ").squish
   end
 
+  # A day panel's séances and consultations: [[Heure, Client, Type, Durée, Résultat], …].
+  def day_rows(date)
+    Nokogiri::HTML(response.body).css("#jour-#{date} tr.ts-item").map { |row| row.css("td").map { |td| td.text.squish } }
+  end
+
   # { label => [period, week 1, week 2] } from the top bar.
   def tiles
     Nokogiri::HTML(response.body).css(".timesheet-tile").to_h do |tile|
-      [ tile.at_css(".timesheet-tile__label").text, [ tile.at_css(".timesheet-tile__value").text ] + tile.css(".timesheet-tile__weeks dd").map(&:text) ]
+      [ tile.at_css(".timesheet-tile__label").text,
+        [ tile.at_css(".timesheet-tile__value").text ] + tile.css(".timesheet-tile__weeks dd:not(.timesheet-tile__share)").map(&:text) ]
+    end
+  end
+
+  # ENG-243: the grid and its panel.
+  describe "the day panel" do
+    def page
+      Nokogiri::HTML(response.body)
+    end
+
+    def panel(date)
+      page.at_css("section.ts-panel__sheet#jour-#{date}")
+    end
+
+    shared_examples "a timesheet with day panels" do
+      it "has no Notes column, links each date to its panel and renders every panel closed, with the journal shown" do
+        get path
+
+        expect(page.css("table.ts thead th").map { |th| th.text.squish }).not_to include("Notes")
+        link = page.at_css("tbody.ts__day a.ts__open[aria-controls='jour-2027-01-05']")
+        expect(link["href"]).to include("jour=2027-01-05")
+        expect(page.css("section.ts-panel__sheet[data-key^='2027-']").size).to eq(14)
+        expect(page.css("section.ts-panel__sheet[data-key^='2027-']:not([hidden])")).to be_empty
+        expect(page.at_css(".ts-panel__journal")["hidden"]).to be_nil
+        expect(page.at_css(".ts-panel__journal #timesheet_log h2").text).to eq("Journal des modifications")
+      end
+
+      it "opens a day from `?jour=`, and ignores a day outside the period" do
+        get path, params: { jour: "2027-01-05" }
+
+        expect(panel("2027-01-05")["hidden"]).to be_nil
+        expect(panel("2027-01-05").at_css("h2").text).to eq("Mardi 5 janvier")
+        expect(page.at_css(".ts-panel__journal")["hidden"]).not_to be_nil
+        expect(page.at_css("[data-controller='timesheet-panel']")["data-timesheet-panel-open-value"]).to eq("2027-01-05")
+
+        get path, params: { jour: "2027-02-01" }
+        expect(page.at_css("[data-controller='timesheet-panel']")["data-timesheet-panel-open-value"]).to eq("")
+
+        get path, params: { jour: "n'importe quoi" }
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "as an employee on my own timesheet" do
+      before do
+        FeatureSwitch.turn_on!(:timesheet)
+        sign_in me
+      end
+
+      let(:path) { timesheet_path }
+
+      it_behaves_like "a timesheet with day panels"
+
+      it "marks a day's séances in its date cell and lists them in its panel, with its total and mix" do
+        service = create(:fliip_service)
+        create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
+        create(:consultation, user: me, occurred_at: Time.zone.local(2027, 1, 5, 10, 0), present: false)
+
+        get timesheet_path
+
+        expect(page.at_css("#ts-marks-2027-01-05 .ts__mark").text.squish).to eq("2 séances ou consultations")
+        expect(panel("2027-01-05").at_css("#ts-day-summary-2027-01-05").text.squish).to eq("2 h · Privé 2")
+        expect(day_rows("2027-01-05").map(&:first)).to eq(%w[09:00 10:00])
+        expect(day_rows("2027-01-05").last.last).to eq("Absent·e")
+        expect(panel("2027-01-06").text).to include("Aucune séance ni consultation.")
+      end
+
+      it "offers to add a note in each open day's panel" do
+        get timesheet_path
+
+        expect(panel("2027-01-05").at_css("#notes-2027-01-05 form[action='#{timesheet_notes_path}'] textarea")).to be_present
+      end
+
+      it "has no « Ajustements » panel while timesheet_corrections is off, even from `?jour=`" do
+        get timesheet_path(jour: "ajustements")
+
+        expect(page.at_css("#ajustements-panel")).to be_nil
+        expect(page.at_css("[data-controller='timesheet-panel']")["data-timesheet-panel-open-value"]).to eq("")
+      end
+    end
+
+    context "as an admin on someone's timesheet" do
+      before { sign_in create(:user, :admin) }
+
+      let(:path) { timesheet_path(personnel: me) }
+
+      it_behaves_like "a timesheet with day panels"
+
+      it "has the « Ajustements » row and panel, opened from `?jour=ajustements`" do
+        get timesheet_path(personnel: me, jour: "ajustements")
+
+        expect(page.at_css("tr.ts__adjust a.ts__open")["href"]).to eq(timesheet_path(personnel: me, periode: "2027-01-03", jour: "ajustements"))
+        expect(page.at_css("#ajustements-panel")["hidden"]).to be_nil
+        expect(page.css("#timesheet_correction_form select option").size).to eq(Timesheet::COLUMNS.size)
+      end
     end
   end
 end
