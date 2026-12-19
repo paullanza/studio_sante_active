@@ -622,4 +622,95 @@ RSpec.describe Timesheet do
       expect(timesheet.log_entries).to be_empty
     end
   end
+
+  # ADR 0004's one exception: a super admin changes a Transmise timesheet.
+  describe "#change_transmitted" do
+    let(:admin) { create(:user, :admin) }
+    let(:super_admin) { create(:user, :super_admin) }
+    let(:monday) { Date.new(2026, 12, 21) }
+
+    def transmitted
+      seance(prive, Time.zone.local(2026, 12, 21, 9, 0))
+      timesheet.enter_hours(worked_on: monday, column: :admin, hours: "2")
+      travel_to Time.zone.local(2027, 1, 4, 9, 0)
+      timesheet.close!
+      timesheet.transmit!(by: admin)
+      timesheet
+    end
+
+    def change(column, hours, reason: "Faute de frappe à la transmission", on: monday)
+      transmitted.change_transmitted(worked_on: on, column: column, hours: hours, reason: reason, by: super_admin)
+    end
+
+    it "changes entered hours, logged with who, why, before and after, and leaves it Transmise" do
+      result = change(:admin, "1,5")
+
+      fresh = described_class.find(timesheet.id)
+      expect(result).to be_persisted
+      expect(fresh.days.find { |d| d.date == monday }.hours[:admin]).to eq(1.5)
+      expect(fresh).to be_transmise
+      expect(fresh.transmitted_changes.map { |c| [ c.author, c.column, c.before, c.after, c.reason ] })
+        .to eq([ [ super_admin, "admin", "2.0", "1.5", "Faute de frappe à la transmission" ] ])
+    end
+
+    it "changes a saved computed figure, not the séances, and creates no other record" do
+      change(:prive_present, "0,75")
+
+      fresh = described_class.find(timesheet.id)
+      expect(fresh.days.find { |d| d.date == monday }.hours[:prive_present]).to eq(0.75)
+      expect(fresh.hours.total).to eq(2.75)
+      expect(Session.where(user: trainer).sum(:duration)).to eq(1.0)
+      expect(described_class.where(user: trainer).count).to eq(1)
+    end
+
+    it "fills an empty cell and empties one with 0" do
+      transmitted
+      timesheet.change_transmitted(worked_on: monday + 1, column: :semi_absent, hours: "1", reason: "Oubli", by: super_admin)
+      timesheet.change_transmitted(worked_on: monday, column: :admin, hours: "0", reason: "Pas travaillé", by: super_admin)
+
+      fresh = described_class.find(timesheet.id)
+      expect(fresh.days.find { |d| d.date == monday + 1 }.hours[:semi_absent]).to eq(1.0)
+      expect(fresh.hours[:admin]).to eq(0.0)
+      expect(fresh.entries).to be_empty
+      expect(fresh.transmitted_changes.map(&:after)).to eq(%w[0.0 1.0])
+    end
+
+    it "keeps each change as its own message, newest first" do
+      change(:admin, "3")
+      timesheet.change_transmitted(worked_on: monday, column: :admin, hours: "4", reason: "Encore", by: super_admin)
+
+      expect(timesheet.transmitted_changes.map { |c| [ c.before, c.after ] }).to eq([ %w[3.0 4.0], %w[2.0 3.0] ])
+    end
+
+    it "refuses a change without a reason, and changes nothing" do
+      result = change(:admin, "5", reason: "  ")
+
+      expect(result).not_to be_persisted
+      expect(result.errors[:reason]).to be_present
+      expect(described_class.find(timesheet.id).hours[:admin]).to eq(2.0)
+      expect(timesheet.transmitted_changes).to be_empty
+    end
+
+    it "refuses bad hours, a day outside the period, an unknown column and the value it already has" do
+      transmitted
+      attempt = ->(**args) { timesheet.change_transmitted(reason: "x", by: super_admin, **{ worked_on: monday, column: :admin, hours: "1" }.merge(args)) }
+
+      expect(attempt.call(hours: "-1").errors[:after]).to be_present
+      expect(attempt.call(hours: "1,333").errors[:after]).to be_present
+      expect(attempt.call(hours: "25").errors[:after]).to be_present
+      expect(attempt.call(worked_on: Date.new(2027, 1, 3)).errors[:day]).to be_present
+      expect(attempt.call(column: :total).errors[:column]).to be_present
+      expect(attempt.call(hours: "2").errors[:after]).to eq([ "est déjà la valeur enregistrée" ])
+      expect(timesheet.transmitted_changes).to be_empty
+    end
+
+    it "refuses a timesheet that isn't Transmise" do
+      timesheet.enter_hours(worked_on: monday, column: :admin, hours: "2")
+
+      result = timesheet.change_transmitted(worked_on: monday, column: :admin, hours: "1", reason: "x", by: super_admin)
+
+      expect(result.errors[:base]).to be_present
+      expect(described_class.find(timesheet.id).hours[:admin]).to eq(2.0)
+    end
+  end
 end

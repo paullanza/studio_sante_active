@@ -120,6 +120,8 @@
 
 # Sample data for the dev accounts. Render runs this file on every deploy, so
 # anything that isn't for production stays behind this guard.
+# f@f.f, a super admin dev account.
+load Rails.root.join("db/seeds/super_admin.rb") if Rails.env.development?
 load Rails.root.join("db/seeds/development.rb") if Rails.env.development?
 load Rails.root.join("db/seeds/personnel.rb") if Rails.env.development?
 load Rails.root.join("db/seeds/allocations.rb") if Rails.env.development?

@@ -1,0 +1,27 @@
+<%# « Modifier la feuille transmise » (TimesheetPolicy#change_transmitted?,
+    super admins only): a <details> holding the form for one change, one day
+    in one column (entered hours or a saved computed figure), its new hours
+    and the required reason. TimesheetTransmittedChangesController redirects
+    back once saved, or draws this again, open, with the errors.
+    Locals: timesheet, change (a refused TimesheetLogEntry, or nil). %>
+<% change ||= TimesheetLogEntry.new(timesheet: timesheet, kind: "transmitted_change", day: timesheet.starts_on) %>
+<details class="timesheet-change-form" id="timesheet_transmitted_change" <%= "open" if change.errors.any? %>>
+  <summary class="btn btn--secondary btn--small">Modifier la feuille transmise</summary>
+  <%= form_with model: change, url: timesheet_transmitted_changes_path(timesheet), method: :post,
+        builder: StudioFormBuilder, class: "form timesheet-change-form__form" do |f| %>
+    <p class="text-muted text-small">
+      Réservé aux erreurs dans les heures transmises. La feuille reste transmise, aucune correction n'est créée,
+      et la modification s'affiche en haut de la feuille, pour tous ceux qui la voient.
+    </p>
+    <%= f.base_errors %>
+    <div class="form-grid">
+      <%= f.select_field :day, timesheet_change_day_choices(timesheet), label: "Jour" %>
+      <%= f.select_field :column, timesheet_change_column_choices, label: "Colonne" %>
+      <%= f.field :after, label: "Nouvelles heures", inputmode: "decimal", autocomplete: "off", required: true,
+            value: change.errors.any? ? change.after.to_s.tr(".", ",") : "", hint: "Ex. 1,25 ; 0 vide la case" %>
+      <%= f.field :reason, label: "Raison", as: :textarea, rows: 2, required: true,
+            maxlength: TimesheetLogEntry::REASON_MAX_LENGTH, field_class: "form-grid__wide" %>
+    </div>
+    <div class="form-actions"><%= f.submit "Enregistrer la modification", variant: :secondary %></div>
+  <% end %>
+</details>

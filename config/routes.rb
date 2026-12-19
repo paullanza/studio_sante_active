@@ -197,6 +197,9 @@ Rails.application.routes.draw do
   get "feuilles-de-temps/telecharger/periode", to: "timesheet_exports#period", as: :period_timesheets_csv
   # One day's entered hours in one column, saved in place (TimesheetEntriesController).
   patch "feuilles-de-temps/:timesheet_id/heures", to: "timesheet_entries#update", as: :timesheet_entries
+  # A super admin's change to a Transmise timesheet (TimesheetTransmittedChangesController).
+  post "feuilles-de-temps/:timesheet_id/modification-transmise", to: "timesheet_transmitted_changes#create",
+                                                                 as: :timesheet_transmitted_changes
   # Day notes on a timesheet (TimesheetNotePolicy).
   resources :timesheet_notes, only: %i[show create edit update destroy], path: "feuille-de-temps/notes"
 

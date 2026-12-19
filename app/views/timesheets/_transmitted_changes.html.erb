@@ -1,0 +1,20 @@
+<%# A super admin's changes to this Transmise timesheet (ADR 0004,
+    Timesheet#change_transmitted), newest first, at the top of the page for
+    everyone who sees it, its owner included: one alert each, saying who,
+    when, what changed (before → after) and why. Nothing while there are
+    none. Locals: timesheet. %>
+<% changes = timesheet.transmitted_changes.to_a %>
+<% if changes.any? %>
+  <section class="timesheet-changes" aria-label="Modifications après transmission">
+    <% changes.each do |change| %>
+      <div class="alert alert--warning timesheet-change" role="note">
+        <%= icon_svg(LayoutHelper::WARNING_ICON, size: 22) %>
+        <div class="timesheet-change__body">
+          <strong>Modifiée après transmission par <%= change.author&.full_name %>, le <%= l(change.created_at, format: "%d/%m/%Y à %H:%M") %></strong>
+          <span class="timesheet-change__what"><%= timesheet_hours_change(change) %></span>
+          <span class="timesheet-change__why">Raison : « <%= change.reason %> »</span>
+        </div>
+      </div>
+    <% end %>
+  </section>
+<% end %>

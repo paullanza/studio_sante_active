@@ -27,6 +27,7 @@
 # Transmise is final. At Transmise the computed hours are saved
 # (TimesheetSavedFigure, ADR 0004) and shown from then on. TimesheetStatusJob
 # runs the automatic ones every hour (Timesheet.close_due!, .transmit_due!).
+# The one exception is a super admin's change (#change_transmitted).
 class Timesheet < ApplicationRecord
   belongs_to :user
   has_many :entries, class_name: "TimesheetEntry", dependent: :delete_all
@@ -467,7 +468,72 @@ class Timesheet < ApplicationRecord
     retry # the same cell saved twice at once: update the row that won
   end
 
+  # ---------------------------------------------------------------------
+  # A super admin's change to a Transmise timesheet
+  # ---------------------------------------------------------------------
+
+  # The one exception to « a Transmise timesheet never changes » (ADR 0004):
+  # when the transmitted figures themselves were wrong, a super admin sets one
+  # day's hours in one column, entered hours or a saved computed figure
+  # (TimesheetSavedFigure), with a reason. The status stays Transmise and no
+  # hours correction is made. Each change is logged (TimesheetLogEntry, kind
+  # « transmitted_change ») and shown at the top of the timesheet.
+  # Who may is TimesheetPolicy#change_transmitted?.
+  #
+  # Returns the log entry: saved, or with its errors when refused (no reason,
+  # bad hours, a day outside the period, the value it already has, or a
+  # timesheet that isn't Transmise).
+  def change_transmitted(worked_on:, column:, hours:, reason:, by:)
+    typed = hours.to_s.strip.tr(",", ".").presence || "0"
+    change = TimesheetLogEntry.new(timesheet: self, author: by, kind: "transmitted_change", day: worked_on,
+                                   column: column.to_s, after: typed, reason: reason)
+    change.validate
+    hours_error = TimesheetEntry.hours_error(typed)
+    change.errors.add(:after, hours_error) if hours_error
+    return change if change.errors.any?
+
+    after = BigDecimal(typed)
+    with_lock do
+      next change.errors.add(:base, "Seule une feuille de temps transmise se modifie ainsi.") unless transmise?
+
+      before = transmitted_value(worked_on, change.column)
+      next change.errors.add(:after, "est déjà la valeur enregistrée") if before == after
+
+      write_transmitted_value!(worked_on, change.column, after)
+      change.before = before.to_s("F")
+      change.after = after.to_s("F")
+      change.save!
+    end
+    @days = nil
+    change
+  end
+
+  # The timesheet's super admin changes (TimesheetLogEntry), newest first.
+  def transmitted_changes
+    log_entries.transmitted_changes.newest_first.includes(:author)
+  end
+
   private
+
+  # One day's hours in one column as the Transmise timesheet shows them.
+  def transmitted_value(date, column)
+    record = transmitted_record(date, column)
+    record.persisted? ? record.hours.to_d : BigDecimal(0)
+  end
+
+  def write_transmitted_value!(date, column, hours)
+    record = transmitted_record(date, column)
+    if hours.zero?
+      record.destroy! if record.persisted?
+    else
+      record.update!(hours: hours)
+    end
+  end
+
+  def transmitted_record(date, column)
+    model = ENTERED_COLUMNS.include?(column.to_sym) ? TimesheetEntry : TimesheetSavedFigure
+    model.find_or_initialize_by(timesheet_id: id, worked_on: date, column: column.to_s)
+  end
 
   # The period's days with their computed hours from the séances and
   # consultations as they are now, whatever the status.
