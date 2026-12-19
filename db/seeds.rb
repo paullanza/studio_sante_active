@@ -142,6 +142,6 @@ load Rails.root.join("db/seeds/ninety_minutes.rb") if Rails.env.development?
 # Timesheet statuses by the age of the period: the current one Ouverte, the one
 # before Fermée, then Vérifiée, older ones Transmise, and a super admin change.
 load Rails.root.join("db/seeds/timesheet_statuses.rb") if Rails.env.development?
-# Hours corrections on c@c.c's « Feuille de temps », one by c@c.c and one by
-# a@a.a on a computed column (logged).
+# Hours corrections (« Ajustements ») on c@c.c's timesheets: the current one
+# (by c@c.c and a@a.a), a Vérifiée one (a@a.a) and a Transmise one (f@f.f).
 load Rails.root.join("db/seeds/timesheet_corrections.rb") if Rails.env.development?
