@@ -1,0 +1,66 @@
+<%# PROTOTYPE (ENG-243): the « Journal des modifications » as a feed, newest
+    first, grouped by the day the change was made. Each entry: a tag for its
+    kind, the change itself (before → after, or the signed hours), the day it
+    is about, the why (note or reason) on its own line, then who and when.
+    Locals: timesheet. %>
+<% entries = timesheet.log_entries.newest_first.includes(:author).to_a %>
+<% column = ->(c) { TimesheetsHelper::TIMESHEET_COLUMN_LABELS.fetch(c.to_s.to_sym, c.to_s) } %>
+<% day = ->(d) { d && "#{timesheet_weekday(d)} #{timesheet_short_date(d)}" } %>
+<% status_badge = ->(s) { tag.span(timesheet_status_label(s), class: [ "badge", TimesheetsHelper::TIMESHEET_STATUS_BADGES.fetch(s.to_s, "badge--neutral") ]) } %>
+<% change = ->(before, after) { safe_join([ tag.span(before, class: "proto-log__before"), tag.span("→", class: "proto-log__arrow"), tag.strong(after) ]) } %>
+<section class="proto-log" aria-label="Journal des modifications">
+  <h2 class="proto-log__title">Journal des modifications</h2>
+  <% if entries.none? %>
+    <p class="text-muted text-small">Aucune modification par une autre personne.</p>
+  <% end %>
+  <% entries.group_by { |e| e.created_at.to_date }.each do |date, list| %>
+    <h3 class="proto-log__date"><%= date == Date.current ? "Aujourd'hui" : (date == Date.yesterday ? "Hier" : l(date, format: "%A %-d %B").upcase_first) %></h3>
+    <ol class="proto-log__list">
+      <% list.each do |e| %>
+        <%
+          transmitted = TimesheetLogEntry::TRANSMITTED_KINDS.include?(e.kind)
+          tag_label, tone, what, about, why, why_kind = case e.kind
+          when "hours", "transmitted_change"
+            [ transmitted ? "Après transmission" : "Heures", transmitted ? "warning" : "hours",
+              safe_join([ tag.span(column.call(e.column), class: "proto-log__col"), change.call("#{timesheet_decimal_hours(e.before.to_d)} h", "#{timesheet_decimal_hours(e.after.to_d)} h") ], " "),
+              day.call(e.day), e.reason, :reason ]
+          when "note_added"
+            [ "Note", "note", "Note ajoutée", day.call(e.day), e.after, :quote ]
+          when "note_edited"
+            [ "Note", "note", "Note modifiée", day.call(e.day), e.after, :edited ]
+          when "note_deleted"
+            [ "Note", "note", "Note supprimée", day.call(e.day), e.before, :deleted ]
+          when "status"
+            [ "Statut", "status", safe_join([ status_badge.call(e.before), tag.span("→", class: "proto-log__arrow"), status_badge.call(e.after) ], " "), nil, nil, nil ]
+          else
+            removed = e.kind.end_with?("removed")
+            hours = e.after || e.before
+            [ transmitted ? "Après transmission" : "Ajustement", transmitted ? "warning" : "adjust",
+              safe_join([ tag.span(column.call(e.column), class: "proto-log__col"),
+                          tag.span("#{timesheet_signed_hours(hours)} h", class: class_names("proto-log__hours", "is-removed" => removed)),
+                          (tag.span("supprimé", class: "text-muted text-small") if removed) ].compact, " "),
+              "pour le #{timesheet_day_worked(e.day)}", e.reason, transmitted ? :reason : :quote ]
+          end
+        %>
+        <li class="proto-log__entry proto-log--<%= tone %>">
+          <div class="proto-log__top">
+            <span class="proto-log__tag"><%= tag_label %></span>
+            <% if about %><span class="proto-log__about"><%= about %></span><% end %>
+            <time class="proto-log__time"><%= l(e.created_at, format: "%H:%M") %></time>
+          </div>
+          <div class="proto-log__what"><%= what %></div>
+          <% if why.present? %>
+            <% if why_kind == :edited %>
+              <p class="proto-log__why"><span class="proto-log__before"><%= e.before %></span><br><%= why %></p>
+            <% elsif why_kind == :deleted %>
+              <p class="proto-log__why proto-log__before"><%= why %></p>
+            <% else %>
+              <p class="proto-log__why"><% if why_kind == :reason %><span class="proto-log__whylabel">Raison</span> <% end %><%= why %></p>
+            <% end %>
+          <% end %>
+          <span class="proto-log__who"><%= e.author&.full_name || "Automatique" %></span>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+</section>

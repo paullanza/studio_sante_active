@@ -498,3 +498,53 @@
 .proto-id tfoot > tr:first-child > * { border-top: 2px solid var(--border-strong); }
 .proto-id tfoot > tr > * { font-weight: 700; }
 .proto-id__adj { margin-left: 2px; color: var(--badge-planned-fg); font-weight: 700; cursor: help; }
+
+// ---- Journal feed (A's panel) ----------------------------------------
+.proto-a__hint { margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.proto-log__title { margin: 0 0 4px; font-size: 16px; }
+.proto-log__date { margin: 12px 0 6px; color: var(--text-muted); font-family: var(--font-body); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.proto-log__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.proto-log__entry {
+  --tone: var(--border-strong);
+  --tone-bg: var(--surface-2);
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--tone);
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.proto-log--adjust { --tone: var(--badge-planned-fg); --tone-bg: var(--badge-planned-bg); }
+.proto-log--hours { --tone: var(--brand-light); --tone-bg: var(--badge-chargee-bg); }
+.proto-log--note { --tone: var(--badge-unconfirmed-fg); --tone-bg: var(--badge-unconfirmed-bg); }
+.proto-log--status { --tone: var(--text-muted); --tone-bg: var(--surface); }
+.proto-log--warning { --tone: var(--badge-warning-fg); --tone-bg: var(--badge-warning-bg); }
+
+.proto-log__top { display: flex; align-items: center; gap: 8px; }
+.proto-log__tag { padding: 1px 6px; border-radius: 4px; background: var(--tone-bg); color: var(--tone); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.proto-log__about { color: var(--text-muted); font-size: 12px; }
+.proto-log__time { margin-left: auto; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.proto-log__what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.proto-log__col { font-weight: 700; }
+.proto-log__hours { padding: 0 6px; border-radius: 4px; background: var(--badge-planned-bg); color: var(--badge-planned-fg); font-weight: 700; }
+.proto-log__hours.is-removed { text-decoration: line-through; }
+.proto-log__before { color: var(--text-muted); text-decoration: line-through; }
+.proto-log__arrow { color: var(--text-muted); }
+
+.proto-log__why {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  font-style: italic;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.proto-log__whylabel { color: var(--text-muted); font-style: normal; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.proto-log__who { color: var(--text-muted); font-size: 12px; }

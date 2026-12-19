@@ -84,9 +84,8 @@
 
     <aside class="proto-a__panel" aria-label="Détail">
       <div class="proto-a__empty" data-prototype-panel-target="empty">
-        <p class="eyebrow">Détail du jour</p>
-        <p class="text-muted text-small">Cliquez sur un jour pour voir ses séances et ses notes, ou sur « Ajustements ».</p>
-        <%= render "timesheets/log", timesheet: timesheet %>
+        <p class="proto-a__hint text-muted text-small">Cliquez sur un jour pour voir ses séances et ses notes, ou sur « Ajustements ».</p>
+        <%= render "timesheets/prototype/log_feed", timesheet: timesheet %>
       </div>
       <section class="proto-a__sheet" data-prototype-panel-target="panel" data-key="corrections" hidden>
         <header class="proto-a__sheet-head">
