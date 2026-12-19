@@ -51,6 +51,12 @@
   border-bottom-color: transparent;
 }
 
+// The status spans both weeks, like the name, so it keeps the rule under them.
+.timesheet-period__staff tr:first-child td.timesheet-period__status {
+  border-bottom-color: var(--border);
+  white-space: nowrap;
+}
+
 @media (min-width: 768px) {
   .timesheet-period__name {
     min-width: 160px;

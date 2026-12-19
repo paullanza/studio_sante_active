@@ -21,7 +21,8 @@ RSpec.describe "Feuilles de temps", type: :request do
   # { name => [[week, Admin, CEG, Comptoir, Ent. privé, Semi-privé, Serv. spéciaux, Total], …] }
   def rows
     page.css("tbody.timesheet-period__staff").to_h do |body|
-      [ body.at_css(".timesheet-period__name a").text, body.css("tr").map { |tr| tr.css("td").map { |td| td.text.strip } } ]
+      [ body.at_css(".timesheet-period__name a").text,
+        body.css("tr").map { |tr| tr.css("td:not(.timesheet-period__status)").map { |td| td.text.strip } } ]
     end
   end
 
@@ -48,7 +49,7 @@ RSpec.describe "Feuilles de temps", type: :request do
         create(:consultation, user: trainer, occurred_at: Time.zone.local(2027, 1, 12, 10, 0))
         Timesheet.for(trainer, period).enter_hours(worked_on: Date.new(2027, 1, 4), column: :ceg, hours: "1,5")
 
-        get timesheets_path
+        get timesheets_path(periode: "2027-01-03")
 
         expect(response).to have_http_status(:ok)
         expect(rows["Julie Tremblay"]).to eq([
@@ -235,6 +236,134 @@ RSpec.describe "Feuilles de temps", type: :request do
     end
   end
 
+  # ENG-83: statuses on both pages, and the admin's « Vérifier »,
+  # « Rouvrir » and « Transmettre ».
+  describe "statuses" do
+    let(:first_period) { PayPeriod.new(Date.new(2026, 12, 20)) }
+    let(:admin) { create(:user, :admin) }
+    let(:closed) do
+      Timesheet.for(trainer, first_period).tap { |t| t.close!(now: Time.zone.local(2027, 1, 4, 0, 0)) }
+    end
+
+    # Staff since before the first period, so its page lists them.
+    before { [ trainer, admin ].each { |user| user.update_columns(created_at: Time.zone.local(2026, 12, 1)) } }
+
+    def status_of(name)
+      page.css("tbody.timesheet-period__staff").find { |body| body.at_css(".timesheet-period__name a").text == name }
+          &.at_css(".timesheet-period__status")&.text&.strip
+    end
+
+    it "opens the period page on the oldest period not yet Transmise, with each status" do
+      closed
+      sign_in admin
+
+      get timesheets_path
+
+      expect(page.at_css("select#periode option[selected]")["value"]).to eq("2026-12-20")
+      expect(status_of("Julie Tremblay")).to eq("Fermée")
+      expect(status_of(admin.full_name)).to eq("Ouverte")
+    end
+
+    it "opens the period page on the current period once every timesheet of the first is Transmise" do
+      closed.transmit!(by: admin)
+      sign_in admin
+
+      get timesheets_path
+
+      expect(page.at_css("select#periode option[selected]")["value"]).to eq("2027-01-03")
+    end
+
+    it "lets an admin verify, reopen and transmit, each logged, then changes nothing more" do
+      sign_in admin
+
+      get staff_timesheet_path(trainer, periode: "2026-12-20")
+      closed
+      get staff_timesheet_path(trainer, periode: "2026-12-20")
+      expect(page.css(".timesheet-status form").map { |f| f["action"] }).to eq([ verify_timesheet_path(closed), transmit_timesheet_path(closed) ])
+
+      post verify_timesheet_path(closed)
+      expect(response).to redirect_to(staff_timesheet_path(trainer, periode: "2026-12-20"))
+      expect(closed.reload.status).to eq("verifiee")
+
+      post reopen_timesheet_path(closed)
+      expect(closed.reload.status).to eq("fermee")
+
+      post transmit_timesheet_path(closed)
+      expect(closed.reload.status).to eq("transmise")
+      expect(closed.log_entries.where(kind: "status").pluck(:after)).to eq(%w[fermee verifiee fermee transmise])
+
+      get staff_timesheet_path(trainer, periode: "2026-12-20")
+      expect(page.at_css(".timesheet-status .badge").text).to eq("Transmise")
+      expect(page.css(".timesheet-status form")).to be_empty
+      expect(page.at_css("#timesheet_log").text.squish).to include("Statut : Vérifiée → Fermée", "Automatique")
+
+      post verify_timesheet_path(closed)
+      expect(flash[:alert]).to eq("Non autorisé·e.")
+      expect(closed.reload.status).to eq("transmise")
+    end
+
+    it "refuses an admin's change of entered hours once Transmise" do
+      closed.transmit!(by: admin)
+      sign_in admin
+
+      enter(closed, "2026-12-21", "2")
+
+      expect(flash[:alert]).to eq("Non autorisé·e.")
+      expect(closed.entries).to be_empty
+    end
+
+    it "transmits every Vérifiée timesheet of the period from the period page" do
+      closed.verify!(by: admin)
+      other = Timesheet.for(create(:user), first_period).tap { |t| t.close!(now: Time.zone.local(2027, 1, 4)) }
+      sign_in admin
+
+      get timesheets_path(periode: "2026-12-20")
+      expect(page.css("form[action='#{transmit_period_timesheets_path(periode: '2026-12-20')}']")).to be_present
+
+      post transmit_period_timesheets_path(periode: "2026-12-20")
+
+      expect(response).to redirect_to(timesheets_path(periode: "2026-12-20"))
+      expect(flash[:notice]).to eq("1 feuille de temps transmise.")
+      expect([ closed.reload.status, other.reload.status ]).to eq(%w[transmise fermee])
+    end
+
+    context "as a manager, switches on" do
+      before do
+        switches_on
+        sign_in manager
+      end
+
+      it "shows the statuses but no admin buttons, and refuses the status changes" do
+        closed.verify!(by: admin)
+
+        get timesheets_path(periode: "2026-12-20")
+        expect(status_of("Julie Tremblay")).to eq("Vérifiée")
+        expect(page.css("form[action^='#{transmit_period_timesheets_path}']")).to be_empty
+
+        get staff_timesheet_path(trainer, periode: "2026-12-20")
+        expect(page.at_css(".timesheet-status .badge").text).to eq("Vérifiée")
+        expect(page.css(".timesheet-status form")).to be_empty
+
+        post reopen_timesheet_path(closed)
+        post transmit_timesheet_path(closed)
+        post transmit_period_timesheets_path(periode: "2026-12-20")
+        expect(closed.reload.status).to eq("verifiee")
+      end
+    end
+
+    it "hides the status from the owner while timesheet_transmission is off, and shows it once on" do
+      FeatureSwitch.turn_on!(:timesheet)
+      sign_in trainer
+
+      get timesheet_path
+      expect(page.css(".timesheet-status")).to be_empty
+
+      FeatureSwitch.turn_on!(:timesheet_transmission)
+      get timesheet_path
+      expect(page.at_css(".timesheet-status .badge").text).to eq("Ouverte")
+    end
+  end
+
   describe "« ‹ Précédent » / « Suivant › »" do
     let!(:anne) { create(:user, first_name: "Anne", last_name: "Bégin") }
     let!(:zoe) { create(:user, first_name: "Zoé", last_name: "Zed") }
@@ -292,7 +421,7 @@ RSpec.describe "Feuilles de temps", type: :request do
       get staff_timesheet_path(trainer)
       expect(page.css(".timesheet-tile .ts-hhmm").map(&:text)).to include("0h30")
 
-      get timesheets_path
+      get timesheets_path(periode: "2027-01-03")
       expect(page.css("tbody.timesheet-period__staff .ts-hhmm").map(&:text)).to include("0h30")
     end
 

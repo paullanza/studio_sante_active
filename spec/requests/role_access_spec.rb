@@ -114,6 +114,8 @@ RSpec.describe "Role-based access", type: :request do
       manager_target = create(:user, :manager)
       grouped        = create(:semi_prive_group, size: 2, trainer: other_employee).sessions.first
       others_timesheet = Timesheet.for(other_employee, Timesheet.default_period)
+      # A fresh timesheet of someone else's in the first period, in a status.
+      closed_timesheet = ->(status) { create(:timesheet, user: create(:user), status: status) }
       session_edit   = { session: { note: "x", present: "1", date: Date.current.iso8601, time: "15:00" } }
       consult_edit   = { consultation: { first_name: "A", last_name: "B", phone_number: "1", date: Date.current.iso8601, time: "09:00" } }
 
@@ -187,6 +189,12 @@ RSpec.describe "Role-based access", type: :request do
         # Super admins are apart: nobody else opens their timesheet.
         "W10 GET a super admin's timesheet (transmission on)" => [[], -> { with_switches(:timesheet, :timesheet_transmission) { get staff_timesheet_path(create(:user, :super_admin)) } }],
         "W9 GET /feuilles-de-temps/personnel/:user_id (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { get staff_timesheet_path(other_employee) } }],
+        # Statuses (ENG-83): admins only, switches on or off.
+        "W11 POST /feuilles-de-temps/:id/verifier (transmission on)"    => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post verify_timesheet_path(closed_timesheet.call(:fermee)) } }],
+        "W11 POST /feuilles-de-temps/:id/rouvrir (transmission on)"     => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post reopen_timesheet_path(closed_timesheet.call(:verifiee)) } }],
+        "W11 POST /feuilles-de-temps/:id/transmettre (transmission on)" => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post transmit_timesheet_path(closed_timesheet.call(:fermee)) } }],
+        "W11 POST /feuilles-de-temps/:id/verifier (switches off)"       => [ADMINS, -> { post verify_timesheet_path(closed_timesheet.call(:fermee)) }],
+        "W12 POST /feuilles-de-temps/transmettre (transmission on)"     => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post transmit_period_timesheets_path(periode: PayPeriod::FIRST_KEPT.iso8601) } }],
         "P1 GET /mot-de-passe-oublie"        => [ALL, -> { get password_help_path }],
         "P2 GET /profil"                     => [ALL, -> { get profile_path }],
         "P2 PATCH /profil"                   => [ALL, -> { patch profile_path, params: { user: { phone: "514-555-0000" } } }],

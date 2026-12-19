@@ -15,5 +15,15 @@ FactoryBot.define do
       before { nil }
       after { "Formation CEG" }
     end
+
+    # The app closing it (no author: « Automatique »).
+    trait :status do
+      kind { "status" }
+      author { nil }
+      day { nil }
+      column { nil }
+      add_attribute(:before) { "ouverte" }
+      add_attribute(:after) { "fermee" }
+    end
   end
 end

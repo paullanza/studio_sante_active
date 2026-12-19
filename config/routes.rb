@@ -185,6 +185,13 @@ Rails.application.routes.draw do
   # staff member's totals for a period, and each one's timesheet.
   get "feuilles-de-temps", to: "timesheets#index", as: :timesheets
   get "feuilles-de-temps/personnel/:user_id", to: "timesheets#show", as: :staff_timesheet
+  # Timesheet statuses (admins, TimesheetPolicy): « Vérifier », « Rouvrir »
+  # and « Transmettre » on one timesheet, and « Transmettre » for every
+  # Vérifiée one of a period (`?periode=`) on the period page.
+  post "feuilles-de-temps/transmettre", to: "timesheets#transmit_period", as: :transmit_period_timesheets
+  post "feuilles-de-temps/:id/verifier", to: "timesheets#verify", as: :verify_timesheet
+  post "feuilles-de-temps/:id/rouvrir", to: "timesheets#reopen", as: :reopen_timesheet
+  post "feuilles-de-temps/:id/transmettre", to: "timesheets#transmit", as: :transmit_timesheet
   # One day's entered hours in one column, saved in place (TimesheetEntriesController).
   patch "feuilles-de-temps/:timesheet_id/heures", to: "timesheet_entries#update", as: :timesheet_entries
   # Day notes on a timesheet (TimesheetNotePolicy).

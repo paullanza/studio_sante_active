@@ -219,11 +219,194 @@ RSpec.describe Timesheet do
     end
   end
 
-  # The one lock for entered hours and notes (TimesheetPolicy, TimesheetNotePolicy).
+  # The lock for the owner and managers (TimesheetPolicy, TimesheetNotePolicy).
   describe "#open?" do
     it "stays open until the end of the Sunday after the period, Eastern time" do
       expect(timesheet.open?(now: Time.zone.local(2027, 1, 3, 23, 59, 59))).to be(true)
       expect(timesheet.open?(now: Time.zone.local(2027, 1, 4, 0, 0, 0))).to be(false)
+    end
+
+    it "follows the status: only an Ouverte timesheet is open" do
+      travel_to Time.zone.local(2027, 1, 4, 1, 0)
+      timesheet.close!
+
+      expect(timesheet.open?(now: Time.zone.local(2027, 1, 3, 12, 0))).to be(false)
+    end
+  end
+
+  # ENG-83: Ouverte → Fermée → Vérifiée ⇄ Fermée → Transmise, each logged.
+  describe "statuses" do
+    let(:admin) { create(:user, :admin) }
+    let(:monday) { Time.zone.local(2027, 1, 4, 0, 0) }
+    let(:tuesday_four) { Time.zone.local(2027, 1, 5, 16, 0) }
+
+    def log
+      timesheet.log_entries.order(:id).map { |e| [ e.before, e.after, e.author ] }
+    end
+
+    it "starts Ouverte" do
+      expect(timesheet.status).to eq("ouverte")
+      expect(timesheet.status_label).to eq("Ouverte")
+    end
+
+    it "closes on its own from Monday 00:00 after the period, Eastern time, not before" do
+      expect(timesheet.close!(now: monday - 1.second)).to be(false)
+      expect(timesheet.reload).to be_ouverte
+
+      expect(timesheet.close!(now: monday)).to be(true)
+      expect(timesheet.reload).to be_fermee
+      expect(log).to eq([ [ "ouverte", "fermee", nil ] ])
+    end
+
+    it "lets an admin verify a Fermée timesheet and reopen it, logged with who" do
+      timesheet.close!(now: monday)
+
+      expect(timesheet.verify!(by: admin)).to be(true)
+      expect(timesheet.reload).to be_verifiee
+      expect(timesheet.reopen!(by: admin)).to be(true)
+      expect(timesheet.reload).to be_fermee
+      expect(log).to eq([ [ "ouverte", "fermee", nil ], [ "fermee", "verifiee", admin ], [ "verifiee", "fermee", admin ] ])
+    end
+
+    it "lets an admin transmit a Fermée or a Vérifiée timesheet before the deadline" do
+      travel_to monday + 9.hours
+      timesheet.close!
+      other = described_class.for(create(:user), period).tap { |t| t.close! && t.verify!(by: admin) }
+
+      expect(timesheet.transmit!(by: admin)).to be(true)
+      expect(other.transmit!(by: admin)).to be(true)
+      expect([ timesheet.reload.status, other.reload.status ]).to eq(%w[transmise transmise])
+      expect(timesheet.transmitted_at).to eq(Time.current)
+      expect(log.last).to eq([ "fermee", "transmise", admin ])
+    end
+
+    it "transmits on its own from Tuesday 16:00, closing an Ouverte one first" do
+      expect(timesheet.transmit!(now: tuesday_four - 1.second)).to be(false)
+      expect(timesheet.reload).to be_ouverte
+
+      expect(timesheet.transmit!(now: tuesday_four)).to be(true)
+      expect(timesheet.reload).to be_transmise
+      expect(log).to eq([ [ "ouverte", "fermee", nil ], [ "fermee", "transmise", nil ] ])
+    end
+
+    it "refuses every other change, and nothing leaves Transmise" do
+      expect(timesheet.verify!(by: admin)).to be(false)
+      expect(timesheet.reopen!(by: admin)).to be(false)
+      expect(timesheet.transmit!(by: admin)).to be(false)
+
+      timesheet.close!(now: monday)
+      expect(timesheet.reopen!(by: admin)).to be(false)
+      expect(timesheet.close!(now: monday)).to be(false)
+
+      timesheet.transmit!(by: admin)
+      %i[verify! reopen! transmit!].each { |change| expect(timesheet.public_send(change, by: admin)).to be(false) }
+      expect(timesheet.close!(now: monday + 1.week)).to be(false)
+      expect(timesheet.transmit!(now: tuesday_four + 1.week)).to be(false)
+      expect(timesheet.reload).to be_transmise
+      expect(timesheet.log_entries.count).to eq(2)
+    end
+
+    it "refuses a change when the status moved on since it was read" do
+      timesheet.close!(now: monday)
+      stale = described_class.find(timesheet.id)
+      timesheet.transmit!(by: admin)
+
+      expect(stale.verify!(by: admin)).to be(false)
+      expect(timesheet.reload).to be_transmise
+    end
+
+    it "refuses an unknown status" do
+      expect { timesheet.status = "payee" }.not_to raise_error
+      expect(timesheet).not_to be_valid
+    end
+  end
+
+  # ADR 0004: Transmise freezes the computed hours.
+  describe "saved figures" do
+    let(:admin) { create(:user, :admin) }
+
+    it "saves the computed hours per day and column at Transmise, and shows them afterwards even if séances change" do
+      late_session = seance(prive, Time.zone.local(2026, 12, 21, 9, 0))
+      seance(speciaux, Time.zone.local(2026, 12, 22, 10, 0), present: false, session_type: "free")
+      consultation(Time.zone.local(2026, 12, 21, 11, 0))
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 21), column: :admin, hours: "2")
+
+      travel_to Time.zone.local(2027, 1, 4, 9, 0)
+      timesheet.close!
+      timesheet.transmit!(by: admin)
+
+      expect(timesheet.saved_figures.order(:worked_on, :column).map { |f| [ f.worked_on, f.column, f.hours.to_f ] }).to eq([
+        [ Date.new(2026, 12, 21), "prive_present", 2.0 ],
+        [ Date.new(2026, 12, 22), "speciaux_absent", 1.0 ]
+      ])
+
+      late_session.destroy!
+      seance(semi, Time.zone.local(2026, 12, 23, 9, 0))
+      fresh = described_class.find(timesheet.id)
+
+      expect(fresh.days.find { |d| d.date == Date.new(2026, 12, 21) }.hours[:prive_present]).to eq(2.0)
+      expect(fresh.days.find { |d| d.date == Date.new(2026, 12, 23) }.hours[:semi_present]).to eq(0.0)
+      expect(fresh.hours.total).to eq(5.0)
+      expect(fresh.hours[:admin]).to eq(2.0)
+    end
+
+    it "follows the séances until Transmise" do
+      timesheet.hours
+      seance(prive, Time.zone.local(2026, 12, 21, 9, 0))
+
+      expect(described_class.find(timesheet.id).hours[:prive_present]).to eq(1.0)
+      expect(timesheet.saved_figures).to be_empty
+    end
+  end
+
+  describe "the job's sweeps" do
+    let!(:never_opened) { create(:user, created_at: Time.zone.local(2026, 12, 1)) }
+
+    before { timesheet }
+
+    it "closes due timesheets and creates them for staff who never opened theirs" do
+      expect(described_class.close_due!(now: Time.zone.local(2027, 1, 3, 23, 0))).to eq(0)
+
+      described_class.close_due!(now: Time.zone.local(2027, 1, 4, 0, 30))
+
+      expect(described_class.where(starts_on: period.starts_on).pluck(:user_id, :status))
+        .to include([ trainer.id, "fermee" ], [ never_opened.id, "fermee" ])
+      expect(described_class.where(starts_on: period.next.starts_on)).to be_empty
+    end
+
+    it "transmits everything not yet Transmise once Tuesday 16:00 has passed, and is idempotent" do
+      described_class.close_due!(now: Time.zone.local(2027, 1, 4, 0, 30))
+      expect(described_class.transmit_due!(now: Time.zone.local(2027, 1, 5, 15, 0))).to eq(0)
+
+      expect(described_class.transmit_due!(now: Time.zone.local(2027, 1, 5, 16, 30))).to eq(2)
+      expect(described_class.transmit_due!(now: Time.zone.local(2027, 1, 5, 17, 30))).to eq(0)
+      expect(described_class.where(starts_on: period.starts_on).pluck(:status).uniq).to eq(%w[transmise])
+    end
+  end
+
+  describe ".oldest_not_transmitted_period" do
+    before { travel_to Time.zone.local(2027, 1, 20, 12, 0) } # the third period
+
+    it "is the oldest period with a timesheet not yet Transmise" do
+      timesheet
+      described_class.for(trainer, PayPeriod.new(Date.new(2027, 1, 3))).update_columns(status: described_class.statuses[:transmise])
+      described_class.for(create(:user), PayPeriod.new(Date.new(2027, 1, 3)))
+      expect(described_class.oldest_not_transmitted_period.starts_on).to eq(Date.new(2026, 12, 20))
+
+      timesheet.update_columns(status: described_class.statuses[:transmise])
+      expect(described_class.oldest_not_transmitted_period.starts_on).to eq(Date.new(2027, 1, 3))
+    end
+
+    it "is the default period while there are no timesheets" do
+      expect(described_class.oldest_not_transmitted_period.starts_on).to eq(Date.new(2027, 1, 17))
+    end
+
+    it "is the default period once every period is Transmise" do
+      [ Date.new(2026, 12, 20), Date.new(2027, 1, 3), Date.new(2027, 1, 17) ].each do |starts_on|
+        described_class.for(trainer, PayPeriod.new(starts_on)).update_columns(status: described_class.statuses[:transmise])
+      end
+
+      expect(described_class.oldest_not_transmitted_period.starts_on).to eq(Date.new(2027, 1, 17))
     end
   end
 

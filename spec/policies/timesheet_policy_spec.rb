@@ -202,6 +202,82 @@ RSpec.describe TimesheetPolicy, type: :policy do
     end
   end
 
+  # Statuses (ENG-83): edits follow the status, and only admins move it on.
+  describe "statuses" do
+    before do
+      travel_to Time.zone.local(2027, 1, 4, 9, 0) # the Monday after the first period
+      FeatureSwitch.turn_on!(:timesheet)
+      FeatureSwitch.turn_on!(:timesheet_transmission)
+    end
+
+    let(:owner) { create(:user) }
+
+    def timesheet_in(status)
+      build(:timesheet, user: owner, starts_on: period.starts_on, status: status)
+    end
+
+    it "lets the owner and a manager change entered hours only while Ouverte" do
+      travel_to Time.zone.local(2026, 12, 23, 12, 0)
+
+      [ owner, user_for(:manager) ].each do |user|
+        expect(described_class.new(user, timesheet_in(:ouverte))).to permit_action(:enter_hours)
+        %i[fermee verifiee transmise].each do |status|
+          expect(described_class.new(user, timesheet_in(status))).to forbid_action(:enter_hours)
+        end
+      end
+    end
+
+    it "keeps the owner out once the Sunday after the period is over, even if the job hasn't closed it yet" do
+      expect(described_class.new(owner, timesheet_in(:ouverte))).to forbid_action(:enter_hours)
+    end
+
+    %i[admin super_admin].each do |role|
+      it "lets a#{'n' if role == :admin} #{role} change entered hours until Transmise, and nobody after" do
+        user = user_for(role)
+
+        %i[ouverte fermee verifiee].each do |status|
+          expect(described_class.new(user, timesheet_in(status))).to permit_action(:enter_hours)
+        end
+        expect(described_class.new(user, timesheet_in(:transmise))).to forbid_action(:enter_hours)
+      end
+
+      it "gives a#{'n' if role == :admin} #{role} « Vérifier », « Rouvrir » and « Transmettre » where the status allows them" do
+        user = user_for(role)
+
+        expect(described_class.new(user, timesheet_in(:ouverte))).to forbid_actions(%i[verify reopen transmit])
+        expect(described_class.new(user, timesheet_in(:fermee))).to permit_actions(%i[verify transmit])
+        expect(described_class.new(user, timesheet_in(:fermee))).to forbid_action(:reopen)
+        expect(described_class.new(user, timesheet_in(:verifiee))).to permit_actions(%i[reopen transmit])
+        expect(described_class.new(user, timesheet_in(:verifiee))).to forbid_action(:verify)
+        expect(described_class.new(user, timesheet_in(:transmise))).to forbid_actions(%i[verify reopen transmit])
+        expect(described_class.new(user, Timesheet)).to permit_action(:transmit_period)
+      end
+    end
+
+    it "gives nobody else « Vérifier », « Rouvrir » or « Transmettre », even on their own" do
+      [ owner, user_for(:manager) ].each do |user|
+        %i[fermee verifiee].each do |status|
+          expect(described_class.new(user, timesheet_in(status))).to forbid_actions(%i[verify reopen transmit])
+        end
+        expect(described_class.new(user, Timesheet)).to forbid_action(:transmit_period)
+      end
+    end
+
+    it "shows the status to everyone who sees the timesheet once timesheet_transmission is on" do
+      expect(described_class.new(owner, timesheet_in(:fermee))).to permit_action(:show_status)
+      expect(described_class.new(user_for(:manager), timesheet_in(:fermee))).to permit_action(:show_status)
+    end
+
+    it "shows the status only to admins and super admins while timesheet_transmission is off" do
+      FeatureSwitch.turn_off!(:timesheet_transmission)
+
+      expect(described_class.new(owner, timesheet_in(:ouverte))).to forbid_action(:show_status)
+      expect(described_class.new(user_for(:admin), timesheet_in(:ouverte))).to permit_action(:show_status)
+      admin = user_for(:super_admin)
+      expect(described_class.new(admin, build(:timesheet, user: admin))).to permit_action(:show_status)
+    end
+  end
+
   describe "Scope" do
     let!(:employee) { create(:user) }
     let!(:manager) { create(:user, :manager) }

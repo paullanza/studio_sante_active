@@ -8,13 +8,18 @@
 #   « Suivant › » through the period page's list.
 # - index: the period page, every staff member of the period
 #   (Timesheet.staff_in) the viewer may see, with each week's totals by pay
-#   category.
+#   category and each timesheet's status. Opens on the oldest period not yet
+#   Transmise.
+# - verify, reopen, transmit: an admin's status change on one timesheet
+#   (Timesheet#verify!, #reopen!, #transmit!), back to its page.
+# - transmit_period: « Transmettre » on the period page, for every Vérifiée
+#   timesheet of the period the admin sees.
 class TimesheetsController < ApplicationController
   before_action :authenticate_user!
 
   def index
     authorize Timesheet
-    @period = Timesheet.period_from_param(params[:periode])
+    @period = params[:periode].present? ? Timesheet.period_from_param(params[:periode]) : Timesheet.oldest_not_transmitted_period
     @periods = Timesheet.periods
     @timesheets = period_timesheets(@period).includes(:user).to_a
   end
@@ -31,7 +36,41 @@ class TimesheetsController < ApplicationController
     load_neighbours
   end
 
+  def verify
+    change_status(:verify, "Feuille de temps vérifiée.")
+  end
+
+  def reopen
+    change_status(:reopen, "Feuille de temps rouverte : elle est de nouveau fermée.")
+  end
+
+  def transmit
+    change_status(:transmit, "Feuille de temps transmise.")
+  end
+
+  def transmit_period
+    authorize Timesheet, :transmit_period?
+    period = Timesheet.period_from_param(params[:periode])
+    verified = policy_scope(Timesheet).where(starts_on: period.starts_on, status: :verifiee).order(:id).to_a
+    count = verified.count { |timesheet| timesheet.transmit!(by: current_user) }
+    notice = count.zero? ? "Aucune feuille de temps vérifiée à transmettre." : "#{count} #{count > 1 ? 'feuilles de temps transmises' : 'feuille de temps transmise'}."
+    redirect_to timesheets_path(periode: period.to_param), notice: notice, status: :see_other
+  end
+
   private
+
+  # One status change on one timesheet, allowed by TimesheetPolicy (for its
+  # current status). Refused when the status moved on in between.
+  def change_status(transition, notice)
+    timesheet = Timesheet.find(params[:id])
+    authorize timesheet, :"#{transition}?"
+
+    if timesheet.public_send(:"#{transition}!", by: current_user)
+      redirect_to helpers.timesheet_page_path(timesheet), notice: notice, status: :see_other
+    else
+      redirect_to helpers.timesheet_page_path(timesheet), alert: "Le statut de cette feuille de temps a déjà changé.", status: :see_other
+    end
+  end
 
   # The period page's timesheets, in its order, as the viewer may see them.
   def period_timesheets(period)

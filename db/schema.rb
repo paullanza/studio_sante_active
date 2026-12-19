@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_025826) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_015015) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
@@ -361,11 +361,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_025826) do
     t.index ["timesheet_id", "day"], name: "index_timesheet_notes_on_timesheet_id_and_day"
   end
 
+  create_table "timesheet_saved_figures", force: :cascade do |t|
+    t.bigint "timesheet_id", null: false
+    t.date "worked_on", null: false
+    t.string "column", null: false
+    t.decimal "hours", precision: 6, scale: 2, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["timesheet_id", "worked_on", "column"], name: "index_timesheet_saved_figures_on_day_and_column", unique: true
+  end
+
   create_table "timesheets", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.date "starts_on", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "status", default: 0, null: false
+    t.datetime "transmitted_at"
+    t.index ["status", "starts_on"], name: "index_timesheets_on_status_and_starts_on"
     t.index ["user_id", "starts_on"], name: "index_timesheets_on_user_id_and_starts_on", unique: true
   end
 
@@ -419,5 +432,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_025826) do
   add_foreign_key "timesheet_notes", "timesheets"
   add_foreign_key "timesheet_notes", "users", column: "author_id"
   add_foreign_key "timesheet_notes", "users", column: "editor_id"
+  add_foreign_key "timesheet_saved_figures", "timesheets"
   add_foreign_key "timesheets", "users"
 end
