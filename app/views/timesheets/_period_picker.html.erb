@@ -1,5 +1,5 @@
 <%# The period picker: ‹ and › around a select of the periods that submits
-    on change, stopping at 20/12/2026 and at the current period.
+    on change, stopping at the first kept period (PayPeriod::FIRST_KEPT) and at the current period.
     Locals: period, periods, path (a lambda: a PayPeriod, or nil for the
     form's own URL, to a path). %>
 <% previous_period = Timesheet.period_before(period) %>

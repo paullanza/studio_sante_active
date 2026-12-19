@@ -1,15 +1,21 @@
 # Development only (db/seeds.rb loads it in development, never on Render):
 # turns every feature switch on, and gives c@c.c (employee) and a@a.a (admin)
-# séances in each pay category and consultations in the period their
+# séances in each pay category and consultations in every kept period, from
+# PayPeriod::FIRST_KEPT (27 Sep 2026 in development, ENG-242) up to the one
 # « Feuille de temps » opens on, with half-hour séances, absences, -24h and
-# some confirmed. Idempotent: switches already on stay as they are, and the
-# séances are written once. Everything it writes carries SEED_NOTE, so it can
-# be removed:
+# some confirmed. Past periods leave a few séances out, so they don't all
+# look alike, and are confirmed. Idempotent: switches already on stay as they
+# are, and each period's séances are written once, so a later run fills the
+# periods that have started since. Everything it writes carries SEED_NOTE,
+# so it can be removed:
 #   Session.where(note: "[seed timesheet]").delete_all
 #   Consultation.where(note: "[seed timesheet]").delete_all
 module TimesheetSeed
   SEED_NOTE = "[seed timesheet]".freeze
   TRAINERS = %w[c@c.c a@a.a].freeze
+  # How many services per pay category the past periods' séances take turns
+  # on, so no one client's service takes them all.
+  POOL_SIZE = 8
 
   # [day of the period (0–13), hour, pay category, duration, outcome, confirmed]
   SEANCES = [
@@ -43,34 +49,41 @@ module TimesheetSeed
     FeatureSwitch::NAMES.each { |name| FeatureSwitch.turn_on!(name) }
     puts "Feature switches on: #{FeatureSwitch::NAMES.join(', ')}"
 
-    return puts("Timesheet seed: already there") if Session.exists?(note: SEED_NOTE)
-
     trainers = User.where(email: TRAINERS).to_a
-    services = pick_services
-    missing = Timesheet::CATEGORY_PREFIXES.keys - services.keys.map(&:to_s)
+    missing = Timesheet::CATEGORY_PREFIXES.keys - service_pool.keys.map(&:to_s)
     return puts("Timesheet seed: no live service for #{missing.join(', ')}") if missing.any? || trainers.empty?
 
-    period = Timesheet.default_period
+    Timesheet.periods.each_with_index { |period, age| seed_period(period, age, trainers) }
+  end
+
+  # `age`: 0 for the period the timesheet opens on, 1 for the one before...
+  def seed_period(period, age, trainers)
+    return puts("Timesheet seed: already there for #{period.label}") if Session.in_period(period).exists?(note: SEED_NOTE)
+
+    admin = User.find_by(email: "a@a.a")
     now = Time.current
     sessions = []
     consultations = []
 
     trainers.each do |user|
-      SEANCES.each do |offset, hour, category, duration, outcome, confirmed|
-        service = services.fetch(category)
-        at = at(period, offset, hour)
+      SEANCES.each_with_index do |(offset, hour, category, duration, outcome, confirmed), i|
+        next unless keep?(i, age)
+
+        confirmed ||= age.positive?
+        service = service(category, i + age)
         sessions << { user_id: user.id, created_by_id: user.id, fliip_service_id: service.id, fliip_user_id: service.fliip_user_id,
                       session_type: (outcome == :absence ? 1 : 0), present: (outcome == :present), duration: duration,
-                      occurred_at: at, confirmed: confirmed, confirmed_at: (now if confirmed), note: SEED_NOTE,
-                      created_at: now, updated_at: now }
+                      occurred_at: at(period, offset, hour), confirmed: confirmed, confirmed_at: (now if confirmed),
+                      confirmed_by_id: (admin&.id if confirmed), note: SEED_NOTE, created_at: now, updated_at: now }
       end
 
       CONSULTATIONS.each_with_index do |(offset, hour, present, confirmed), i|
-        first_name, last_name = PROSPECTS[i]
+        first_name, last_name = PROSPECTS[(i + age) % PROSPECTS.size]
+        confirmed ||= age.positive?
         consultations << { user_id: user.id, created_by_id: user.id, first_name: first_name, last_name: last_name,
                            phone_number: "51455501#{i}#{user.id % 10}", present: present,
                            occurred_at: at(period, offset, hour), confirmed: confirmed, confirmed_at: (now if confirmed),
-                           note: SEED_NOTE, created_at: now, updated_at: now }
+                           confirmed_by_id: (admin&.id if confirmed), note: SEED_NOTE, created_at: now, updated_at: now }
       end
     end
 
@@ -80,6 +93,12 @@ module TimesheetSeed
          "for #{trainers.map(&:email).join(', ')} in #{period.label}"
   end
 
+  # The period the timesheet opens on keeps every row; each past period
+  # leaves out a different quarter of them.
+  def keep?(index, age)
+    age.zero? || (index + age) % 4 != 0
+  end
+
   def at(period, offset, hour)
     day = period.starts_on + offset
     Time.zone.local(day.year, day.month, day.day, hour, 0)
@@ -87,12 +106,29 @@ module TimesheetSeed
 
   # One live service per pay category, the same ones every run.
   def pick_services
-    FliipService.where(missing_from_fliip_at: nil).where.not(purchase_status: "C")
-                .where.not(fliip_user_id: FliipUser.where.not(missing_from_fliip_at: nil).select(:id))
-                .joins(:service_definition).where.not(service_definitions: { pay_category: nil })
-                .order(:id).includes(:service_definition).to_a
-                .group_by { |service| service.service_definition.pay_category.to_sym }
-                .transform_values(&:first)
+    service_pool.transform_values(&:first)
+  end
+
+  # The `index`-th service of the category's pool, wrapping round.
+  def service(category, index)
+    pool = service_pool.fetch(category)
+    pool[index % pool.size]
+  end
+
+  # Up to POOL_SIZE live services per pay category, the same ones every run.
+  # Services whose dates cover every kept period (within the séance's
+  # 30 days either side) come first, so a past séance would also pass the
+  # booking checks; a category with none falls back to any live service.
+  def service_pool
+    @service_pool ||= begin
+      live = FliipService.where(missing_from_fliip_at: nil).where.not(purchase_status: "C")
+                         .where.not(fliip_user_id: FliipUser.where.not(missing_from_fliip_at: nil).select(:id))
+                         .joins(:service_definition).where.not(service_definitions: { pay_category: nil })
+                         .order(:id).includes(:service_definition)
+      covering = live.where(start_date: ..(Timesheet.first_period.starts_on + 30), expire_date: (Timesheet.default_period.ends_on - 30)..)
+      by_category = ->(relation) { relation.to_a.group_by { |service| service.service_definition.pay_category.to_sym } }
+      by_category.call(live).merge(by_category.call(covering)).transform_values { |list| list.first(POOL_SIZE) }
+    end
   end
 end
 
@@ -146,10 +182,12 @@ module TimesheetLongDaySeed
   end
 end
 
-# Semi-privé groups (ENG-234) on c@c.c's and a@a.a's timesheets: one of 3
-# clients present and one of 2 absent, each counted once. Uses the clients of
-# db/seeds/semi_prive.rb, each on their own semi-privé service. Idempotent.
-# Remove with:
+# Semi-privé groups (ENG-234): on c@c.c's and a@a.a's timesheets in the
+# period the timesheet opens on, one of 3 clients present and one of 2
+# absent, each counted once; one a period on c@c.c's past timesheets. Uses
+# the clients of db/seeds/semi_prive.rb, each on their own semi-privé
+# service, whose dates it stretches back to the first kept period. Idempotent:
+# written once per period. Remove with:
 #   SemiPriveGroup.where(id: Session.where(note: "[seed timesheet group]").select(:semi_prive_group_id)).destroy_all
 module TimesheetGroupSeed
   SEED_NOTE = "[seed timesheet group]".freeze
@@ -163,16 +201,25 @@ module TimesheetGroupSeed
   module_function
 
   def run
-    return puts("Timesheet group seed: already there") if Session.exists?(note: SEED_NOTE)
+    services = FliipService.where(remote_purchase_id: SEMI_PRIVE_SEED_PURCHASES).order(:remote_purchase_id)
+    return puts("Timesheet group seed: skipped, no semi-privé seed clients") if services.size < 3
 
-    trainers = User.where(email: TimesheetSeed::TRAINERS).to_a
-    services = FliipService.where(remote_purchase_id: SEMI_PRIVE_SEED_PURCHASES).order(:remote_purchase_id).to_a
-    return puts("Timesheet group seed: skipped, no semi-privé seed clients") if trainers.empty? || services.size < 3
+    first_day = Timesheet.first_period.starts_on
+    services.where(start_date: first_day..).update_all(start_date: first_day, purchase_date: first_day.in_time_zone)
+    Timesheet.periods.each_with_index { |period, age| seed_period(period, age, services.to_a) }
+  end
 
-    period = Timesheet.default_period
+  def seed_period(period, age, services)
+    return puts("Timesheet group seed: already there for #{period.label}") if Session.in_period(period).exists?(note: SEED_NOTE)
+
+    emails = age.zero? ? TimesheetSeed::TRAINERS : [ "c@c.c" ]
+    groups = age.zero? ? GROUPS : [ GROUPS[age % GROUPS.size] ]
+    trainers = User.where(email: emails).to_a
+    return puts("Timesheet group seed: skipped, no #{emails.join(', ')}") if trainers.empty?
+
     now = Time.current
     count = 0
-    trainers.product(GROUPS).each do |user, (offset, hour, size, present, duration)|
+    trainers.product(groups).each do |user, (offset, hour, size, present, duration)|
       # Written row by row like the other timesheet seeds (the period may not
       # have started), so the group skips its own checks; they hold anyway.
       SemiPriveGroup.transaction do
@@ -180,7 +227,7 @@ module TimesheetGroupSeed
         rows = services.first(size).map do |service|
           { semi_prive_group_id: group_id, user_id: user.id, created_by_id: user.id, fliip_service_id: service.id,
             fliip_user_id: service.fliip_user_id, session_type: 0, present: present, duration: duration,
-            occurred_at: TimesheetSeed.at(period, offset, hour), confirmed: false, note: SEED_NOTE,
+            occurred_at: TimesheetSeed.at(period, offset, hour), confirmed: age.positive?, note: SEED_NOTE,
             created_at: now, updated_at: now }
         end
         Session.insert_all!(rows)
@@ -191,9 +238,11 @@ module TimesheetGroupSeed
   end
 end
 
-# Day notes on c@c.c's timesheet: two on the first Monday, one on the
-# Wednesday, edited. Idempotent: written only while that timesheet has no notes.
-# Remove with: Timesheet.find_by(user: User.find_by(email: "c@c.c"))&.notes&.delete_all
+# Day notes on c@c.c's timesheets: in the period the timesheet opens on, two
+# on the first Monday and one on the Wednesday, edited; in each past period,
+# two of PAST_NOTES. Idempotent: written only while that timesheet has no
+# notes. Remove with:
+#   TimesheetNote.where(timesheet: Timesheet.where(user: User.find_by(email: "c@c.c"))).delete_all
 module TimesheetNotesSeed
   # [day of the period, minutes after its 18:00, body]
   NOTES = [
@@ -202,15 +251,31 @@ module TimesheetNotesSeed
     [ 3, 0, "Longue journée : deux clients déplacés à l'après-midi." ]
   ].freeze
 
+  # [day of the period, body], two a period, taking turns.
+  PAST_NOTES = [
+    [ 2, "Réunion d'équipe de 12 h à 13 h, comptée en Admin." ],
+    [ 4, "Client arrivé 20 min en retard, séance écourtée." ],
+    [ 8, "Inventaire du comptoir avec Julie." ],
+    [ 9, "Mise à jour des dossiers de trois clients." ],
+    [ 11, "Formation premiers soins le matin." ],
+    [ 12, "Échange de quart avec Marc pour le samedi." ]
+  ].freeze
+
   module_function
 
   def run
     user = User.find_by(email: "c@c.c")
     return puts("Timesheet notes seed: no c@c.c") unless user
 
-    timesheet = Timesheet.for(user, Timesheet.default_period)
-    return puts("Timesheet notes seed: already there") if timesheet.notes.exists?
+    Timesheet.periods.each_with_index do |period, age|
+      timesheet = Timesheet.for(user, period)
+      next puts("Timesheet notes seed: already there for #{period.label}") if timesheet.notes.exists?
 
+      age.zero? ? seed_current(timesheet, user) : seed_past(timesheet, user, age)
+    end
+  end
+
+  def seed_current(timesheet, user)
     NOTES.each do |offset, minutes, body|
       day = timesheet.starts_on + offset
       at = Time.zone.local(day.year, day.month, day.day, 18, 0) + minutes.minutes
@@ -219,7 +284,17 @@ module TimesheetNotesSeed
     # The last one edited the next morning, so « Modifiée par » shows.
     edited = timesheet.notes.chronological.last
     edited.update!(body: "#{edited.body} Rattrapé le lendemain.", editor: user, edited_at: edited.created_at + 15.hours)
-    puts "Timesheet notes seed: #{NOTES.size} notes for c@c.c"
+    puts "Timesheet notes seed: #{NOTES.size} notes for c@c.c in #{timesheet.period.label}"
+  end
+
+  def seed_past(timesheet, user, age)
+    notes = [ PAST_NOTES[(2 * age) % PAST_NOTES.size], PAST_NOTES[((2 * age) + 1) % PAST_NOTES.size] ]
+    notes.each do |offset, body|
+      day = timesheet.starts_on + offset
+      at = Time.zone.local(day.year, day.month, day.day, 18, 0)
+      timesheet.notes.create!(author: user, day: day, body: body, created_at: at, updated_at: at)
+    end
+    puts "Timesheet notes seed: #{notes.size} notes for c@c.c in #{timesheet.period.label}"
   end
 end
 
