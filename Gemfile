@@ -14,6 +14,9 @@ gem "dartsass-rails"
 # Ostruct gem to remove error and allow use of OpenStruct
 gem "ostruct"
 
+# Payroll CSV downloads (TimesheetPayrollCsv); no longer a default gem in Ruby 3.4
+gem "csv"
+
 # Pagy for easy pagination
 gem "pagy"
 

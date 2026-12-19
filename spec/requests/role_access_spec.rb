@@ -195,6 +195,8 @@ RSpec.describe "Role-based access", type: :request do
         "W11 POST /feuilles-de-temps/:id/transmettre (transmission on)" => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post transmit_timesheet_path(closed_timesheet.call(:fermee)) } }],
         "W11 POST /feuilles-de-temps/:id/verifier (switches off)"       => [ADMINS, -> { post verify_timesheet_path(closed_timesheet.call(:fermee)) }],
         "W12 POST /feuilles-de-temps/transmettre (transmission on)"     => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post transmit_period_timesheets_path(periode: PayPeriod::FIRST_KEPT.iso8601) } }],
+        "W13 GET /feuilles-de-temps/telecharger/semaines (transmission on)" => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { get weekly_timesheets_csv_path(periode: PayPeriod::FIRST_KEPT.iso8601) } }],
+        "W13 GET /feuilles-de-temps/telecharger/periode (transmission on)"  => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { get period_timesheets_csv_path(periode: PayPeriod::FIRST_KEPT.iso8601) } }],
         "P1 GET /mot-de-passe-oublie"        => [ALL, -> { get password_help_path }],
         "P2 GET /profil"                     => [ALL, -> { get profile_path }],
         "P2 PATCH /profil"                   => [ALL, -> { patch profile_path, params: { user: { phone: "514-555-0000" } } }],

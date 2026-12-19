@@ -219,6 +219,20 @@ RSpec.describe Timesheet do
     end
   end
 
+  describe "#payroll_weeks" do
+    it "gives each week's hours, week 1 first, adding up to the period's" do
+      seance(prive, Time.zone.local(2026, 12, 21, 9, 0))
+      seance(speciaux, Time.zone.local(2026, 12, 28, 9, 0))
+      timesheet.enter_hours(worked_on: Date.new(2026, 12, 22), column: :ceg, hours: "1,5")
+
+      week1, week2 = timesheet.payroll_weeks
+
+      expect(week1.by_category).to include(entrainement_prive: 1.0, ceg: 1.5)
+      expect(week2.by_category).to include(services_speciaux: 1.0, ceg: 0.0)
+      expect(Timesheet::Hours.sum(timesheet.payroll_weeks).total).to eq(timesheet.hours.total)
+    end
+  end
+
   # The lock for the owner and managers (TimesheetPolicy, TimesheetNotePolicy).
   describe "#open?" do
     it "stays open until the end of the Sunday after the period, Eastern time" do

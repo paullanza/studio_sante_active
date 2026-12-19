@@ -2,7 +2,8 @@
     every staff member of a pay period (Timesheet.staff_in) the viewer may
     see, two rows each (week 1 and week 2) with the hours by pay category
     and the total, and each timesheet's status. Opens on the oldest period
-    not yet Transmise. Admins get « Transmettre » for the Vérifiée ones.
+    not yet Transmise. Admins get « Transmettre » for the Vérifiée ones and
+    the payroll CSV downloads (TimesheetExportsController).
     Each name opens that staff member's timesheet for the
     period, from which « ‹ Précédent » / « Suivant › » follow this list. Scrolls sideways on a phone with the names fixed. %>
 <% content_for :nav_section, "plus" %>
@@ -28,15 +29,25 @@
           path: ->(p) { p ? timesheets_path(periode: p.to_param) : timesheets_path } %>
   </header>
 
-  <% if policy(Timesheet).transmit_period? && verified.positive? %>
+  <% transmit = policy(Timesheet).transmit_period? && verified.positive? %>
+  <% downloads = policy(Timesheet).download? && @timesheets.any? %>
+  <% if transmit || downloads %>
     <div class="timesheet-status">
-      <p class="timesheet-status__text text-small">
-        <%= pluralize(verified, "feuille de temps vérifiée", plural: "feuilles de temps vérifiées") %> à transmettre.
-      </p>
+      <% if transmit %>
+        <p class="timesheet-status__text text-small">
+          <%= pluralize(verified, "feuille de temps vérifiée", plural: "feuilles de temps vérifiées") %> à transmettre.
+        </p>
+      <% end %>
       <div class="timesheet-status__actions">
-        <%= button_to "Transmettre les vérifiées", transmit_period_timesheets_path(periode: @period.to_param),
-              class: "btn btn--secondary btn--small",
-              form: { data: { turbo_confirm: "Transmettre les #{verified} feuilles de temps vérifiées de cette période? C'est définitif." } } %>
+        <% if transmit %>
+          <%= button_to "Transmettre les vérifiées", transmit_period_timesheets_path(periode: @period.to_param),
+                class: "btn btn--secondary btn--small",
+                form: { data: { turbo_confirm: "Transmettre les #{verified} feuilles de temps vérifiées de cette période? C'est définitif." } } %>
+        <% end %>
+        <% if downloads %>
+          <%= link_to "Télécharger (semaines)", weekly_timesheets_csv_path(periode: @period.to_param), class: "btn btn--secondary btn--small", download: "" %>
+          <%= link_to "Télécharger (période)", period_timesheets_csv_path(periode: @period.to_param), class: "btn btn--secondary btn--small", download: "" %>
+        <% end %>
       </div>
     </div>
   <% end %>
