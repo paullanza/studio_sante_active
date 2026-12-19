@@ -8,16 +8,18 @@
 #   hours `before` and `after` as decimals, « 0 » for an empty cell);
 # - note_added, note_edited, note_deleted: a day note (`day`, and its text
 #   `before` and `after`).
-# ENG-83 adds status changes, some made by the app itself, so `author` is
-# optional.
+# - status: a status change (Timesheet::TRANSITIONS), the status `before`
+#   and `after`, by an admin or by the app itself (no `author`: « Automatique »).
+#   Logged whoever made it, the owner included.
 class TimesheetLogEntry < ApplicationRecord
-  KINDS = %w[hours note_added note_edited note_deleted].freeze
+  KINDS = %w[hours note_added note_edited note_deleted status].freeze
 
   belongs_to :timesheet
   belongs_to :author, class_name: "User", optional: true
 
   validates :kind, inclusion: { in: KINDS }
   validates :column, inclusion: { in: Timesheet::ENTERED_COLUMNS.map(&:to_s) }, if: -> { kind == "hours" }
+  validates :before, :after, inclusion: { in: Timesheet::STATUS_LABELS.keys }, if: -> { kind == "status" }
 
   scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 
@@ -28,5 +30,10 @@ class TimesheetLogEntry < ApplicationRecord
 
     create!(timesheet: timesheet, author: by, kind: kind.to_s, day: day, column: column&.to_s,
             before: before&.to_s, after: after&.to_s)
+  end
+
+  # Logs a status change `by` an admin, or by the app when `by` is nil.
+  def self.record_status!(timesheet:, by:, from:, to:)
+    create!(timesheet: timesheet, author: by, kind: "status", before: from.to_s, after: to.to_s)
   end
 end

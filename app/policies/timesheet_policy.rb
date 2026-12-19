@@ -8,8 +8,12 @@
 #   nobody but the super admin themself sees a super admin's timesheet, on
 #   the period page or anywhere else.
 # - Entered hours and notes: the owner, and a manager on someone else's,
-#   while the timesheet is open (Timesheet#open?); admins and super admins on
-#   any timesheet, at any time. Computed hours are never typed.
+#   while the timesheet is open (Timesheet#open?: Ouverte, up to the end of
+#   the Sunday after the period); admins and super admins until it is
+#   Transmise; nobody after. Computed hours are never typed.
+# - Status (behind `timesheet_transmission` for non-admins): shown on both
+#   timesheet pages. « Vérifier », « Rouvrir » and « Transmettre » are for
+#   admins and super admins, where the status allows them.
 #
 # While a switch is off, only admins and super admins see what it hides.
 # Nothing else checks the switches: controllers and views ask this policy.
@@ -22,7 +26,7 @@ class TimesheetPolicy < ApplicationPolicy
 
   # « Feuilles de temps »: every staff member's totals for a period.
   def index?
-    user.present? && (admin_or_above? || (manager? && released? && FeatureSwitch.on?(:timesheet_transmission)))
+    user.present? && (admin_or_above? || (manager? && released? && transmission_released?))
   end
 
   def show?
@@ -32,16 +36,44 @@ class TimesheetPolicy < ApplicationPolicy
   end
 
   # Typing entered hours (Admin, CEG, Comptoir, Dossiers) and adding notes:
-  # admins and super admins at any time, everyone else while the timesheet is
-  # open (Timesheet#open?, the one lock, which timesheet statuses replace in
-  # ENG-83).
+  # admins and super admins until the timesheet is Transmise, everyone else
+  # while it is open (Timesheet#open?). Super admins' changes to a Transmise
+  # timesheet come later (ENG-230).
   def enter_hours?
-    show? && (admin_or_above? || record.open?)
+    show? && (admin_or_above? ? !record.transmise? : record.open?)
   end
 
   # One day's entered cells: as enter_hours?, for a day that has happened.
   def enter_hours_on?(date)
     enter_hours? && record.enterable_day?(date)
+  end
+
+  # The timesheet's status (« Ouverte », « Fermée »…), on « Feuille de
+  # temps » and « Feuilles de temps ». Behind `timesheet_transmission`:
+  # while it is off, only admins and super admins see it.
+  def show_status?
+    show? && transmission_released?
+  end
+
+  # « Vérifier »: Fermée → Vérifiée.
+  def verify?
+    admin_or_above? && show? && record.can_verify?
+  end
+
+  # « Rouvrir »: Vérifiée → Fermée.
+  def reopen?
+    admin_or_above? && show? && record.can_reopen?
+  end
+
+  # « Transmettre » on one timesheet: Fermée or Vérifiée → Transmise.
+  def transmit?
+    admin_or_above? && show? && record.can_transmit?
+  end
+
+  # « Transmettre » on the period page: every Vérifiée timesheet of the
+  # period the viewer sees.
+  def transmit_period?
+    admin_or_above?
   end
 
   # « Catégorie à définir » on a séance whose allocation has no pay category
@@ -75,6 +107,10 @@ class TimesheetPolicy < ApplicationPolicy
 
   def released?
     admin_or_above? || FeatureSwitch.on?(:timesheet)
+  end
+
+  def transmission_released?
+    admin_or_above? || FeatureSwitch.on?(:timesheet_transmission)
   end
 
   def others_visible?

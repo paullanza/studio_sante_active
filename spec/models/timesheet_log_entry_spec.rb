@@ -21,6 +21,23 @@ RSpec.describe TimesheetLogEntry do
     end
   end
 
+  describe ".record_status!" do
+    it "logs every status change, the owner's and the app's (no author) included" do
+      admin = create(:user, :admin)
+
+      by_admin = described_class.record_status!(timesheet: timesheet, by: admin, from: "fermee", to: "verifiee")
+      automatic = described_class.record_status!(timesheet: timesheet, by: nil, from: "ouverte", to: "fermee")
+
+      expect(by_admin).to have_attributes(kind: "status", author: admin, before: "fermee", after: "verifiee")
+      expect(automatic).to have_attributes(kind: "status", author: nil, before: "ouverte", after: "fermee")
+    end
+
+    it "refuses an unknown status" do
+      expect(build(:timesheet_log_entry, :status, after: "payee")).not_to be_valid
+      expect(build(:timesheet_log_entry, :status)).to be_valid
+    end
+  end
+
   it "refuses an unknown kind, and an hours change without an entered column" do
     expect(build(:timesheet_log_entry, kind: "autre")).not_to be_valid
     expect(build(:timesheet_log_entry, column: "prive_present")).not_to be_valid

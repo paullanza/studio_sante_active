@@ -1,0 +1,25 @@
+<%# A timesheet's status (TimesheetPolicy#show_status?): the badge, what it
+    means for this timesheet, and for admins the changes its status allows
+    (« Vérifier », « Rouvrir », « Transmettre »). Locals: timesheet. %>
+<% timesheet_policy = policy(timesheet) %>
+<section class="timesheet-status" aria-label="Statut">
+  <div class="timesheet-status__text">
+    <span class="eyebrow timesheet-status__label">Statut</span>
+    <%= timesheet_status_badge(timesheet) %>
+    <span class="text-muted text-small"><%= timesheet_status_hint(timesheet) %></span>
+  </div>
+  <% if timesheet_policy.verify? || timesheet_policy.reopen? || timesheet_policy.transmit? %>
+    <div class="timesheet-status__actions">
+      <% if timesheet_policy.verify? %>
+        <%= button_to "Vérifier", verify_timesheet_path(timesheet), class: "btn btn--secondary btn--small" %>
+      <% end %>
+      <% if timesheet_policy.reopen? %>
+        <%= button_to "Rouvrir", reopen_timesheet_path(timesheet), class: "btn btn--ghost btn--small" %>
+      <% end %>
+      <% if timesheet_policy.transmit? %>
+        <%= button_to "Transmettre", transmit_timesheet_path(timesheet), class: "btn btn--secondary btn--small",
+              form: { data: { turbo_confirm: "Transmettre la feuille de temps de #{timesheet.user.full_name}? C'est définitif : ses heures calculées seront enregistrées telles quelles." } } %>
+      <% end %>
+    </div>
+  <% end %>
+</section>

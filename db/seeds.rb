@@ -137,3 +137,6 @@ load Rails.root.join("db/seeds/timesheet_staff.rb") if Rails.env.development?
 load Rails.root.join("db/seeds/confirmations.rb") if Rails.env.development?
 # A client on allocation 1690 (90-minute séances), and a 1 h 30 séance on c@c.c's timesheet.
 load Rails.root.join("db/seeds/ninety_minutes.rb") if Rails.env.development?
+# Timesheet statuses on the period « Feuilles de temps » opens on: d@d.d Fermée,
+# e@e.e Vérifiée, b@b.b Transmise (c@c.c and a@a.a stay Ouverte).
+load Rails.root.join("db/seeds/timesheet_statuses.rb") if Rails.env.development?

@@ -1,12 +1,15 @@
 <%# « Feuilles de temps » (managers and above, TimesheetPolicy#index?):
     every staff member of a pay period (Timesheet.staff_in) the viewer may
     see, two rows each (week 1 and week 2) with the hours by pay category
-    and the total. Each name opens that staff member's timesheet for the
+    and the total, and each timesheet's status. Opens on the oldest period
+    not yet Transmise. Admins get « Transmettre » for the Vérifiée ones.
+    Each name opens that staff member's timesheet for the
     period, from which « ‹ Précédent » / « Suivant › » follow this list. Scrolls sideways on a phone with the names fixed. %>
 <% content_for :nav_section, "plus" %>
 <% content_for :title, "Feuilles de temps" %>
 <% content_for :page_wide, true %>
 <% weeks = [ @period.starts_on, @period.starts_on + 7 ].map { |start| start..(start + 6) } %>
+<% verified = @timesheets.count(&:verifiee?) %>
 
 <div class="timesheet-page">
   <header class="timesheet-header">
@@ -25,6 +28,19 @@
           path: ->(p) { p ? timesheets_path(periode: p.to_param) : timesheets_path } %>
   </header>
 
+  <% if policy(Timesheet).transmit_period? && verified.positive? %>
+    <div class="timesheet-status">
+      <p class="timesheet-status__text text-small">
+        <%= pluralize(verified, "feuille de temps vérifiée", plural: "feuilles de temps vérifiées") %> à transmettre.
+      </p>
+      <div class="timesheet-status__actions">
+        <%= button_to "Transmettre les vérifiées", transmit_period_timesheets_path(periode: @period.to_param),
+              class: "btn btn--secondary btn--small",
+              form: { data: { turbo_confirm: "Transmettre les #{verified} feuilles de temps vérifiées de cette période? C'est définitif." } } %>
+      </div>
+    </div>
+  <% end %>
+
   <% if @timesheets.empty? %>
     <p class="empty-state">Personne n'a de feuille de temps pour cette période.</p>
   <% else %>
@@ -33,6 +49,7 @@
         <thead>
           <tr>
             <th scope="col" class="timesheet-period__name">Nom</th>
+            <th scope="col">Statut</th>
             <th scope="col">Semaine</th>
             <% TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.each_value do |label| %>
               <th scope="col" class="numeric"><%= label %></th>
@@ -50,6 +67,7 @@
                     <%= link_to timesheet.user.full_name, staff_timesheet_path(timesheet.user_id, periode: @period.to_param) %>
                     <span class="timesheet-period__sub"><%= timesheet.user.translated_role %><%= " · inactif·ve" unless timesheet.user.active? %></span>
                   </th>
+                  <td rowspan="2" class="timesheet-period__status"><%= timesheet_status_badge(timesheet) %></td>
                 <% end %>
                 <td class="timesheet-period__week">Sem. <%= week.number %></td>
                 <% TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.each_key do |key| %>

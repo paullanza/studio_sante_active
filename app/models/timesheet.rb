@@ -16,6 +16,17 @@
 #   while it is switched off), count one by one like any séance.
 # Entered hours (Admin, CEG, Comptoir, Dossiers) are what the staff member
 # typed (TimesheetEntry), up to the end of the Sunday after the period.
+#
+# Status (« statut », GLOSSARY.md), stored, changes only through the
+# transitions below, each one logged (TimesheetLogEntry, kind « status »):
+# - Ouverte → Fermée: automatic, from Monday 00:00 after the period (#close!);
+# - Fermée → Vérifiée: an admin (#verify!);
+# - Vérifiée → Fermée, « Rouvrir »: an admin (#reopen!);
+# - Fermée or Vérifiée → Transmise: an admin, or automatic from 16:00 on the
+#   Tuesday after the period, closing an Ouverte one first (#transmit!).
+# Transmise is final. At Transmise the computed hours are saved
+# (TimesheetSavedFigure, ADR 0004) and shown from then on. TimesheetStatusJob
+# runs the automatic ones every hour (Timesheet.close_due!, .transmit_due!).
 class Timesheet < ApplicationRecord
   belongs_to :user
   has_many :entries, class_name: "TimesheetEntry", dependent: :delete_all
@@ -24,6 +35,22 @@ class Timesheet < ApplicationRecord
   # The log (TimesheetLogEntry): changes someone made to another person's
   # timesheet.
   has_many :log_entries, class_name: "TimesheetLogEntry", dependent: :delete_all
+  # The computed hours saved when it became Transmise.
+  has_many :saved_figures, class_name: "TimesheetSavedFigure", dependent: :delete_all
+
+  # Ordinals are stored: never renumber. Only the transitions below change
+  # it, so the enum's own bang methods are left out.
+  enum :status, { ouverte: 0, fermee: 1, verifiee: 2, transmise: 3 }, instance_methods: false, validate: true
+
+  STATUS_LABELS = { "ouverte" => "Ouverte", "fermee" => "Fermée", "verifiee" => "Vérifiée", "transmise" => "Transmise" }.freeze
+
+  # Each transition: the statuses it starts from, and where it goes.
+  TRANSITIONS = {
+    close: [ %w[ouverte], "fermee" ],
+    verify: [ %w[fermee], "verifiee" ],
+    reopen: [ %w[verifiee], "fermee" ],
+    transmit: [ %w[fermee verifiee], "transmise" ]
+  }.freeze
 
   # The grid's columns, in display order. The first four are entered hours,
   # the rest computed.
@@ -223,18 +250,138 @@ class Timesheet < ApplicationRecord
     self.class.period_after(period, today: today)
   end
 
-  # The one lock on a timesheet: open for its staff member until the end of
-  # the Sunday after the period (Eastern time). While open they type their
-  # entered hours (TimesheetPolicy#enter_hours?) and add, edit and delete
-  # their notes (TimesheetNotePolicy). Timesheet statuses (ENG-83) replace
-  # this date rule here, in one place.
+  # The lock for the owner and managers: while the timesheet is Ouverte, and
+  # never past the end of the Sunday after the period (Eastern time), even
+  # before the hourly job has closed it (or while `timesheet_transmission`
+  # keeps the job off). While open they type their entered hours
+  # (TimesheetPolicy#enter_hours?) and add, edit and delete their notes
+  # (TimesheetNotePolicy). Admins go on until Transmise.
   def open_until
-    (period.ends_on + 1).in_time_zone.end_of_day
+    self.class.closes_at(period) - 1.second
   end
 
   def open?(now: Time.current)
-    now <= open_until
+    ouverte? && now <= open_until
   end
+
+  # ---------------------------------------------------------------------
+  # Status
+  # ---------------------------------------------------------------------
+
+  STATUS_LABELS.each_key do |name|
+    define_method(:"#{name}?") { status == name }
+  end
+
+  def status_label
+    STATUS_LABELS.fetch(status)
+  end
+
+  # Monday 00:00 after the period (Eastern time): Ouverte becomes Fermée.
+  def self.closes_at(period)
+    (period.ends_on + 2).in_time_zone
+  end
+
+  # 16:00 on the Tuesday after the period: anything not yet Transmise
+  # becomes Transmise.
+  def self.transmits_at(period)
+    (period.ends_on + 3).in_time_zone.change(hour: 16)
+  end
+
+  def closes_at
+    self.class.closes_at(period)
+  end
+
+  def transmits_at
+    self.class.transmits_at(period)
+  end
+
+  def can_verify?
+    TRANSITIONS.fetch(:verify).first.include?(status)
+  end
+
+  def can_reopen?
+    TRANSITIONS.fetch(:reopen).first.include?(status)
+  end
+
+  def can_transmit?
+    TRANSITIONS.fetch(:transmit).first.include?(status)
+  end
+
+  # Automatic, once its Monday 00:00 has passed. Returns whether it changed.
+  def close!(now: Time.current)
+    return false if now < closes_at
+
+    change_status!(:close, by: nil)
+  end
+
+  def verify!(by:)
+    change_status!(:verify, by: by)
+  end
+
+  def reopen!(by:)
+    change_status!(:reopen, by: by)
+  end
+
+  # By an admin (`by`), from Fermée or Vérifiée; or automatic (no `by`)
+  # once its Tuesday 16:00 has passed, closing it first if still Ouverte.
+  # Saves the computed hours. Returns whether it changed.
+  def transmit!(by: nil, now: Time.current)
+    if by.nil?
+      return false if now < transmits_at
+
+      close!(now: now)
+    end
+    change_status!(:transmit, by: by, now: now)
+  end
+
+  # Every Ouverte timesheet whose Monday 00:00 has passed becomes Fermée,
+  # created first for anyone on a due period's list who has none
+  # (Timesheet.for_staff_in). Idempotent: a missed run catches up on the
+  # next. Returns how many changed.
+  def self.close_due!(now: Time.current)
+    due = periods_due(now) { |period| closes_at(period) }
+    return 0 if due.empty?
+
+    done = transmitted_period_starts
+    due.each { |period| for_staff_in(period) unless done.include?(period.starts_on) }
+    where(status: :ouverte, starts_on: ..due.last.starts_on).order(:starts_on, :id).to_a.count { |t| t.close!(now: now) }
+  end
+
+  # Every timesheet not yet Transmise whose Tuesday 16:00 has passed becomes
+  # Transmise. Idempotent. Returns how many changed.
+  def self.transmit_due!(now: Time.current)
+    due = periods_due(now) { |period| transmits_at(period) }
+    return 0 if due.empty?
+
+    where.not(status: :transmise).where(starts_on: ..due.last.starts_on).order(:starts_on, :id).to_a
+         .count { |t| t.transmit!(now: now) }
+  end
+
+  # « Feuilles de temps » opens here: the oldest period, up to the default
+  # one, with a timesheet not yet Transmise; the default period when there
+  # is none (every period Transmise, or no timesheets yet).
+  def self.oldest_not_transmitted_period(today: Date.current)
+    default = default_period(today: today)
+    oldest = where.not(status: :transmise).where(starts_on: PayPeriod::FIRST_KEPT..default.starts_on).minimum(:starts_on)
+    oldest ? PayPeriod.new(oldest) : default
+  end
+
+  # Periods whose timesheets are all Transmise (and that have some).
+  def self.transmitted_period_starts
+    distinct.pluck(:starts_on).to_set - where.not(status: :transmise).distinct.pluck(:starts_on)
+  end
+
+  # Kept periods, oldest first, whose deadline (the block) has passed.
+  def self.periods_due(now)
+    due = []
+    period = first_period
+    while yield(period) <= now
+      due << period
+      period = period.next
+    end
+    due
+  end
+  private_class_method :periods_due
 
   # ---------------------------------------------------------------------
   # Notes
@@ -249,14 +396,16 @@ class Timesheet < ApplicationRecord
   # Hours
   # ---------------------------------------------------------------------
 
+  # Each day's hours: entered hours, plus the computed hours from the
+  # séances as they are now, or, once Transmise, the saved figures. The
+  # day's detail always lists the séances as they are now.
   def days
     @days ||= begin
-      sessions_by_day = sessions.group_by { |s| s.occurred_at.to_date }
-      consultations_by_day = consultations.group_by { |c| c.occurred_at.to_date }
       entered_by_day = entered_hours_by_day
-      period.range.map do |date|
-        day = build_day(date, sessions_by_day.fetch(date, []), consultations_by_day.fetch(date, []))
-        day.with(hours: day.hours + entered_by_day.fetch(date, Hours.new))
+      saved_by_day = saved_hours_by_day if transmise?
+      live_days.map do |day|
+        computed = saved_by_day ? saved_by_day.fetch(day.date, Hours.new) : day.hours
+        day.with(hours: computed + entered_by_day.fetch(day.date, Hours.new))
       end
     end
   end
@@ -311,6 +460,54 @@ class Timesheet < ApplicationRecord
   end
 
   private
+
+  # The period's days with their computed hours from the séances and
+  # consultations as they are now, whatever the status.
+  def live_days
+    sessions_by_day = sessions.group_by { |s| s.occurred_at.to_date }
+    consultations_by_day = consultations.group_by { |c| c.occurred_at.to_date }
+    period.range.map do |date|
+      build_day(date, sessions_by_day.fetch(date, []), consultations_by_day.fetch(date, []))
+    end
+  end
+
+  def saved_hours_by_day
+    TimesheetSavedFigure.where(timesheet_id: id).group_by(&:worked_on).transform_values do |figures|
+      Hours.new(figures.to_h { |figure| [ figure.column.to_sym, figure.hours.to_f ] })
+    end
+  end
+
+  # One transition (TRANSITIONS), under a row lock so the job and an admin
+  # can't both make it: refused (false) unless the status, read again under
+  # the lock, is one it starts from. Logged, `by` nil for « automatique ».
+  def change_status!(transition, by:, now: Time.current)
+    from_statuses, to = TRANSITIONS.fetch(transition)
+    changed = with_lock do
+      from = status
+      next false unless from_statuses.include?(from)
+
+      save_figures!(now) if to == "transmise"
+      update!(status: to, transmitted_at: (now if to == "transmise"))
+      TimesheetLogEntry.record_status!(timesheet: self, by: by, from: from, to: to)
+      true
+    end
+    @days = nil
+    changed
+  end
+
+  # The computed hours per day and column, as they stand, for Transmise.
+  def save_figures!(now)
+    rows = live_days.flat_map do |day|
+      COMPUTED_COLUMNS.filter_map do |column|
+        hours = day.hours[column]
+        next if hours.zero?
+
+        { timesheet_id: id, worked_on: day.date, column: column.to_s, hours: hours.round(2), created_at: now, updated_at: now }
+      end
+    end
+    TimesheetSavedFigure.where(timesheet_id: id).delete_all
+    TimesheetSavedFigure.insert_all!(rows) if rows.any?
+  end
 
   def notes_by_day
     @notes_by_day ||= notes.chronological.includes(:author, :editor).group_by(&:day)

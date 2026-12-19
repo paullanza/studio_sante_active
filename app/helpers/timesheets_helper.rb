@@ -121,7 +121,43 @@ module TimesheetsHelper
     when "note_added" then "Note ajoutée, #{day} : « #{entry.after} »"
     when "note_edited" then "Note modifiée, #{day} : « #{entry.before} » → « #{entry.after} »"
     when "note_deleted" then "Note supprimée, #{day} : « #{entry.before} »"
+    when "status" then "Statut : #{timesheet_status_label(entry.before)} → #{timesheet_status_label(entry.after)}"
     else entry.kind
+    end
+  end
+
+  # Each status's badge colour (docs/ui.md « Badges »): Ouverte blue,
+  # Fermée orange (waiting for an admin), Vérifiée green, Transmise grey.
+  TIMESHEET_STATUS_BADGES = {
+    "ouverte" => "badge--planned",
+    "fermee" => "badge--warning",
+    "verifiee" => "badge--chargee",
+    "transmise" => "badge--neutral"
+  }.freeze
+
+  def timesheet_status_label(status)
+    Timesheet::STATUS_LABELS.fetch(status.to_s, status.to_s)
+  end
+
+  # A timesheet's status as a badge, always with its label.
+  def timesheet_status_badge(timesheet)
+    tag.span(timesheet.status_label, class: [ "badge", TIMESHEET_STATUS_BADGES.fetch(timesheet.status) ])
+  end
+
+  # What the status means for this timesheet, in one line: until when it is
+  # open, when it transmits on its own, or when it was transmitted.
+  def timesheet_status_hint(timesheet)
+    transmits = "Transmission automatique le #{timesheet_weekday(timesheet.transmits_at.to_date)} " \
+                "#{timesheet_short_date(timesheet.transmits_at.to_date)} à #{l(timesheet.transmits_at, format: '%H:%M')}."
+    case timesheet.status
+    when "ouverte"
+      last_day = timesheet.open_until.to_date
+      "Ouverte jusqu'au #{timesheet_weekday(last_day)} #{timesheet_short_date(last_day)} inclus. #{transmits}"
+    when "fermee" then "Seuls les admins la modifient. #{transmits}"
+    when "verifiee" then "Vérifiée par un·e admin. #{transmits}"
+    when "transmise"
+      at = timesheet.transmitted_at
+      "Transmise#{" le #{l(at, format: '%d/%m/%Y à %H:%M')}" if at}. Les heures calculées sont celles enregistrées à la transmission."
     end
   end
 

@@ -96,6 +96,15 @@ RSpec.describe TimesheetNotePolicy, type: :policy do
         expect(described_class.new(user, note_on(theirs))).to permit_action(:destroy)
         expect(described_class.new(user, note_on(theirs))).to forbid_action(:update)
       end
+
+      it "keeps a#{'n' if role == :admin} #{role} from adding or deleting notes once Transmise (ENG-83)" do
+        user = user_for(role)
+        theirs.update_columns(status: Timesheet.statuses[:transmise])
+
+        expect(described_class.new(user, note_on(theirs, author: user))).to permit_action(:show)
+        expect(described_class.new(user, note_on(theirs, author: user))).to forbid_actions(%i[create update destroy])
+        expect(described_class.new(user, note_on(theirs))).to forbid_action(:destroy)
+      end
     end
   end
 end

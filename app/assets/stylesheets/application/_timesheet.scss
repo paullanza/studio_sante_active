@@ -26,6 +26,39 @@
   font-size: 22px;
 }
 
+// A timesheet's status (timesheets/_status), under the header: the badge
+// and its line, then the admin's buttons. Also the period page's
+// « Transmettre les vérifiées » line.
+.timesheet-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.timesheet-status__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.timesheet-status__label {
+  margin: 0;
+}
+
+.timesheet-status__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
 .period-picker {
   display: flex;
   align-items: center;

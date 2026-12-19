@@ -2,8 +2,9 @@
 
 # Day notes on a timesheet (TimesheetNote). Whoever may enter hours on a
 # timesheet (TimesheetPolicy#enter_hours?: the owner and managers while it is
-# open, admins at any time) adds notes to it, and edits and deletes the notes
-# they wrote. Admins and super admins also delete anyone's note.
+# open, admins until it is Transmise) adds notes to it, and edits and deletes
+# the notes they wrote. Admins and super admins also delete anyone's note,
+# until Transmise.
 #
 # Released with the timesheet: TimesheetPolicy checks the feature switches.
 class TimesheetNotePolicy < ApplicationPolicy
@@ -21,7 +22,7 @@ class TimesheetNotePolicy < ApplicationPolicy
   end
 
   def destroy?
-    update? || (admin_or_above? && show?)
+    update? || (admin_or_above? && create?)
   end
 
   def permitted_attributes_for_create
