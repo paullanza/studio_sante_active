@@ -62,4 +62,32 @@ RSpec.describe PayPeriod do
     expect(periods.first.previous).to eq(periods.second)
     expect(periods.second.next).to eq(periods.first)
   end
+
+  # ENG-242: development starts the timesheet earlier; nothing else may.
+  describe "FIRST_KEPT" do
+    let(:earlier) { Date.new(2026, 9, 27) }
+
+    def env(name) = ActiveSupport::EnvironmentInquirer.new(name)
+
+    it "is 20 Dec 2026 in the test suite" do
+      expect(described_class::FIRST_KEPT).to eq(Date.new(2026, 12, 20))
+    end
+
+    it "stays 20 Dec 2026 in production and test, whatever is configured" do
+      expect(described_class.first_kept_for(env("production"), earlier)).to eq(Date.new(2026, 12, 20))
+      expect(described_class.first_kept_for(env("test"), earlier)).to eq(Date.new(2026, 12, 20))
+    end
+
+    it "takes the configured date in development" do
+      expect(described_class.first_kept_for(env("development"), earlier)).to eq(earlier)
+    end
+
+    it "stays 20 Dec 2026 in development when nothing is configured" do
+      expect(described_class.first_kept_for(env("development"), nil)).to eq(Date.new(2026, 12, 20))
+    end
+
+    it "refuses a configured date that doesn't start a pay period" do
+      expect { described_class.first_kept_for(env("development"), Date.new(2026, 9, 28)) }.to raise_error(ArgumentError)
+    end
+  end
 end

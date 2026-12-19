@@ -6,7 +6,24 @@ class PayPeriod
   LENGTH = 14
   # The first period kept in the app (ADR 0004): 20 Dec 2026 – 2 Jan 2027.
   # Earlier periods were paid from the spreadsheet and have no timesheet.
-  FIRST_KEPT = Date.new(2026, 12, 20)
+  LAUNCH = Date.new(2026, 12, 20)
+
+  # LAUNCH, everywhere but development, where
+  # `config.x.timesheet_first_kept` (config/environments/development.rb) may
+  # start it earlier, so the seeds can fill past periods to click through
+  # (ENG-242). Any other environment ignores the setting.
+  def self.first_kept_for(env, configured)
+    return LAUNCH unless env.development? && configured
+
+    date = configured.to_date
+    unless (date - ANCHOR).to_i.modulo(LENGTH).zero?
+      raise ArgumentError, "config.x.timesheet_first_kept must be the first day of a pay period, not #{date}"
+    end
+
+    date
+  end
+
+  FIRST_KEPT = first_kept_for(Rails.env, Rails.configuration.x.timesheet_first_kept)
 
   MONTHS = %w[janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.].freeze
 

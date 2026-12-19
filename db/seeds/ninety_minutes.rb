@@ -3,12 +3,14 @@
 # (ENG-240). The first is left free to book on « Saisir », where « Durée »
 # shows only « 1 h 30 »; the second has a 1 h 30 séance by c@c.c on her
 # « Feuille de temps », counted 1,5 h under Services spéciaux. Search for the
-# client by name (the seed prints it). Idempotent: keyed by purchase ids Fliip
-# doesn't use. Remove with:
-#   services = FliipService.where(remote_purchase_id: NINETY_MINUTES_SEED_PURCHASES)
+# client by name (the seed prints it). A third service, from the first kept
+# period, holds a 1 h 30 séance by c@c.c in the period before the current one
+# (ENG-242). Idempotent: keyed by purchase ids Fliip doesn't use. Remove with:
+#   services = FliipService.where(remote_purchase_id: NINETY_MINUTES_SEED_PURCHASES + [ NINETY_MINUTES_PAST_PURCHASE ])
 #   Session.where(fliip_service: services).delete_all
 #   services.delete_all
 NINETY_MINUTES_SEED_PURCHASES = [ 990_201, 990_202 ].freeze
+NINETY_MINUTES_PAST_PURCHASE = 990_203
 NINETY_MINUTES_SEED_NOTE = "[seed 90 min]".freeze
 
 definition = ServiceDefinition.find_or_create_by!(service_id: 1690) do |d|
@@ -44,4 +46,28 @@ else
                             updated_at: Time.current } ])
     puts "90-minute seed: 2 services on 1690 for #{client.full_name}, a 1 h 30 séance by #{trainer.email} on #{day}"
   end
+end
+
+# The 1 h 30 séance in a past period, on its own service so the two above
+# keep their allowance.
+past_period = Timesheet.periods.second
+past_client = FliipService.where(remote_purchase_id: NINETY_MINUTES_SEED_PURCHASES).first&.fliip_user
+past_trainer = User.find_by(email: "c@c.c")
+
+if FliipService.exists?(remote_purchase_id: NINETY_MINUTES_PAST_PURCHASE)
+  puts "90-minute past seed: already there"
+elsif past_period.nil? || past_client.nil? || past_trainer.nil? || !definition.ninety_minutes?
+  puts "90-minute past seed: skipped, no past period, client or c@c.c"
+else
+  first_day = Timesheet.first_period.starts_on
+  service = FliipService.create!(fliip_user: past_client, remote_purchase_id: NINETY_MINUTES_PAST_PURCHASE,
+                                 service_id: definition.service_id, service_name: definition.service_name,
+                                 purchase_status: "A", purchase_date: first_day.in_time_zone, start_date: first_day,
+                                 expire_date: 60.days.from_now.to_date)
+  at = TimesheetSeed.at(past_period, 3, 14)
+  Session.insert_all!([ { user_id: past_trainer.id, created_by_id: past_trainer.id, fliip_service_id: service.id,
+                          fliip_user_id: past_client.id, session_type: 0, present: true, duration: Session::NINETY_MINUTES,
+                          occurred_at: at, confirmed: true, confirmed_at: Time.current, note: NINETY_MINUTES_SEED_NOTE,
+                          created_at: Time.current, updated_at: Time.current } ])
+  puts "90-minute past seed: a 1 h 30 séance by #{past_trainer.email} on #{at.to_date}"
 end
