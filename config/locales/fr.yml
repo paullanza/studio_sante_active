@@ -9,6 +9,12 @@ fr:
           has_one: "Impossible de supprimer : un enregistrement %{record} dépendant existe."
           has_many: "Impossible de supprimer : des enregistrements %{record} dépendants existent."
     attributes:
+      timesheet_log_entry:
+        day: "Jour"
+        column: "Colonne"
+        after: "Nouvelles heures"
+        reason: "Raison"
+        author: "Auteur·e"
       user:
         email: "Courriel"
         password: "Mot de passe"

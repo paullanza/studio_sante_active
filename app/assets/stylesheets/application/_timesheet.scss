@@ -59,6 +59,42 @@
   gap: 4px 16px;
 }
 
+// A super admin's changes to a Transmise timesheet (timesheets/
+// _transmitted_changes): one .alert--warning each, at the top of the page.
+.timesheet-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timesheet-change__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// « Modifier la feuille transmise » (timesheets/_transmitted_change_form),
+// super admins only: the summary reads as a small secondary button.
+.timesheet-change-form > summary {
+  width: fit-content;
+  list-style: none;
+  cursor: pointer;
+}
+
+.timesheet-change-form > summary::-webkit-details-marker {
+  display: none;
+}
+
+.timesheet-change-form__form {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
 .period-picker {
   display: flex;
   align-items: center;

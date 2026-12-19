@@ -72,7 +72,28 @@ RSpec.describe TimesheetsHelper, type: :helper do
     it "names an entered cell by its column and day" do
       expect(helper.timesheet_cell_label(:dossiers, Date.new(2026, 12, 21))).to eq("Dossiers, lun. 21/12")
       expect(helper.timesheet_cell_label("ceg", nil)).to eq("CEG")
-      expect(helper.timesheet_cell_label("prive_present", nil)).to eq("Heures")
+      expect(helper.timesheet_cell_label("prive_present", nil)).to eq("Ent. privé, Présent")
+      expect(helper.timesheet_cell_label("total", nil)).to eq("Heures")
+    end
+  end
+
+  describe "a super admin's change to a Transmise timesheet" do
+    let(:change) do
+      build(:timesheet_log_entry, kind: "transmitted_change", day: Date.new(2026, 12, 21), column: "semi_absent",
+                                  before: "1.0", after: "0.5", reason: "Faute de frappe")
+    end
+
+    it "reads as one line in the log" do
+      expect(helper.timesheet_log_change(change))
+        .to eq("Modifiée après transmission, Semi-privé, Absent, lun. 21/12 : 1 → 0,5 · Raison : « Faute de frappe »")
+    end
+
+    it "offers the period's 14 days and every column" do
+      timesheet = build(:timesheet)
+
+      expect(helper.timesheet_change_day_choices(timesheet).first).to eq([ "dim. 20/12/2026", "2026-12-20" ])
+      expect(helper.timesheet_change_day_choices(timesheet).size).to eq(14)
+      expect(helper.timesheet_change_column_choices.map(&:last)).to eq(Timesheet::COLUMNS.map(&:to_s))
     end
   end
 

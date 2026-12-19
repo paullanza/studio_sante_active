@@ -33,6 +33,17 @@ module TimesheetsHelper
   # The entered columns' names, for a cell's label and its errors.
   TIMESHEET_ENTERED_LABELS = { admin: "Admin", ceg: "CEG", comptoir: "Comptoir", dossiers: "Dossiers" }.freeze
 
+  # Every column's name in full, for a super admin's change to a Transmise
+  # timesheet (its form and its message), in Timesheet::COLUMNS order.
+  TIMESHEET_COLUMN_LABELS = TIMESHEET_ENTERED_LABELS.merge(
+    prive_present: "Ent. privé, Présent",
+    prive_absent: "Ent. privé, Absent",
+    semi_present: "Semi-privé, Présent",
+    semi_absent: "Semi-privé, Absent",
+    speciaux_present: "Serv. spéciaux, Présent",
+    speciaux_absent: "Serv. spéciaux, Absent"
+  ).freeze
+
   # Ids the Turbo Streams of TimesheetEntriesController replace: an entered
   # cell, and a day's total.
   def timesheet_cell_id(date, column)
@@ -46,7 +57,7 @@ module TimesheetsHelper
   # « Admin, lun. 21/12 »: an entered cell's label for screen readers, and
   # what a refused value's message starts with.
   def timesheet_cell_label(column, date)
-    name = TIMESHEET_ENTERED_LABELS.fetch(column.to_s.to_sym, "Heures")
+    name = TIMESHEET_COLUMN_LABELS.fetch(column.to_s.to_sym, "Heures")
     date ? "#{name}, #{timesheet_weekday(date)} #{timesheet_short_date(date)}" : name
   end
 
@@ -116,14 +127,30 @@ module TimesheetsHelper
   def timesheet_log_change(entry)
     day = entry.day && "#{timesheet_weekday(entry.day)} #{timesheet_short_date(entry.day)}"
     case entry.kind
-    when "hours"
-      "#{timesheet_cell_label(entry.column, entry.day)} : #{timesheet_decimal_hours(entry.before)} → #{timesheet_decimal_hours(entry.after)}"
+    when "hours" then timesheet_hours_change(entry)
     when "note_added" then "Note ajoutée, #{day} : « #{entry.after} »"
     when "note_edited" then "Note modifiée, #{day} : « #{entry.before} » → « #{entry.after} »"
     when "note_deleted" then "Note supprimée, #{day} : « #{entry.before} »"
     when "status" then "Statut : #{timesheet_status_label(entry.before)} → #{timesheet_status_label(entry.after)}"
+    when "transmitted_change"
+      "Modifiée après transmission, #{timesheet_hours_change(entry)} · Raison : « #{entry.reason} »"
     else entry.kind
     end
+  end
+
+  # « Admin, lun. 21/12 : 1,5 → 2 »: one cell's hours before and after.
+  def timesheet_hours_change(entry)
+    "#{timesheet_cell_label(entry.column, entry.day)} : #{timesheet_decimal_hours(entry.before)} → #{timesheet_decimal_hours(entry.after)}"
+  end
+
+  # The choices of a super admin's change to a Transmise timesheet: its 14
+  # days (« lun. 21/12/2026 ») and every column.
+  def timesheet_change_day_choices(timesheet)
+    timesheet.period.range.map { |date| [ "#{timesheet_weekday(date)} #{l(date)}", date.iso8601 ] }
+  end
+
+  def timesheet_change_column_choices
+    Timesheet::COLUMNS.map { |column| [ TIMESHEET_COLUMN_LABELS.fetch(column), column.to_s ] }
   end
 
   # Each status's badge colour (docs/ui.md « Badges »): Ouverte blue,

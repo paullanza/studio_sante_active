@@ -50,4 +50,33 @@ RSpec.describe TimesheetLogEntry do
 
     expect(timesheet.log_entries.newest_first).to eq([ newer, older ])
   end
+
+  describe "a super admin's change to a Transmise timesheet" do
+    let(:super_admin) { create(:user, :super_admin) }
+
+    def change(**attrs)
+      build(:timesheet_log_entry, timesheet: timesheet, author: super_admin, kind: "transmitted_change",
+                                  column: "prive_present", before: "1.0", after: "0.5", reason: "Faute de frappe", **attrs)
+    end
+
+    it "takes any column, entered or computed, with a reason" do
+      expect(change).to be_valid
+      expect(change(column: "admin")).to be_valid
+      expect(change(column: "total")).not_to be_valid
+    end
+
+    it "needs a reason, a day in the period and an author" do
+      expect(change(reason: " ")).not_to be_valid
+      expect(change(reason: nil)).not_to be_valid
+      expect(change(day: timesheet.starts_on - 1)).not_to be_valid
+      expect(change(author: nil)).not_to be_valid
+    end
+
+    it "is listed among the timesheet's changes after transmission, not the other kinds" do
+      create(:timesheet_log_entry, timesheet: timesheet)
+      kept = change.tap(&:save!)
+
+      expect(timesheet.transmitted_changes).to eq([ kept ])
+    end
+  end
 end

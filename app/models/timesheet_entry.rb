@@ -17,6 +17,22 @@ class TimesheetEntry < ApplicationRecord
   validate :hours_typed_as_decimal_hours
   validate :worked_on_a_day_that_happened
 
+  # What's wrong with hours as typed (« 1,5 », « 0.25 », or a number), or nil
+  # when they are fine: non-negative, at most two decimals, at most MAX_HOURS.
+  # Also checks a super admin's change to a Transmise timesheet
+  # (Timesheet#change_transmitted), computed columns included.
+  def self.hours_error(value)
+    raw = value.is_a?(String) ? value.strip.tr(",", ".") : value
+    return "doit être un nombre positif avec au plus deux décimales (ex. 1,25)" if raw.is_a?(String) && !raw.match?(HOURS_FORMAT)
+
+    hours = BigDecimal(raw.to_s)
+    if hours > MAX_HOURS
+      "ne peut pas dépasser #{MAX_HOURS} h par jour"
+    elsif hours.negative?
+      "ne peut pas être négatif"
+    end
+  end
+
   # Accepts « 1,5 » as well as « 1.5 ».
   def hours=(value)
     super(value.is_a?(String) ? value.strip.tr(",", ".") : value)
@@ -28,21 +44,19 @@ class TimesheetEntry < ApplicationRecord
     raw = hours_before_type_cast
     return if raw.blank?
 
-    if raw.is_a?(String) && !raw.match?(HOURS_FORMAT)
-      errors.add(:hours, "doit être un nombre positif avec au plus deux décimales (ex. 1,25)")
-    elsif hours > MAX_HOURS
-      errors.add(:hours, "ne peut pas dépasser #{MAX_HOURS} h par jour")
-    elsif hours.negative?
-      errors.add(:hours, "ne peut pas être négatif")
-    end
+    message = self.class.hours_error(raw)
+    errors.add(:hours, message) if message
   end
 
+  # A Transmise timesheet's period has always ended (Timesheet::TRANSITIONS),
+  # so a super admin's change to it (Timesheet#change_transmitted) skips the
+  # « today or before » check.
   def worked_on_a_day_that_happened
     return if worked_on.blank? || timesheet.nil?
 
     if !timesheet.period.range.cover?(worked_on)
       errors.add(:worked_on, "doit être dans la période de la feuille de temps")
-    elsif worked_on > Date.current
+    elsif worked_on > Date.current && !timesheet.transmise?
       errors.add(:worked_on, "ne peut pas être après aujourd'hui")
     end
   end

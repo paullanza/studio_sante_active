@@ -14,6 +14,7 @@
 # - Status (behind `timesheet_transmission` for non-admins): shown on both
 #   timesheet pages. « Vérifier », « Rouvrir » and « Transmettre » are for
 #   admins and super admins, where the status allows them.
+# - A Transmise timesheet: only a super admin changes it (change_transmitted?).
 #
 # While a switch is off, only admins and super admins see what it hides.
 # Nothing else checks the switches: controllers and views ask this policy.
@@ -37,8 +38,8 @@ class TimesheetPolicy < ApplicationPolicy
 
   # Typing entered hours (Admin, CEG, Comptoir, Dossiers) and adding notes:
   # admins and super admins until the timesheet is Transmise, everyone else
-  # while it is open (Timesheet#open?). Super admins' changes to a Transmise
-  # timesheet come later (ENG-230).
+  # while it is open (Timesheet#open?). A Transmise timesheet changes only
+  # through change_transmitted?.
   def enter_hours?
     show? && (admin_or_above? ? !record.transmise? : record.open?)
   end
@@ -53,6 +54,14 @@ class TimesheetPolicy < ApplicationPolicy
   # while it is off, only admins and super admins see it.
   def show_status?
     show? && transmission_released?
+  end
+
+  # A super admin's change to a Transmise timesheet (ADR 0004,
+  # Timesheet#change_transmitted): super admins only, not admins, on any
+  # timesheet they see, their own included. No feature switch: nobody else
+  # can do it. Everyone who sees the timesheet sees the changes made.
+  def change_transmitted?
+    super_admin? && show? && record.transmise?
   end
 
   # « Vérifier »: Fermée → Vérifiée.

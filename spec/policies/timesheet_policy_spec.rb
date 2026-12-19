@@ -347,4 +347,35 @@ RSpec.describe TimesheetPolicy, type: :policy do
       expect(described_class.new(user_for(:employee), Timesheet)).to forbid_action(:show_hhmm)
     end
   end
+
+  describe "a super admin's change to a Transmise timesheet" do
+    let(:owner) { create(:user) }
+
+    def timesheet_in(status, user: owner)
+      build(:timesheet, user: user, starts_on: period.starts_on, status: status)
+    end
+
+    it "lets a super admin change any Transmise timesheet, their own included, with every switch off" do
+      super_admin = user_for(:super_admin)
+
+      expect(described_class.new(super_admin, timesheet_in(:transmise))).to permit_action(:change_transmitted)
+      expect(described_class.new(super_admin, timesheet_in(:transmise, user: super_admin))).to permit_action(:change_transmitted)
+    end
+
+    it "lets a super admin make it only once the timesheet is Transmise" do
+      %i[ouverte fermee verifiee].each do |status|
+        expect(described_class.new(user_for(:super_admin), timesheet_in(status))).to forbid_action(:change_transmitted)
+      end
+    end
+
+    it "refuses it to everyone else, admins and the owner included, whatever the switches" do
+      FeatureSwitch::NAMES.each { |name| FeatureSwitch.turn_on!(name) }
+
+      [ owner, user_for(:manager), user_for(:admin) ].each do |user|
+        expect(described_class.new(user, timesheet_in(:transmise))).to forbid_action(:change_transmitted)
+      end
+      admin = user_for(:admin)
+      expect(described_class.new(admin, timesheet_in(:transmise, user: admin))).to forbid_action(:change_transmitted)
+    end
+  end
 end

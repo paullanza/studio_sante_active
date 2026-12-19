@@ -22,4 +22,22 @@ RSpec.describe TimesheetEntry do
     expect(build(:timesheet_entry, timesheet: entry.timesheet, worked_on: entry.worked_on)).not_to be_valid
     expect(build(:timesheet_entry, timesheet: entry.timesheet, worked_on: entry.worked_on, column: "ceg")).to be_valid
   end
+
+  it "refuses a day after today, except on a Transmise timesheet, whose period has always ended" do
+    open_one = create(:timesheet)
+    transmitted = create(:timesheet, status: :transmise)
+
+    expect(build(:timesheet_entry, timesheet: open_one, worked_on: Date.new(2026, 12, 30))).not_to be_valid
+    expect(build(:timesheet_entry, timesheet: transmitted, worked_on: Date.new(2026, 12, 30))).to be_valid
+  end
+
+  describe ".hours_error" do
+    it "says what is wrong with hours as typed, or nothing" do
+      expect(described_class.hours_error("1,25")).to be_nil
+      expect(described_class.hours_error("1.333")).to include("deux décimales")
+      expect(described_class.hours_error("-1")).to include("deux décimales")
+      expect(described_class.hours_error("25")).to eq("ne peut pas dépasser 24 h par jour")
+      expect(described_class.hours_error(-1)).to eq("ne peut pas être négatif")
+    end
+  end
 end

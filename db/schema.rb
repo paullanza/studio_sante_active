@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_015015) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_032811) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "unaccent"
@@ -343,6 +343,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_015015) do
     t.text "after"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "reason"
     t.index ["author_id"], name: "index_timesheet_log_entries_on_author_id"
     t.index ["timesheet_id", "created_at"], name: "index_timesheet_log_entries_on_timesheet_id_and_created_at"
   end

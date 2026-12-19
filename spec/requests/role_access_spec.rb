@@ -195,6 +195,9 @@ RSpec.describe "Role-based access", type: :request do
         "W11 POST /feuilles-de-temps/:id/transmettre (transmission on)" => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post transmit_timesheet_path(closed_timesheet.call(:fermee)) } }],
         "W11 POST /feuilles-de-temps/:id/verifier (switches off)"       => [ADMINS, -> { post verify_timesheet_path(closed_timesheet.call(:fermee)) }],
         "W12 POST /feuilles-de-temps/transmettre (transmission on)"     => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post transmit_period_timesheets_path(periode: PayPeriod::FIRST_KEPT.iso8601) } }],
+        # A super admin's change to a Transmise timesheet (ENG-230): super admins only, no switch.
+        "W13 POST /feuilles-de-temps/:id/modification-transmise" => [%i[super_admin], -> { with_switches(:timesheet, :timesheet_transmission) { post timesheet_transmitted_changes_path(closed_timesheet.call(:transmise)), params: { timesheet_log_entry: { day: PayPeriod::FIRST_KEPT.iso8601, column: "admin", after: "1", reason: "x" } } } }],
+        "W13 POST /feuilles-de-temps/:id/modification-transmise (switches off)" => [%i[super_admin], -> { post timesheet_transmitted_changes_path(closed_timesheet.call(:transmise)), params: { timesheet_log_entry: { day: PayPeriod::FIRST_KEPT.iso8601, column: "admin", after: "1", reason: "x" } } }],
         "P1 GET /mot-de-passe-oublie"        => [ALL, -> { get password_help_path }],
         "P2 GET /profil"                     => [ALL, -> { get profile_path }],
         "P2 PATCH /profil"                   => [ALL, -> { patch profile_path, params: { user: { phone: "514-555-0000" } } }],
