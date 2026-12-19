@@ -535,12 +535,13 @@ class Timesheet < ApplicationRecord
   # column's difference is then corrected, the séance being the only control:
   # - while the same source already has an unpaid automatic correction for
   #   this day and column (on a timesheet not yet Transmise), that one takes
-  #   the difference: its hours change, or it goes away at 0. Each such
-  #   change is logged on its timesheet (« automatic_correction_changed »);
+  #   the difference: its hours change, or it goes away at 0, and its note
+  #   now names this change;
   # - otherwise (none yet, or it is paid already), a new automatic correction
   #   goes on the staff member's current timesheet (.paying_timesheet),
   #   linked to `source`, dated to the day worked, with a generated note.
-  # Afterwards the day's hours now equal its saved figures plus its automatic
+  # Either way the timesheet that pays it logs it, « Automatique »
+  # (« automatic_correction_changed »). Afterwards the day's hours now equal its saved figures plus its automatic
   # corrections, so running it again does nothing. Under a lock on this
   # timesheet, so two changes at once can't both correct the same
   # difference. Returns the corrections made or changed.
@@ -552,13 +553,15 @@ class Timesheet < ApplicationRecord
     paying = self.class.paying_timesheet(user, after: period, today: today)
     with_lock do
       late_differences(date).map do |column, hours|
+        note = late_change_note(source, date, event)
         unpaid = unpaid_correction(date, column, source)
         if unpaid
-          absorb!(unpaid, hours)
+          absorb!(unpaid, hours, note)
         else
-          paying.corrections.create!(column: column.to_s, hours: hours, worked_on: date,
-                                     note: late_change_note(source, date, event), transmitted_timesheet: self,
-                                     source_type: source.type, source_id: source.id)
+          correction = paying.corrections.create!(column: column.to_s, hours: hours, worked_on: date, note: note,
+                                                  transmitted_timesheet: self, source_type: source.type, source_id: source.id)
+          log_automatic!(correction, before: 0, after: correction.hours)
+          correction
         end
       end
     end
@@ -686,15 +689,23 @@ class Timesheet < ApplicationRecord
   end
 
   # An unpaid automatic correction takes `difference`: new hours, or gone at
-  # 0. Logged on its timesheet, « Automatique ».
-  def absorb!(correction, difference)
+  # 0, and the note of the change that caused it (`note`).
+  def absorb!(correction, difference, note)
     before = correction.hours
     after = before + difference
+    correction.note = note
     after.zero? ? correction.destroy! : correction.update!(hours: after)
+    log_automatic!(correction, before: before, after: after)
+    correction
+  end
+
+  # Logs an automatic correction made or changed, on the timesheet that pays
+  # it, « Automatique »: the hours before and after (« 0 » when it was just
+  # made, or once gone), and its note.
+  def log_automatic!(correction, before:, after:)
     TimesheetLogEntry.create!(timesheet: correction.timesheet, kind: "automatic_correction_changed", day: correction.worked_on,
                               column: correction.column, before: before.to_d.to_s("F"), after: after.to_d.to_s("F"),
                               reason: correction.note)
-    correction
   end
 
   # One day's computed hours from its séances and consultations as they are

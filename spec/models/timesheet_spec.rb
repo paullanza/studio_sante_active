@@ -816,6 +816,9 @@ RSpec.describe Timesheet do
       expect(correction.note).to eq("Séance du 21 déc. enregistrée après transmission")
       expect(described_class.find(current.id).hours[:prive_present]).to eq(1.0)
       expect(described_class.find(timesheet.id).hours[:prive_present]).to eq(0.0)
+      expect(current.log_entries.sole).to have_attributes(kind: "automatic_correction_changed", author: nil, day: monday,
+                                                          column: "prive_present", before: "0.0", after: "1.0",
+                                                          reason: "Séance du 21 déc. enregistrée après transmission")
     end
 
     it "doesn't count the same change twice" do
@@ -839,8 +842,36 @@ RSpec.describe Timesheet do
 
       expect(corrections_on).to be_empty
       expect(uncorrected(timesheet, monday)).to be_empty
-      expect(current.log_entries.sole).to have_attributes(kind: "automatic_correction_changed", author: nil, day: monday,
-                                                          column: "prive_present", before: "-0.5", after: "0.0")
+      expect(current.log_entries.order(:id).map { |e| [ e.kind, e.author, e.before, e.after ] }).to eq([
+        [ "automatic_correction_changed", nil, "0.0", "-0.5" ], [ "automatic_correction_changed", nil, "-0.5", "0.0" ]
+      ])
+    end
+
+    it "rewrites an unpaid correction's note for the change that adjusted it" do
+      transmit(timesheet)
+      session = seance(prive, nine)
+      late(session)
+
+      session.update!(duration: 0.5)
+      late(session)
+
+      correction = described_class.find(current.id).corrections_list.sole
+      expect([ correction.hours.to_f, correction.note ]).to eq([ 0.5, "Séance du 21 déc. modifiée après transmission" ])
+      expect(current.log_entries.order(:id).last).to have_attributes(before: "1.0", after: "0.5",
+                                                                     reason: "Séance du 21 déc. modifiée après transmission")
+    end
+
+    it "notes « supprimée » when deleting a séance adjusts its unpaid correction" do
+      session = seance(prive, nine)
+      transmit(timesheet)
+      session.update!(duration: 0.5)
+      late(session)
+
+      session.destroy!
+      late(session)
+
+      correction = described_class.find(current.id).corrections_list.sole
+      expect([ correction.hours.to_f, correction.note ]).to eq([ -1.0, "Séance du 21 déc. supprimée après transmission" ])
     end
 
     it "corrects a paid correction with a new one" do
@@ -939,7 +970,8 @@ RSpec.describe Timesheet do
       late(session)
 
       expect(corrections_on).to be_empty
-      expect(current.log_entries.sole).to have_attributes(kind: "automatic_correction_changed", before: "1.0", after: "0.0")
+      expect(current.log_entries.order(:id).last).to have_attributes(kind: "automatic_correction_changed", before: "1.0", after: "0.0",
+                                                                     reason: "Séance du 21 déc. supprimée après transmission")
     end
 
     it "leaves another source's unpaid correction alone on the same day" do

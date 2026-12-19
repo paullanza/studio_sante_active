@@ -136,10 +136,7 @@ module TimesheetsHelper
       "Modifiée après transmission, #{timesheet_hours_change(entry)} · Raison : « #{entry.reason} »"
     when "correction_added" then "Ajustement ajouté : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
     when "correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
-    when "automatic_correction_changed"
-      "Ajustement automatique #{entry.after.to_d.zero? ? 'retiré' : 'modifié'} : " \
-        "#{TIMESHEET_COLUMN_LABELS.fetch(entry.column.to_s.to_sym, entry.column)} pour le #{timesheet_day_worked(entry.day)}, " \
-        "#{timesheet_signed_hours(entry.before)} → #{timesheet_signed_hours(entry.after)} · « #{entry.reason} »"
+    when "automatic_correction_changed" then timesheet_automatic_correction_change(entry)
     when "transmitted_correction_added"
       "Modifiée après transmission, ajustement ajouté : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
     when "transmitted_correction_removed"
@@ -157,6 +154,21 @@ module TimesheetsHelper
     when "transmitted_correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)}"
     else timesheet_hours_change(entry)
     end
+  end
+
+  # An automatic correction made, changed or dropped, as its log line keeps
+  # it: « Ajustement automatique ajouté : Ent. privé, Présent +1 h pour le
+  # lun. 23/11/2026 · « note » », « … modifié : … +1 → +0,5 h … », « … retiré :
+  # … -0,5 h … ».
+  def timesheet_automatic_correction_change(entry)
+    before = entry.before.to_d
+    after = entry.after.to_d
+    word, hours = if before.zero? then [ "ajouté", timesheet_signed_hours(after) ]
+    elsif after.zero? then [ "retiré", timesheet_signed_hours(before) ]
+    else [ "modifié", "#{timesheet_signed_hours(before)} → #{timesheet_signed_hours(after)}" ]
+    end
+    column = TIMESHEET_COLUMN_LABELS.fetch(entry.column.to_s.to_sym, entry.column)
+    "Ajustement automatique #{word} : #{column} #{hours} h pour le #{timesheet_day_worked(entry.day)} · « #{entry.reason} »"
   end
 
   # « CEG, +1,5 pour le jeu. 10/12/2026 »: a correction as its log line

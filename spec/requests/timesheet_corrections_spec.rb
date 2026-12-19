@@ -293,7 +293,18 @@ RSpec.describe "Hours corrections", type: :request do
       get staff_timesheet_path(owner, periode: current.period.to_param)
 
       entry = page.at_css("#timesheet_log .timesheet-log__entry")
-      expect(entry.text).to include("Ajustement automatique modifié : Ent. privé, Présent pour le lun. 21/12/2026, +1 → +1,5", "Automatique")
+      expect(entry.text).to include("Ajustement automatique modifié : Ent. privé, Présent +1 → +1,5 h pour le lun. 21/12/2026", "Automatique")
+    end
+
+    it "shows a new automatic correction in the log as « ajouté »" do
+      TimesheetLogEntry.create!(timesheet: current, kind: "automatic_correction_changed", day: correction.worked_on,
+                                column: "prive_present", before: "0.0", after: "1.0", reason: correction.note)
+      sign_in create(:user, :admin)
+
+      get staff_timesheet_path(owner, periode: current.period.to_param)
+
+      expect(page.at_css("#timesheet_log .timesheet-log__entry").text)
+        .to include("Ajustement automatique ajouté : Ent. privé, Présent +1 h pour le lun. 21/12/2026 · « Séance du 21 déc. enregistrée après transmission »")
     end
   end
 end
