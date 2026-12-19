@@ -1,9 +1,10 @@
 # Development only (db/seeds.rb loads it in development, never on Render):
 # « Feuilles de temps » (ENG-82). Séances and consultations for b@b.b
-# (manager), d@d.d and e@e.e (employees) in the period the timesheets open
-# on, so the period page lists several staff with hours beside c@c.c and
-# a@a.a (db/seeds/timesheet.rb), and a note b@b.b added to c@c.c's
-# timesheet, so its log shows. Idempotent: the séances are written once and
+# (manager), d@d.d and e@e.e (employees) in every kept period up to the one
+# the timesheets open on, so the period page lists several staff with hours
+# beside c@c.c and a@a.a (db/seeds/timesheet.rb), and a note b@b.b added to
+# c@c.c's timesheet, so its log shows. Past periods leave a few séances out
+# and are confirmed. Idempotent: the séances are written once per period and
 # the note only while b@b.b has none there. Remove with:
 #   Session.where(note: "[seed timesheet staff]").delete_all
 #   Consultation.where(note: "[seed timesheet staff]").delete_all
@@ -44,28 +45,33 @@ module TimesheetStaffSeed
   end
 
   def seed_hours
-    return puts("Timesheet staff seed: already there") if Session.exists?(note: SEED_NOTE)
-
     users = User.where(email: SEANCES.keys).index_by(&:email)
-    services = TimesheetSeed.pick_services
-    return puts("Timesheet staff seed: no dev accounts or services") if users.empty? || services.size < 3
+    return puts("Timesheet staff seed: no dev accounts or services") if users.empty? || TimesheetSeed.service_pool.size < 3
 
-    period = Timesheet.default_period
+    Timesheet.periods.each_with_index { |period, age| seed_period(period, age, users) }
+  end
+
+  def seed_period(period, age, users)
+    return puts("Timesheet staff seed: already there for #{period.label}") if Session.in_period(period).exists?(note: SEED_NOTE)
+
     now = Time.current
+    confirmed = age.positive?
     sessions = users.flat_map do |email, user|
-      SEANCES.fetch(email).map do |offset, hour, category, duration, outcome|
-        service = services.fetch(category)
+      SEANCES.fetch(email).each_with_index.filter_map do |(offset, hour, category, duration, outcome), i|
+        next unless TimesheetSeed.keep?(i, age)
+
+        service = TimesheetSeed.service(category, i + age + 3)
         { user_id: user.id, created_by_id: user.id, fliip_service_id: service.id, fliip_user_id: service.fliip_user_id,
           session_type: (outcome == :absence ? 1 : 0), present: (outcome == :present), duration: duration,
-          occurred_at: TimesheetSeed.at(period, offset, hour), confirmed: false, note: SEED_NOTE,
-          created_at: now, updated_at: now }
+          occurred_at: TimesheetSeed.at(period, offset, hour), confirmed: confirmed, confirmed_at: (now if confirmed),
+          note: SEED_NOTE, created_at: now, updated_at: now }
       end
     end
     consultations = users.flat_map do |email, user|
       CONSULTATIONS.fetch(email, []).each_with_index.map do |(offset, hour, present), i|
         { user_id: user.id, created_by_id: user.id, first_name: "Prospect", last_name: "#{email[0].upcase}#{i + 1}",
           phone_number: "51455502#{i}#{user.id % 10}", present: present, occurred_at: TimesheetSeed.at(period, offset, hour),
-          confirmed: false, note: SEED_NOTE, created_at: now, updated_at: now }
+          confirmed: confirmed, confirmed_at: (now if confirmed), note: SEED_NOTE, created_at: now, updated_at: now }
       end
     end
 

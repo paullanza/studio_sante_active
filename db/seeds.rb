@@ -129,7 +129,7 @@ load Rails.root.join("db/seeds/semi_prive.rb") if Rails.env.development?
 # Feature switches on, and séances for « Feuille de temps ». Never in
 # production: Paul turns each switch on there from the console.
 load Rails.root.join("db/seeds/timesheet.rb") if Rails.env.development?
-# Entered hours on c@c.c's « Feuille de temps », for the days that have happened.
+# Entered hours on the dev staff's « Feuille de temps » in every kept period.
 load Rails.root.join("db/seeds/timesheet_entries.rb") if Rails.env.development?
 # Séances for b@b.b, d@d.d and e@e.e, and a logged note by b@b.b on c@c.c's
 # timesheet, for « Feuilles de temps ».
@@ -139,6 +139,6 @@ load Rails.root.join("db/seeds/timesheet_staff.rb") if Rails.env.development?
 load Rails.root.join("db/seeds/confirmations.rb") if Rails.env.development?
 # A client on allocation 1690 (90-minute séances), and a 1 h 30 séance on c@c.c's timesheet.
 load Rails.root.join("db/seeds/ninety_minutes.rb") if Rails.env.development?
-# Timesheet statuses on the period « Feuilles de temps » opens on: d@d.d Fermée,
-# e@e.e Vérifiée, b@b.b Transmise (c@c.c and a@a.a stay Ouverte).
+# Timesheet statuses by the age of the period: the current one Ouverte, the one
+# before Fermée, then Vérifiée, older ones Transmise, and a super admin change.
 load Rails.root.join("db/seeds/timesheet_statuses.rb") if Rails.env.development?

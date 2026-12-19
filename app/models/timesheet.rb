@@ -631,6 +631,6 @@ class Timesheet < ApplicationRecord
     return if starts_on.blank?
 
     errors.add(:starts_on, "doit être le premier jour d'une période de paie") unless PayPeriod.containing(starts_on).starts_on == starts_on
-    errors.add(:starts_on, "doit être le 20/12/2026 ou après") if starts_on < PayPeriod::FIRST_KEPT
+    errors.add(:starts_on, "doit être le #{PayPeriod::FIRST_KEPT.strftime('%d/%m/%Y')} ou après") if starts_on < PayPeriod::FIRST_KEPT
   end
 end

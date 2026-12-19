@@ -22,10 +22,13 @@ else
                      .where.not(id: taken).where.not(user_firstname: [ nil, "" ])
                      .order(:id).limit(SEMI_PRIVE_SEED_PURCHASES.size).to_a
 
+  # From a week ago, or from the first kept period when that is earlier, so
+  # the past timesheets' groups (db/seeds/timesheet.rb) fall in the service.
+  start = [ 7.days.ago.to_date, Timesheet.first_period.starts_on ].min
   clients.zip(SEMI_PRIVE_SEED_PURCHASES).each do |client, purchase_id|
     FliipService.create!(fliip_user: client, remote_purchase_id: purchase_id, service_id: definition.service_id,
                          service_name: definition.service_name, purchase_status: "A",
-                         purchase_date: 7.days.ago, start_date: 7.days.ago.to_date, expire_date: 90.days.from_now.to_date)
+                         purchase_date: start.in_time_zone, start_date: start, expire_date: 90.days.from_now.to_date)
   end
   puts "Semi-privé seed: #{definition.service_name} for #{clients.map(&:full_name).join(', ')}"
 end
