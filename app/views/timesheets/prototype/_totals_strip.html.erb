@@ -1,21 +1,30 @@
-<%# PROTOTYPE (ENG-243): every total on one compact line instead of tiles:
-    each category with its two weeks under it, corrections, the total.
-    Locals: timesheet. %>
-<% weeks = timesheet.weeks %>
-<% corr = proto_corrections_by_column(timesheet) %>
+<%# PROTOTYPE (ENG-243): every total in one row of cards: each category, then
+    the total. Under the period's figure, a block per week as payroll gets
+    them (Timesheet#payroll_weeks): week 1 includes the ajustements, with
+    « (dont +1,5 ajust.) » beside it. Locals: timesheet. %>
+<% payroll = timesheet.payroll_weeks %>
+<% adjust = timesheet.corrections_hours %>
+<% cards = TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.map { |key, label| [ key, label, ->(h) { h.by_category.fetch(key) } ] } %>
+<% cards << [ :total, "Total", ->(h) { h.total } ] %>
 <section class="proto-strip" aria-label="Totaux">
-  <% TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.each do |key, label| %>
-    <% hours = timesheet.hours.by_category.fetch(key) %>
-    <% c = Timesheet::PAY_CATEGORIES.fetch(key).sum { |col| corr.fetch(col, 0) } %>
-    <div class="proto-strip__item proto-cat--<%= key %> <%= "is-zero" if hours.zero? && c.zero? %>">
-      <span class="proto-strip__label"><%= label %></span>
-      <span class="proto-strip__value"><%= timesheet_decimal_hours(hours) %></span>
-      <span class="proto-strip__weeks"><%= weeks.map { |w| timesheet_decimal_hours(w.hours.by_category.fetch(key)) }.join(" · ") %><%= " · ajust. #{proto_signed_hours(c)}" unless c.zero? %></span>
+  <% cards.each do |key, label, pick| %>
+    <% period = pick.call(timesheet.hours) %>
+    <% adj = pick.call(adjust) %>
+    <div class="<%= class_names("proto-strip__item", "proto-cat--#{key}", "proto-strip__item--total" => key == :total, "is-zero" => period.zero? && adj.zero?) %>">
+      <div class="proto-strip__head">
+        <span class="proto-strip__label"><%= label %></span>
+        <span class="proto-strip__value"><%= key == :total ? timesheet_hours(period) : timesheet_decimal_hours(period) %></span>
+      </div>
+      <dl class="proto-strip__weeks">
+        <div>
+          <dt>Sem. 1</dt>
+          <dd><%= timesheet_decimal_hours(pick.call(payroll[0])) %><span class="<%= class_names("proto-strip__adj", "is-empty" => adj.zero?) %>"><%= adj.zero? ? "–" : "(dont #{proto_signed_hours(adj)} ajust.)" %></span></dd>
+        </div>
+        <div>
+          <dt>Sem. 2</dt>
+          <dd><%= timesheet_decimal_hours(pick.call(payroll[1])) %></dd>
+        </div>
+      </dl>
     </div>
   <% end %>
-  <div class="proto-strip__item proto-strip__item--total">
-    <span class="proto-strip__label">Total</span>
-    <span class="proto-strip__value"><%= timesheet_hours(timesheet.hours.total) %></span>
-    <span class="proto-strip__weeks">S1 <%= timesheet_decimal_hours(weeks[0].hours.total) %> · S2 <%= timesheet_decimal_hours(weeks[1].hours.total) %></span>
-  </div>
 </section>

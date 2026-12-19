@@ -13,7 +13,8 @@ module TimesheetsPrototypeHelper
     "actuelle" => "Actuelle",
     "A" => "Liste dense + barres",
     "B" => "Revue : liste + aperçu",
-    "C" => "Cartes"
+    "C" => "Cartes",
+    "D" => "Liste + catégories par semaine"
   }.freeze
 
   # Each pay category with its columns and their full names, for the variants

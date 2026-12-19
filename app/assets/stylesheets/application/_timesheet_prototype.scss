@@ -102,30 +102,39 @@
 
 .proto-c__adj, .proto-b__adj { color: var(--badge-planned-fg); }
 
-// Totals strip
+// Totals strip: a card per category, each with its two week blocks.
 .proto-strip {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   font-variant-numeric: tabular-nums;
 }
 
+@media (min-width: 600px) { .proto-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .proto-strip { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+
 .proto-strip__item {
-  display: grid;
-  flex: 1 1 110px;
-  gap: 1px;
-  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--cat, var(--border-strong));
+  border-top: 3px solid var(--cat, var(--border-strong));
   border-radius: 6px;
   background: var(--surface);
 }
 
 .proto-strip__item.is-zero { opacity: 0.55; }
-.proto-strip__item--total { background: var(--surface-2); }
+.proto-strip__item--total { border-top-color: var(--accent); }
+.proto-strip__head { display: grid; gap: 1px; padding: 6px 10px; }
 .proto-strip__label { color: var(--text-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.proto-strip__value { font-size: 18px; font-weight: 700; }
-.proto-strip__weeks { color: var(--text-muted); font-size: 12px; }
+.proto-strip__value { font-size: 20px; font-weight: 700; }
+.proto-strip__weeks { display: grid; grid-template-columns: 1fr 1fr; margin: 0; margin-top: auto; border-top: 1px solid var(--border); background: var(--surface-2); }
+.proto-strip__weeks > div { padding: 4px 10px; }
+.proto-strip__weeks > div + div { border-left: 1px solid var(--border); }
+.proto-strip__weeks dt { color: var(--text-muted); font-size: 11px; }
+.proto-strip__weeks dd { margin: 0; font-size: 14px; font-weight: 700; }
+.proto-strip__adj.is-empty { visibility: hidden; }
+.proto-strip__adj { display: block; color: var(--badge-planned-fg); font-size: 11px; font-weight: 400; white-space: nowrap; }
 
 // Day detail (A and B)
 .proto-day { display: flex; flex-direction: column; gap: 14px; }
@@ -472,3 +481,20 @@
 .proto-ic__cats li.is-zero { opacity: 0.45; }
 .proto-ic__foot { display: flex; align-items: center; gap: 6px; }
 .proto-ic__open { margin-left: auto; color: var(--brand-light); }
+
+// ---- Index D: list + categories by week ------------------------------
+.proto-id { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.proto-id th, .proto-id td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.proto-id .numeric { text-align: right; }
+.proto-id thead th { color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.proto-id__cat { border-bottom: 3px solid var(--cat, var(--accent)) !important; color: var(--text) !important; text-align: center !important; }
+.proto-id__sub th { padding-top: 3px; padding-bottom: 3px; font-size: 11px !important; text-align: right !important; }
+.proto-id .is-s2 { border-right: 1px solid var(--border); }
+.proto-id td.is-s2 { color: var(--text-muted); }
+.proto-id__name { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+.proto-id__name a { display: block; font-weight: 700; }
+.proto-id tbody tr:hover > * { background: var(--surface-2); }
+.proto-id__tot { background: color-mix(in srgb, var(--surface-2) 60%, transparent); font-weight: 700; }
+.proto-id__period { background: var(--surface-2); }
+.proto-id tfoot > tr > * { border-top: 2px solid var(--border-strong); border-bottom: 0; font-weight: 700; }
+.proto-id__adj { margin-left: 2px; color: var(--badge-planned-fg); font-weight: 700; cursor: help; }

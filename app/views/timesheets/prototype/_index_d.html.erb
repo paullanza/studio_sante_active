@@ -1,0 +1,84 @@
+<%# PROTOTYPE (ENG-243) index variant D « Liste + catégories par semaine »:
+    A's one row per staff member, with every pay category split into
+    Sem. 1 and Sem. 2 as payroll enters them (Timesheet#payroll_weeks: week
+    1 includes the ajustements, marked, with the amount on hover), then the
+    totals. A footer row adds up the period for everyone shown. %>
+<% content_for :nav_section, "plus" %>
+<% content_for :title, "Feuilles de temps" %>
+<% content_for :page_wide, true %>
+<% note_counts = TimesheetNote.where(timesheet_id: @timesheets.map(&:id)).group(:timesheet_id).count %>
+<% categories = TimesheetsHelper::TIMESHEET_CATEGORY_LABELS %>
+<% rows = @timesheets.map { |t| [ t, t.totals_only!.payroll_weeks, t.corrections_hours ] } %>
+<% grand = [ 0, 1 ].map { |i| Timesheet::Hours.sum(rows.map { |_t, weeks, _a| weeks[i] }) } %>
+<% cell = ->(value, adj = 0) do
+     next "" if value.zero? && adj.zero?
+     text = timesheet_decimal_hours(value)
+     adj.zero? ? text : safe_join([ text, tag.sup("±", class: "proto-id__adj", title: "dont #{proto_signed_hours(adj)} ajust.") ])
+   end %>
+
+<div class="timesheet-page proto-page">
+  <%= render "timesheets/prototype/index_header" %>
+
+  <div class="proto-bulk">
+    <label class="proto-bulk__all"><input type="checkbox"> Tout sélectionner</label>
+    <button type="button" class="btn btn--secondary btn--small" disabled>Vérifier la sélection</button>
+    <button type="button" class="btn btn--secondary btn--small" disabled>Transmettre la sélection</button>
+    <span class="proto-legend"><span><sup class="proto-id__adj">±</sup> Sem. 1 inclut des ajustements (survol pour le détail)</span></span>
+  </div>
+
+  <div class="table-scroll">
+    <table class="proto-id">
+      <thead>
+        <tr>
+          <th rowspan="2"></th>
+          <th rowspan="2" class="proto-id__name">Nom</th>
+          <th rowspan="2">Statut</th>
+          <% categories.each do |key, label| %>
+            <th colspan="2" class="proto-id__cat proto-cat--<%= key %>"><%= label %></th>
+          <% end %>
+          <th colspan="3" class="proto-id__cat proto-id__totalhead">Total</th>
+          <th rowspan="2"></th>
+        </tr>
+        <tr class="proto-id__sub">
+          <% categories.each do %><th>S1</th><th class="is-s2">S2</th><% end %>
+          <th>S1</th><th class="is-s2">S2</th><th class="proto-id__period">Période</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.each do |timesheet, weeks, adjust| %>
+          <tr>
+            <td><input type="checkbox" aria-label="Sélectionner <%= timesheet.user.full_name %>"></td>
+            <th class="proto-id__name">
+              <%= link_to timesheet.user.full_name, staff_timesheet_path(timesheet.user_id, periode: @period.to_param, variant: "A") %>
+              <span class="text-muted text-small"><%= timesheet.user.translated_role %></span>
+            </th>
+            <td><%= timesheet_status_badge(timesheet) %></td>
+            <% categories.each_key do |key| %>
+              <td class="numeric"><%= cell.call(weeks[0].by_category.fetch(key), adjust.by_category.fetch(key)) %></td>
+              <td class="numeric is-s2"><%= cell.call(weeks[1].by_category.fetch(key)) %></td>
+            <% end %>
+            <td class="numeric proto-id__tot"><%= cell.call(weeks[0].total, adjust.total) %></td>
+            <td class="numeric proto-id__tot is-s2"><%= cell.call(weeks[1].total) %></td>
+            <td class="numeric proto-id__period"><strong><%= timesheet_hours(timesheet.hours.total) %></strong></td>
+            <td class="proto-ia__flags">
+              <% if note_counts[timesheet.id] %><span class="proto-mark proto-mark--note" title="Notes">✎ <%= note_counts[timesheet.id] %></span><% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td></td><th class="proto-id__name">Total (<%= rows.size %>)</th><td></td>
+          <% categories.each_key do |key| %>
+            <td class="numeric"><%= cell.call(grand[0].by_category.fetch(key)) %></td>
+            <td class="numeric is-s2"><%= cell.call(grand[1].by_category.fetch(key)) %></td>
+          <% end %>
+          <td class="numeric proto-id__tot"><%= timesheet_decimal_hours(grand[0].total) %></td>
+          <td class="numeric proto-id__tot is-s2"><%= timesheet_decimal_hours(grand[1].total) %></td>
+          <td class="numeric proto-id__period"><%= timesheet_hours(grand[0].total + grand[1].total) %></td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
