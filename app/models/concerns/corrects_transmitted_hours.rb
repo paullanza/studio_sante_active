@@ -24,10 +24,16 @@ module CorrectsTransmittedHours
     event = transmitted_hours_event
     return unless event
 
-    Timesheet.correct_late_changes!(transmitted_hours_touched(event), source: self, event: event)
+    Timesheet.correct_late_changes!(transmitted_hours_touched(event), source: transmitted_hours_source, event: event)
   rescue StandardError => e
     Rails.logger.error("Automatic hours correction failed for #{self.class.name} ##{id}: #{e.class}: #{e.message}")
     Rails.error.report(e, handled: true, context: { model: self.class.name, id: id })
+  end
+
+  # What the corrections link to (Timesheet::LateSource): this record. A
+  # model may name something else (a séance in a semi-privé names its group).
+  def transmitted_hours_source
+    Timesheet::LateSource.new(type: self.class.name, id: id)
   end
 
   # :created, :updated (only when an attribute that moves hours changed) or

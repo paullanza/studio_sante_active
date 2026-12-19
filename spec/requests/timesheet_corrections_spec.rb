@@ -270,27 +270,30 @@ RSpec.describe "Hours corrections", type: :request do
       expect(item.at_css(".ts-note__delete")).to be_nil
     end
 
-    it "refuses the owner's removal" do
-      sign_in owner
-      delete timesheet_correction_path(correction)
+    %i[owner admin super_admin].each do |who|
+      it "refuses removal by #{who == :owner ? 'the owner' : "a#{'n' if who == :admin} #{who}"}, with no « Supprimer »" do
+        sign_in(who == :owner ? owner : create(:user, who))
 
-      expect(flash[:alert]).to eq("Non autorisé·e.")
-      expect(Timesheet.find(current.id).corrections_list).to eq([ correction ])
+        get staff_timesheet_path(owner, periode: current.period.to_param) unless who == :owner
+        get timesheet_path if who == :owner
+        expect(page.at_css("##{ActionView::RecordIdentifier.dom_id(correction)} .ts-note__delete")).to be_nil
+
+        delete timesheet_correction_path(correction)
+
+        expect(flash[:alert]).to eq("Non autorisé·e.")
+        expect(Timesheet.find(current.id).corrections_list).to eq([ correction ])
+      end
     end
 
-    it "lets an admin remove it, logged, and it stops counting" do
-      admin = create(:user, :admin)
-      sign_in admin
-
-      delete timesheet_correction_path(correction)
-
-      expect(flash[:notice]).to eq("Ajustement supprimé.")
-      expect(Timesheet.find(current.id).corrections_list).to be_empty
-      expect(Timesheet.find(current.id).hours.total).to eq(0.0)
-      expect(current.log_entries.sole).to have_attributes(kind: "automatic_correction_removed", author: admin, before: "1.0")
+    it "shows the app's change to it in the log, « Automatique »" do
+      TimesheetLogEntry.create!(timesheet: current, kind: "automatic_correction_changed", day: correction.worked_on,
+                                column: "prive_present", before: "1.0", after: "1.5", reason: correction.note)
+      sign_in create(:user, :admin)
 
       get staff_timesheet_path(owner, periode: current.period.to_param)
-      expect(page.at_css("#timesheet_log").text).to include("Ajustement automatique supprimé : Ent. privé, Présent, +1 pour le lun. 21/12/2026")
+
+      entry = page.at_css("#timesheet_log .timesheet-log__entry")
+      expect(entry.text).to include("Ajustement automatique modifié : Ent. privé, Présent pour le lun. 21/12/2026, +1 → +1,5", "Automatique")
     end
   end
 end

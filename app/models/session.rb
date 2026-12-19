@@ -140,6 +140,16 @@ class Session < ApplicationRecord
   HOURS_ATTRIBUTES = %w[user_id occurred_at duration present fliip_service_id semi_prive_group_id].freeze
   include CorrectsTransmittedHours
 
+  # A semi-privé group counts once, so its automatic corrections link to the
+  # group, whichever of its séances changed; a séance outside a group links
+  # to itself.
+  def transmitted_hours_source
+    return super unless semi_prive_group_id
+
+    Timesheet::LateSource.new(type: "SemiPriveGroup", id: semi_prive_group_id)
+  end
+  private :transmitted_hours_source
+
   # -----------------------------------------
   # Scopes (status)
   # -----------------------------------------

@@ -480,23 +480,6 @@ RSpec.describe TimesheetPolicy, type: :policy do
         expect(described_class.new(user_for(:admin), timesheet_in(:transmise))).to forbid_action(:add_corrections)
         expect(described_class.new(user_for(:super_admin), timesheet_in(:transmise))).to permit_action(:add_corrections)
       end
-
-      it "lets only admins and super admins remove automatic corrections, only a super admin once Transmise" do
-        [ owner, user_for(:manager) ].each do |user|
-          expect(described_class.new(user, timesheet_in(:ouverte))).to forbid_action(:remove_automatic_corrections)
-        end
-        %i[admin super_admin].each do |role|
-          expect(described_class.new(user_for(role), timesheet_in(:fermee))).to permit_action(:remove_automatic_corrections)
-        end
-        expect(described_class.new(user_for(:admin), timesheet_in(:transmise))).to forbid_action(:remove_automatic_corrections)
-        expect(described_class.new(user_for(:super_admin), timesheet_in(:transmise))).to permit_action(:remove_automatic_corrections)
-      end
-    end
-
-    context "with the timesheet_corrections switch off, automatic corrections" do
-      it "still lets an admin remove them" do
-        expect(described_class.new(user_for(:admin), timesheet_in(:ouverte))).to permit_action(:remove_automatic_corrections)
-      end
     end
   end
 end

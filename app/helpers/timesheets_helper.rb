@@ -136,8 +136,10 @@ module TimesheetsHelper
       "Modifiée après transmission, #{timesheet_hours_change(entry)} · Raison : « #{entry.reason} »"
     when "correction_added" then "Ajustement ajouté : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
     when "correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
-    when "automatic_correction_removed"
-      "Ajustement automatique supprimé : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
+    when "automatic_correction_changed"
+      "Ajustement automatique #{entry.after.to_d.zero? ? 'retiré' : 'modifié'} : " \
+        "#{TIMESHEET_COLUMN_LABELS.fetch(entry.column.to_s.to_sym, entry.column)} pour le #{timesheet_day_worked(entry.day)}, " \
+        "#{timesheet_signed_hours(entry.before)} → #{timesheet_signed_hours(entry.after)} · « #{entry.reason} »"
     when "transmitted_correction_added"
       "Modifiée après transmission, ajustement ajouté : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
     when "transmitted_correction_removed"
@@ -179,16 +181,19 @@ module TimesheetsHelper
     "#{timesheet_weekday(date)} #{l(date)}"
   end
 
-  # An automatic correction's link (ADR 0004): the séance or consultation
-  # behind it, « Séance : Jean Tremblay » or « Consultation : Léa Roy »
-  # (« Séance supprimée » once deleted), opening the Transmise timesheet it
-  # makes up for, where that day's detail lists it.
+  # An automatic correction's link (ADR 0004): what caused it, « Séance :
+  # Jean Tremblay », « Semi-privé : Jean Tremblay, Léa Roy » or
+  # « Consultation : Léa Roy » (« Séance supprimée »… once deleted), opening
+  # the Transmise timesheet it makes up for, where that day's detail lists it.
+  SOURCE_LABELS = { "Session" => "Séance", "SemiPriveGroup" => "Semi-privé", "Consultation" => "Consultation" }.freeze
+
   def timesheet_correction_source(correction)
     source = correction.source
     label = case source
     when Session then "Séance : #{source.fliip_user&.full_name || 'client·e inconnu·e'}"
+    when SemiPriveGroup then "Semi-privé : #{source.sessions.map { |s| s.fliip_user&.full_name }.compact.join(', ')}"
     when Consultation then "Consultation : #{source.full_name}"
-    else "#{correction.source_type == 'Consultation' ? 'Consultation' : 'Séance'} supprimée"
+    else "#{SOURCE_LABELS.fetch(correction.source_type, 'Séance')} supprimé#{'e' unless correction.source_type == 'SemiPriveGroup'}"
     end
     link_to label, timesheet_page_path(correction.transmitted_timesheet), class: "ts-adjustment__source"
   end

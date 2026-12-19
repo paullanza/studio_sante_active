@@ -4,8 +4,8 @@
 # to that timesheet (TimesheetPolicy#add_corrections?) adds it in a column
 # they may correct (TimesheetPolicy#correct_column?: computed columns are for
 # admins and super admins), and removes one the same way, while the
-# timesheet is still editable for them. Automatic corrections (ADR 0004) are
-# removed by admins and super admins only.
+# timesheet is still editable for them. Nobody removes an automatic
+# correction (ADR 0004): it follows its séance.
 #
 # Released with `timesheet_corrections`: TimesheetPolicy checks the switch.
 class TimesheetCorrectionPolicy < ApplicationPolicy
@@ -13,12 +13,8 @@ class TimesheetCorrectionPolicy < ApplicationPolicy
     allowed?
   end
 
-  # An automatic correction: admins and super admins only
-  # (TimesheetPolicy#remove_automatic_corrections?).
   def destroy?
-    return allowed? unless record.automatic?
-
-    TimesheetPolicy.new(user, record.timesheet).remove_automatic_corrections?
+    !record.automatic? && allowed?
   end
 
   def permitted_attributes

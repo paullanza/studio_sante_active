@@ -335,7 +335,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_212436) do
     t.bigint "transmitted_timesheet_id"
     t.string "source_type"
     t.bigint "source_id"
-    t.datetime "removed_at"
     t.index ["author_id"], name: "index_timesheet_corrections_on_author_id"
     t.index ["source_type", "source_id"], name: "index_timesheet_corrections_on_source"
     t.index ["timesheet_id"], name: "index_timesheet_corrections_on_timesheet_id"

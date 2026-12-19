@@ -19,8 +19,7 @@
 #   owner, and a manager on someone else's, on the current timesheet while it
 #   is open, in entered columns only; admins and super admins on any
 #   timesheet until Transmise, computed columns included; a super admin on a
-#   Transmise one, with a reason. Automatic corrections (ADR 0004): only
-#   admins and super admins remove them.
+#   Transmise one, with a reason.
 #
 # While a switch is off, only admins and super admins see what it hides.
 # Nothing else checks the switches: controllers and views ask this policy.
@@ -89,16 +88,6 @@ class TimesheetPolicy < ApplicationPolicy
     return change_transmitted? if record.transmise?
 
     admin_or_above? || (record.open? && record.current?)
-  end
-
-  # Removing an automatic hours correction (ADR 0004) that's wrong: admins
-  # and super admins, on any timesheet until it is Transmise; after, only a
-  # super admin's change (change_transmitted?), with a reason. Nobody adds
-  # one by hand: the app makes them.
-  def remove_automatic_corrections?
-    return false unless show_corrections? && admin_or_above?
-
-    record.transmise? ? change_transmitted? : true
   end
 
   # Whether a correction may go in `column`: entered columns (Admin, CEG,

@@ -9,13 +9,14 @@
 # - a required note saying why;
 # - its author, or, for an automatic correction (« Automatique », ADR 0004,
 #   Timesheet.correct_late_changes!), none: instead, the Transmise timesheet
-#   whose hours it makes up for (`transmitted_timesheet`) and the séance or
-#   consultation that caused it (`source`, nil once that is deleted).
+#   whose hours it makes up for (`transmitted_timesheet`) and what caused it
+#   (`source`: the séance, the consultation, or the semi-privé group; nil once
+#   deleted, its type and id kept).
 #
-# An admin's removal of an automatic correction only marks it removed
-# (`removed_at`): it no longer counts on the timesheet, but still counts as
-# made for its Transmise timesheet, so the next change there doesn't bring it
-# back.
+# Nobody removes an automatic correction: the séance is the only control.
+# While unpaid (its timesheet isn't Transmise), it follows its séance,
+# changed or deleted by the app (Timesheet#correct_late_change!). An admin
+# who doesn't want a séance paid adds a correction by hand.
 #
 # They count in the timesheet's period total and its pay category totals,
 # and in week 1 of the payroll CSV (Timesheet#payroll_weeks).
@@ -42,8 +43,6 @@ class TimesheetCorrection < ApplicationRecord
 
   # Oldest day worked first, then in the order they were added.
   scope :chronological, -> { order(:worked_on, :created_at, :id) }
-  # Not removed by an admin: those count on the timesheet.
-  scope :kept, -> { where(removed_at: nil) }
 
   normalizes :note, with: ->(note) { note.strip }
 
@@ -85,9 +84,7 @@ class TimesheetCorrection < ApplicationRecord
     end
   end
 
-  # Deletes it, with the same rules as #add. An automatic correction is only
-  # marked removed (see the top of this file), and its removal is logged
-  # whoever owns the timesheet. Returns whether it was removed.
+  # Deletes it, with the same rules as #add. Returns whether it was removed.
   def remove(by:, reason: nil)
     self.reason = reason
     transaction do
@@ -95,19 +92,13 @@ class TimesheetCorrection < ApplicationRecord
       transmitted = timesheet.transmise?
       next false unless reason_given?(transmitted)
 
-      automatic? ? update!(removed_at: Time.current) : destroy!
-      log!(removal_kind(transmitted), by: by, before: hours)
+      destroy!
+      log!(transmitted ? :transmitted_correction_removed : :correction_removed, by: by, before: hours)
       true
     end
   end
 
   private
-
-  def removal_kind(transmitted)
-    return :transmitted_correction_removed if transmitted
-
-    automatic? ? :automatic_correction_removed : :correction_removed
-  end
 
   def reason_given?(transmitted)
     errors.clear
@@ -126,9 +117,6 @@ class TimesheetCorrection < ApplicationRecord
                    before: before&.to_d&.to_s("F"), after: after&.to_d&.to_s("F") }
     if kind.to_s.start_with?("transmitted_")
       TimesheetLogEntry.record_transmitted!(**attributes, reason: reason.to_s.strip)
-    elsif kind == :automatic_correction_removed
-      TimesheetLogEntry.create!(timesheet: timesheet, author: by, kind: kind.to_s, day: worked_on, column: column,
-                                before: attributes[:before], reason: note)
     else
       TimesheetLogEntry.record!(**attributes, reason: note)
     end

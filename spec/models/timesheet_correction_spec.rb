@@ -145,14 +145,11 @@ RSpec.describe TimesheetCorrection do
       expect(correction(author: nil)).not_to be_valid
     end
 
-    it "is only marked removed, so it stops counting but still counts as made, and is logged whoever owns the timesheet" do
+    it "counts on the timesheet where it is paid and as made for its Transmise timesheet" do
       automatic = create(:timesheet_correction, :automatic, timesheet: current)
 
-      expect(automatic.remove(by: owner)).to be(true)
-
-      expect(current.corrections).to be_empty
+      expect(current.corrections).to eq([ automatic ])
       expect(automatic.transmitted_timesheet.automatic_corrections_made).to eq([ automatic ])
-      expect(current.log_entries.sole).to have_attributes(kind: "automatic_correction_removed", author: owner)
     end
   end
 end
