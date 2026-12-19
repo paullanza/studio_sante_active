@@ -9,21 +9,21 @@ class PayPeriod
   LAUNCH = Date.new(2026, 12, 20)
 
   # LAUNCH, everywhere but development, where
-  # `config.x.timesheet_first_kept` (config/environments/development.rb) may
-  # start it earlier, so the seeds can fill past periods to click through
-  # (ENG-242). Any other environment ignores the setting.
-  def self.first_kept_for(env, configured)
-    return LAUNCH unless env.development? && configured
+  # `config.x.timesheet_periods_before_launch` (config/environments/development.rb)
+  # may start it that many periods earlier, so the seeds can fill past
+  # periods to click through (ENG-242, ENG-244). Counted back from LAUNCH, so
+  # the two dates can't drift apart. Any other environment ignores the setting.
+  def self.first_kept_for(env, periods_before_launch)
+    return LAUNCH unless env.development? && periods_before_launch
 
-    date = configured.to_date
-    unless (date - ANCHOR).to_i.modulo(LENGTH).zero?
-      raise ArgumentError, "config.x.timesheet_first_kept must be the first day of a pay period, not #{date}"
+    unless periods_before_launch.is_a?(Integer) && !periods_before_launch.negative?
+      raise ArgumentError, "config.x.timesheet_periods_before_launch must be a whole number of periods, 0 or more, not #{periods_before_launch.inspect}"
     end
 
-    date
+    LAUNCH - (periods_before_launch * LENGTH)
   end
 
-  FIRST_KEPT = first_kept_for(Rails.env, Rails.configuration.x.timesheet_first_kept)
+  FIRST_KEPT = first_kept_for(Rails.env, Rails.configuration.x.timesheet_periods_before_launch)
 
   MONTHS = %w[janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.].freeze
 

@@ -1,11 +1,13 @@
 # Development only (db/seeds.rb loads it in development, never on Render):
-# timesheet statuses (ENG-83, ENG-242) by how old the period is, so each one
-# can be opened at any time:
+# timesheet statuses (ENG-83, ENG-242, ENG-244) by how old the period is:
 # - the period the timesheet opens on (the current one) stays Ouverte;
-# - the one before is Fermée;
-# - the one before that is Vérifiée, by a@a.a;
-# - every older one is Transmise, its computed hours saved: the most recent
-#   of them by a@a.a, the rest automatically.
+# - the one before is Fermée, left for « Vérifier » to be clicked by hand;
+# - every older one is Transmise, its computed hours saved: the oldest kept
+#   period automatically on its Tuesday 16:00, the others by a@a.a on their
+#   Monday, after verifying them.
+# The oldest kept period is always Transmise, even while it is the one just
+# before the current period (the day development's first periods start, only
+# one has passed), so a Transmise timesheet is always there to open.
 # Every timesheet of a past period moves on (Timesheet.for_staff_in), through
 # the model's transitions, each logged at the time it would have happened.
 # Then f@f.f (super admin) changes one day on c@c.c's oldest Transmise
@@ -35,38 +37,38 @@ module TimesheetStatusesSeed
     admin = User.find_by(email: ADMIN)
     return puts("Timesheet statuses seed: no #{ADMIN}") unless admin
 
-    Timesheet.periods.each_with_index.drop(1).each do |period, age|
-      moved = Timesheet.for_staff_in(period).to_a.count { |timesheet| move_on(timesheet, age, admin) }
-      puts "Timesheet statuses seed: #{moved} moved on in #{period.label} (#{Timesheet::STATUS_LABELS.fetch(target(age))})"
+    periods = Timesheet.periods
+    periods.each_with_index.drop(1).each do |period, age|
+      oldest = age == periods.size - 1
+      moved = Timesheet.for_staff_in(period).to_a.count { |timesheet| move_on(timesheet, age, oldest, admin) }
+      puts "Timesheet statuses seed: #{moved} moved on in #{period.label} (#{Timesheet::STATUS_LABELS.fetch(target(age, oldest))})"
     end
     seed_change
   end
 
-  # The status a period `age` periods back ends in.
-  def target(age)
-    case age
-    when 1 then "fermee"
-    when 2 then "verifiee"
-    else "transmise"
-    end
+  # The status a past period `age` periods back ends in; `oldest` when it is
+  # the first kept period.
+  def target(age, oldest)
+    age == 1 && !oldest ? "fermee" : "transmise"
   end
 
   # Forward only, so a second run, or a timesheet already further on, is left
   # alone. Returns whether it changed.
-  def move_on(timesheet, age, admin)
-    goal = target(age)
+  def move_on(timesheet, age, oldest, admin)
+    goal = target(age, oldest)
     return false if timesheet.transmise? || timesheet.status == goal
     return false if goal == "fermee" && !timesheet.ouverte?
 
     closes_at = timesheet.closes_at
     CLOCK.travel_to(closes_at) { timesheet.close!(now: closes_at) } if timesheet.ouverte?
-    if goal == "verifiee" && timesheet.fermee?
-      CLOCK.travel_to(closes_at + 10.hours) { timesheet.verify!(by: admin) }
-    elsif goal == "transmise" && age == 3
-      CLOCK.travel_to(closes_at + 1.day + 11.hours) { timesheet.transmit!(by: admin) }
-    elsif goal == "transmise"
+    return true if goal == "fermee"
+
+    if oldest
       transmits_at = timesheet.transmits_at
       CLOCK.travel_to(transmits_at) { timesheet.transmit!(now: transmits_at) }
+    else
+      CLOCK.travel_to(closes_at + 10.hours) { timesheet.verify!(by: admin) } if timesheet.fermee?
+      CLOCK.travel_to(closes_at + 11.hours) { timesheet.transmit!(by: admin) }
     end
     true
   end
@@ -75,7 +77,7 @@ module TimesheetStatusesSeed
   def seed_change
     super_admin = User.find_by(email: SUPER_ADMIN)
     owner = User.find_by(email: "c@c.c")
-    timesheet = owner && Timesheet.where(user: owner, status: :transmise).order(:starts_on).first
+    timesheet = owner && Timesheet.where(user: owner, status: :transmise, starts_on: PayPeriod::FIRST_KEPT..).order(:starts_on).first
     return puts("Timesheet change seed: skipped, no #{SUPER_ADMIN}, c@c.c or Transmise timesheet") unless super_admin && timesheet
     return puts("Timesheet change seed: already there") if timesheet.log_entries.transmitted_changes.exists?
 

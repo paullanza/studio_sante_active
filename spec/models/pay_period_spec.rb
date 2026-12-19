@@ -63,10 +63,9 @@ RSpec.describe PayPeriod do
     expect(periods.second.next).to eq(periods.first)
   end
 
-  # ENG-242: development starts the timesheet earlier; nothing else may.
+  # ENG-242, ENG-244: development starts the timesheet some periods before
+  # production; nothing else may.
   describe "FIRST_KEPT" do
-    let(:earlier) { Date.new(2026, 9, 27) }
-
     def env(name) = ActiveSupport::EnvironmentInquirer.new(name)
 
     it "is 20 Dec 2026 in the test suite" do
@@ -74,20 +73,31 @@ RSpec.describe PayPeriod do
     end
 
     it "stays 20 Dec 2026 in production and test, whatever is configured" do
-      expect(described_class.first_kept_for(env("production"), earlier)).to eq(Date.new(2026, 12, 20))
-      expect(described_class.first_kept_for(env("test"), earlier)).to eq(Date.new(2026, 12, 20))
+      expect(described_class.first_kept_for(env("production"), 2)).to eq(Date.new(2026, 12, 20))
+      expect(described_class.first_kept_for(env("test"), 2)).to eq(Date.new(2026, 12, 20))
     end
 
-    it "takes the configured date in development" do
-      expect(described_class.first_kept_for(env("development"), earlier)).to eq(earlier)
+    it "starts two periods earlier in development, on 22 Nov 2026" do
+      expect(described_class.first_kept_for(env("development"), 2)).to eq(Date.new(2026, 11, 22))
+    end
+
+    it "is counted back from production's date, a whole period at a time" do
+      expect(described_class.first_kept_for(env("development"), 1)).to eq(described_class::LAUNCH - 14)
+      expect(described_class.first_kept_for(env("development"), 0)).to eq(described_class::LAUNCH)
     end
 
     it "stays 20 Dec 2026 in development when nothing is configured" do
       expect(described_class.first_kept_for(env("development"), nil)).to eq(Date.new(2026, 12, 20))
     end
 
-    it "refuses a configured date that doesn't start a pay period" do
-      expect { described_class.first_kept_for(env("development"), Date.new(2026, 9, 28)) }.to raise_error(ArgumentError)
+    it "refuses a setting that isn't a whole number of periods" do
+      expect { described_class.first_kept_for(env("development"), -1) }.to raise_error(ArgumentError)
+      expect { described_class.first_kept_for(env("development"), Date.new(2026, 11, 22)) }.to raise_error(ArgumentError)
+    end
+
+    it "is set to two periods in the development config" do
+      config = Rails.root.join("config/environments/development.rb").read
+      expect(config).to match(/^\s*config\.x\.timesheet_periods_before_launch = 2$/)
     end
   end
 end
