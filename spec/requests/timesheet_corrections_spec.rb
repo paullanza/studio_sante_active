@@ -149,7 +149,7 @@ RSpec.describe "Hours corrections", type: :request do
 
       add(hours: "-1")
 
-      expect(response).to redirect_to(staff_timesheet_path(owner, periode: period.to_param))
+      expect(response).to redirect_to(timesheet_path(personnel: owner, periode: period.to_param))
       expect(timesheet.log_entries.sole).to have_attributes(kind: "correction_added", author: manager, after: "-1.0", reason: "Cours oublié")
     end
 
@@ -190,7 +190,7 @@ RSpec.describe "Hours corrections", type: :request do
     end
 
     it "offers every column in the form" do
-      get staff_timesheet_path(owner)
+      get timesheet_path(personnel: owner)
 
       expect(page.css("#timesheet_correction_form select option").map { |o| o["value"] }).to eq(Timesheet::COLUMNS.map(&:to_s))
     end
@@ -217,7 +217,7 @@ RSpec.describe "Hours corrections", type: :request do
       add(reason: "Oubli à la transmission")
 
       expect(TimesheetCorrection.count).to eq(1)
-      get staff_timesheet_path(owner, periode: period.to_param)
+      get timesheet_path(personnel: owner, periode: period.to_param)
       expect(page.at_css(".timesheet-changes").text).to include("Ajustement ajouté : CEG, +1,5 pour le jeu. 10/12/2026",
                                                                 "Raison : « Oubli à la transmission »")
     end
@@ -353,7 +353,7 @@ RSpec.describe "Hours corrections", type: :request do
       it "refuses removal by #{who == :owner ? 'the owner' : "a#{'n' if who == :admin} #{who}"}, with no « Supprimer »" do
         sign_in(who == :owner ? owner : create(:user, who))
 
-        get staff_timesheet_path(owner, periode: current.period.to_param) unless who == :owner
+        get timesheet_path(personnel: owner, periode: current.period.to_param) unless who == :owner
         get timesheet_path if who == :owner
         expect(page.at_css("##{ActionView::RecordIdentifier.dom_id(correction)} .ts-note__delete")).to be_nil
 
@@ -369,7 +369,7 @@ RSpec.describe "Hours corrections", type: :request do
                                 column: "prive_present", before: "1.0", after: "1.5", reason: correction.note)
       sign_in create(:user, :admin)
 
-      get staff_timesheet_path(owner, periode: current.period.to_param)
+      get timesheet_path(personnel: owner, periode: current.period.to_param)
 
       entry = page.at_css("#timesheet_log .ts-log__entry")
       expect(entry.at_css(".ts-log__tag").text).to eq("Ajustement auto.")
@@ -383,7 +383,7 @@ RSpec.describe "Hours corrections", type: :request do
                                 column: "prive_present", before: "0.0", after: "1.0", reason: correction.note)
       sign_in create(:user, :admin)
 
-      get staff_timesheet_path(owner, periode: current.period.to_param)
+      get timesheet_path(personnel: owner, periode: current.period.to_param)
 
       entry = page.at_css("#timesheet_log .ts-log__entry")
       expect(entry.at_css(".ts-log__what").text.squish).to eq("Ent. privé, Présent +1 h")

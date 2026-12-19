@@ -57,19 +57,33 @@ RSpec.describe "Feuilles de temps", type: :request do
           [ "Sem. 2", "", "", "", "1", "", "", "1" ]
         ])
         expect(rows.keys).to include(manager.full_name)
-        expect(page.at_css("a:contains('Julie Tremblay')")["href"]).to eq(staff_timesheet_path(trainer, periode: "2027-01-03"))
-        expect(page.at_css("a:contains('#{manager.full_name}')")["href"]).to eq(staff_timesheet_path(manager, periode: "2027-01-03"))
+        expect(page.at_css("a:contains('Julie Tremblay')")["href"]).to eq(timesheet_path(personnel: trainer, periode: "2027-01-03"))
+        expect(page.at_css("a:contains('#{manager.full_name}')")["href"]).to eq(timesheet_path(periode: "2027-01-03"))
       end
 
-      it "includes someone deactivated during the period, and leaves out the super admin" do
+      # ENG-243: inactive staff without hours in the period are hidden.
+      it "keeps inactive staff with hours in the period, rows and footer, and leaves out the super admin" do
+        Timesheet.for(trainer, period).enter_hours(worked_on: Date.new(2027, 1, 4), column: :ceg, hours: "1,5")
         trainer.update!(active: false)
         boss = create(:user, :super_admin)
 
         get timesheets_path
 
-        expect(rows.keys).to include("Julie Tremblay")
+        expect(rows.keys).to include("Julie Tremblay", manager.full_name)
         expect(rows.keys).not_to include(boss.full_name)
-        expect(page.text).to include("inactif·ve")
+        expect(page.at_css("tfoot.timesheet-period__footer td.timesheet-period__total").text.strip).to eq("1,5")
+      end
+
+      it "hides inactive staff without hours in the period, ajustements included" do
+        gone = create(:user, first_name: "Paul", last_name: "Parti", active: false)
+        balanced = create(:user, first_name: "Rita", last_name: "Retraite", active: false)
+        create(:timesheet_correction, timesheet: Timesheet.for(balanced, period), hours: 1)
+        trainer.update!(active: false)
+
+        get timesheets_path
+
+        expect(rows.keys).not_to include(gone.full_name, "Julie Tremblay")
+        expect(rows.keys).to include(balanced.full_name)
       end
 
       it "opens an earlier period, but nothing before 20 December 2026" do
@@ -137,7 +151,7 @@ RSpec.describe "Feuilles de temps", type: :request do
       end
 
       it "opens it with their name and a link back to the period page" do
-        get staff_timesheet_path(trainer, periode: "2027-01-03")
+        get timesheet_path(personnel: trainer, periode: "2027-01-03")
 
         expect(response).to have_http_status(:ok)
         expect(page.at_css(".timesheet-header__name").text).to eq("Julie Tremblay")
@@ -154,7 +168,7 @@ RSpec.describe "Feuilles de temps", type: :request do
         expect(response.body).to include('target="timesheet_log"')
         expect(theirs.log_entries.sole).to have_attributes(author: manager, kind: "hours", before: "1.0", after: "2.0")
 
-        get staff_timesheet_path(trainer, periode: "2027-01-03")
+        get timesheet_path(personnel: trainer, periode: "2027-01-03")
         entry = page.at_css("#timesheet_log .ts-log__entry")
         expect(entry.at_css(".ts-log__tag").text).to eq("Heures")
         expect(entry.at_css(".ts-log__about").text).to eq("mar. 05/01")
@@ -165,7 +179,7 @@ RSpec.describe "Feuilles de temps", type: :request do
       it "goes back to their timesheet without Turbo" do
         patch timesheet_entries_path(theirs), params: { timesheet_entry: { worked_on: "2027-01-05", column: "admin", hours: "1" } }
 
-        expect(response).to redirect_to(staff_timesheet_path(trainer, periode: "2027-01-03"))
+        expect(response).to redirect_to(timesheet_path(personnel: trainer, periode: "2027-01-03"))
       end
 
       it "adds a note on their timesheet, logged" do
@@ -184,12 +198,12 @@ RSpec.describe "Feuilles de temps", type: :request do
         expect(flash[:alert]).to eq("Non autorisé·e.")
         expect(earlier.entries).to be_empty
 
-        get staff_timesheet_path(trainer, periode: "2026-12-20")
+        get timesheet_path(personnel: trainer, periode: "2026-12-20")
         expect(page.css("table.ts input.grid-cell")).to be_empty
       end
 
       it "refuses the super admin's timesheet" do
-        get staff_timesheet_path(create(:user, :super_admin))
+        get timesheet_path(personnel: create(:user, :super_admin))
 
         expect(flash[:alert]).to eq("Non autorisé·e.")
       end
@@ -224,7 +238,7 @@ RSpec.describe "Feuilles de temps", type: :request do
       switches_on
       sign_in create(:user)
 
-      get staff_timesheet_path(trainer)
+      get timesheet_path(personnel: trainer)
 
       expect(flash[:alert]).to eq("Non autorisé·e.")
       expect(Timesheet.where(user: trainer)).to be_empty
@@ -281,13 +295,13 @@ RSpec.describe "Feuilles de temps", type: :request do
     it "lets an admin verify, reopen and transmit, each logged, then changes nothing more" do
       sign_in admin
 
-      get staff_timesheet_path(trainer, periode: "2026-12-20")
+      get timesheet_path(personnel: trainer, periode: "2026-12-20")
       closed
-      get staff_timesheet_path(trainer, periode: "2026-12-20")
+      get timesheet_path(personnel: trainer, periode: "2026-12-20")
       expect(page.css(".timesheet-status form").map { |f| f["action"] }).to eq([ verify_timesheet_path(closed), transmit_timesheet_path(closed) ])
 
       post verify_timesheet_path(closed)
-      expect(response).to redirect_to(staff_timesheet_path(trainer, periode: "2026-12-20"))
+      expect(response).to redirect_to(timesheet_path(personnel: trainer, periode: "2026-12-20"))
       expect(closed.reload.status).to eq("verifiee")
 
       post reopen_timesheet_path(closed)
@@ -297,7 +311,7 @@ RSpec.describe "Feuilles de temps", type: :request do
       expect(closed.reload.status).to eq("transmise")
       expect(closed.log_entries.where(kind: "status").pluck(:after)).to eq(%w[fermee verifiee fermee transmise])
 
-      get staff_timesheet_path(trainer, periode: "2026-12-20")
+      get timesheet_path(personnel: trainer, periode: "2026-12-20")
       expect(page.at_css(".timesheet-status .badge").text).to eq("Transmise")
       expect(page.css(".timesheet-status form")).to be_empty
       statuses = page.css("#timesheet_log .ts-log--status")
@@ -335,6 +349,19 @@ RSpec.describe "Feuilles de temps", type: :request do
       expect([ closed.reload.status, other.reload.status ]).to eq(%w[transmise fermee])
     end
 
+    it "still counts and transmits an inactive staff member's Vérifiée timesheet without hours, hidden from the list" do
+      closed.verify!(by: admin)
+      trainer.update!(active: false)
+      sign_in admin
+
+      get timesheets_path(periode: "2026-12-20")
+      expect(page.at_css(".timesheet-status__text").text.squish).to eq("1 feuille de temps vérifiée à transmettre.")
+      expect(status_of("Julie Tremblay")).to be_nil
+
+      post transmit_period_timesheets_path(periode: "2026-12-20")
+      expect(closed.reload.status).to eq("transmise")
+    end
+
     context "as a manager, switches on" do
       before do
         switches_on
@@ -348,7 +375,7 @@ RSpec.describe "Feuilles de temps", type: :request do
         expect(status_of("Julie Tremblay")).to eq("Vérifiée")
         expect(page.css("form[action^='#{transmit_period_timesheets_path}']")).to be_empty
 
-        get staff_timesheet_path(trainer, periode: "2026-12-20")
+        get timesheet_path(personnel: trainer, periode: "2026-12-20")
         expect(page.at_css(".timesheet-status .badge").text).to eq("Vérifiée")
         expect(page.css(".timesheet-status form")).to be_empty
 
@@ -388,14 +415,14 @@ RSpec.describe "Feuilles de temps", type: :request do
     it "goes through the period page's list, for the same period, greyed out at the ends" do
       sign_in admin
       # Bégin, Lavoie (the admin), Zed: the super admin isn't in the list.
-      get staff_timesheet_path(anne, periode: "2027-01-03")
-      expect(pager).to eq(previous: nil, next: staff_timesheet_path(admin, periode: "2027-01-03"), position: "1 sur 3")
+      get timesheet_path(personnel: anne, periode: "2027-01-03")
+      expect(pager).to eq(previous: nil, next: timesheet_path(periode: "2027-01-03"), position: "1 sur 3")
 
-      get staff_timesheet_path(admin, periode: "2027-01-03")
-      expect(pager).to eq(previous: staff_timesheet_path(anne, periode: "2027-01-03"),
-                          next: staff_timesheet_path(zoe, periode: "2027-01-03"), position: "2 sur 3")
+      get timesheet_path(personnel: admin, periode: "2027-01-03")
+      expect(pager).to eq(previous: timesheet_path(personnel: anne, periode: "2027-01-03"),
+                          next: timesheet_path(personnel: zoe, periode: "2027-01-03"), position: "2 sur 3")
 
-      get staff_timesheet_path(zoe, periode: "2027-01-03")
+      get timesheet_path(personnel: zoe, periode: "2027-01-03")
       expect(pager[:next]).to be_nil
     end
 
@@ -403,17 +430,121 @@ RSpec.describe "Feuilles de temps", type: :request do
       switches_on
       sign_in manager
 
-      get staff_timesheet_path(anne)
+      get timesheet_path(personnel: anne)
 
       expect(pager[:next]).to be_present
     end
 
-    it "isn't on my own « Feuille de temps »" do
+    # ENG-243: one URL, and the pager and the staff menu on every timesheet.
+    it "is on my own « Feuille de temps » too, at my place in the list, with the staff menu and the back link" do
       sign_in admin
+
+      get timesheet_path(periode: "2027-01-03")
+
+      expect(pager).to eq(previous: timesheet_path(personnel: anne, periode: "2027-01-03"),
+                          next: timesheet_path(personnel: zoe, periode: "2027-01-03"), position: "2 sur 3")
+      menu = page.at_css("form.staff-picker")
+      expect(menu["action"]).to eq(timesheet_path)
+      expect(menu.at_css("input[name=periode]")["value"]).to eq("2027-01-03")
+      expect(menu.css("select#personnel option").map { |o| [ o.text, o["value"] ] })
+        .to eq([ [ "Anne Bégin", anne.id.to_s ], [ "Marc Lavoie", admin.id.to_s ], [ "Zoé Zed", zoe.id.to_s ] ])
+      expect(menu.at_css("option[selected]").text).to eq("Marc Lavoie")
+      expect(page.at_css("a[href='#{timesheets_path(periode: '2027-01-03')}']").text).to eq("‹ Feuilles de temps")
+      expect(page.at_css("nav.top-nav a[aria-current='page']")["href"]).to eq(timesheet_path)
+    end
+
+    it "starts « Suivant › » at the first when I'm not on the list, and puts me first in the menu" do
+      # Only Anne was staff in the period before; the admin's account came after it.
+      anne.update_columns(created_at: Time.zone.local(2026, 12, 1))
+      sign_in admin
+
+      get timesheet_path(periode: "2026-12-20")
+
+      expect(pager).to eq(previous: nil, next: timesheet_path(personnel: anne, periode: "2026-12-20"), position: nil)
+      expect(page.css("select#personnel option").map(&:text)).to eq([ "Marc Lavoie", "Anne Bégin" ])
+    end
+
+    it "keeps the staff member when the period changes" do
+      sign_in admin
+
+      get timesheet_path(personnel: anne, periode: "2027-01-03")
+
+      picker = page.at_css(".period-picker form")
+      expect(picker.at_css("input[type=hidden][name=personnel]")["value"]).to eq(anne.id.to_s)
+      expect(page.at_css(".period-picker a[rel=prev]")["href"]).to eq(timesheet_path(personnel: anne, periode: "2026-12-20"))
+      expect(page.at_css("nav.top-nav a[href='#{timesheet_path}'][aria-current]")).to be_nil
+    end
+
+    it "names who each button opens, in full in its title" do
+      sign_in admin
+
+      get timesheet_path(periode: "2027-01-03")
+
+      previous = page.at_css("nav.staff-pager a[rel=prev]")
+      expect(previous.at_css(".staff-pager__label").text).to eq("‹ Précédent")
+      expect(previous.at_css(".staff-pager__name").text).to eq("Anne Bégin")
+      expect(previous["title"]).to eq("Anne Bégin")
+      expect(page.at_css("nav.staff-pager a[rel=next] .staff-pager__name").text).to eq("Zoé Zed")
+    end
+
+    it "keeps an inactive staff member with hours in the pager and the menu" do
+      zoe.update!(active: false)
+      Timesheet.for(zoe, PayPeriod.new(Date.new(2027, 1, 3))).enter_hours(worked_on: Date.new(2027, 1, 4), column: :admin, hours: "1")
+      sign_in admin
+
+      get timesheet_path(periode: "2027-01-03")
+
+      expect(page.css("select#personnel option").map(&:text)).to eq([ "Anne Bégin", "Marc Lavoie", "Zoé Zed" ])
+    end
+
+    it "skips inactive staff without hours in the pager and the menu, but still opens their timesheet" do
+      zoe.update!(active: false)
+      sign_in admin
+
+      get timesheet_path(periode: "2027-01-03")
+      expect(pager).to eq(previous: timesheet_path(personnel: anne, periode: "2027-01-03"), next: nil, position: "2 sur 2")
+      expect(page.css("select#personnel option").map(&:text)).to eq([ "Anne Bégin", "Marc Lavoie" ])
+
+      get timesheet_path(personnel: zoe, periode: "2027-01-03")
+      expect(response).to have_http_status(:ok)
+      expect(pager).to eq(previous: nil, next: timesheet_path(personnel: anne, periode: "2027-01-03"), position: nil)
+      expect(page.css("select#personnel option").map(&:text)).to eq([ "Zoé Zed", "Anne Bégin", "Marc Lavoie" ])
+    end
+
+    it "gives an employee neither, nor the back link" do
+      FeatureSwitch.turn_on!(:timesheet)
+      sign_in anne
 
       get timesheet_path
 
       expect(pager).to be_nil
+      expect(page.at_css("form.staff-picker")).to be_nil
+      expect(page.at_css("a[href^='#{timesheets_path}']")).to be_nil
+      expect(page.at_css(".period-picker input[name=personnel]")).to be_nil
+    end
+
+    it "refuses an employee someone else's timesheet" do
+      FeatureSwitch.turn_on!(:timesheet)
+      sign_in anne
+
+      get timesheet_path(personnel: zoe)
+
+      expect(flash[:alert]).to eq("Non autorisé·e.")
+    end
+  end
+
+  describe "the old URL" do
+    it "redirects for good to « Feuille de temps » with `?personnel=`, keeping the period and the open panel" do
+      get "/feuilles-de-temps/personnel/#{trainer.id}?periode=2027-01-03&jour=2027-01-05&autre=x"
+
+      expect(response).to have_http_status(:moved_permanently)
+      expect(response).to redirect_to(timesheet_path(personnel: trainer, periode: "2027-01-03", jour: "2027-01-05"))
+    end
+
+    it "redirects without a period too" do
+      get staff_timesheet_path(trainer)
+
+      expect(response).to redirect_to(timesheet_path(personnel: trainer))
     end
   end
 
@@ -426,7 +557,7 @@ RSpec.describe "Feuilles de temps", type: :request do
     it "shows under the hours on someone else's timesheet and on the period page for an admin" do
       sign_in create(:user, :admin)
 
-      get staff_timesheet_path(trainer)
+      get timesheet_path(personnel: trainer)
       expect(page.css(".timesheet-tile .ts-hhmm").map(&:text)).to include("0h30")
 
       get timesheets_path(periode: "2027-01-03")
@@ -437,7 +568,7 @@ RSpec.describe "Feuilles de temps", type: :request do
       switches_on
       sign_in manager
 
-      get staff_timesheet_path(trainer)
+      get timesheet_path(personnel: trainer)
 
       expect(page.css(".ts-hhmm")).to be_empty
     end

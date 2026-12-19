@@ -185,10 +185,12 @@ RSpec.describe "Role-based access", type: :request do
         "W7 PATCH /feuille-de-temps/notes/:id (transmission on)"    => [[], -> { with_switches(:timesheet, :timesheet_transmission) { patch timesheet_note_path(create(:timesheet_note, timesheet: others_timesheet)), params: { timesheet_note: { body: "x" } } } }],
         "W8 GET /feuilles-de-temps (switches off)" => [ADMINS, -> { get timesheets_path }],
         "W8 GET /feuilles-de-temps (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { get timesheets_path } }],
-        "W9 GET /feuilles-de-temps/personnel/:user_id (switches off)" => [ADMINS, -> { get staff_timesheet_path(other_employee) }],
+        "W9 GET /feuille-de-temps?personnel= (switches off)" => [ADMINS, -> { get timesheet_path(personnel: other_employee) }],
         # Super admins are apart: nobody else opens their timesheet.
-        "W10 GET a super admin's timesheet (transmission on)" => [[], -> { with_switches(:timesheet, :timesheet_transmission) { get staff_timesheet_path(create(:user, :super_admin)) } }],
-        "W9 GET /feuilles-de-temps/personnel/:user_id (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { get staff_timesheet_path(other_employee) } }],
+        "W10 GET a super admin's timesheet (transmission on)" => [[], -> { with_switches(:timesheet, :timesheet_transmission) { get timesheet_path(personnel: create(:user, :super_admin)) } }],
+        "W9 GET /feuille-de-temps?personnel= (transmission on)" => [MANAGEMENT, -> { with_switches(:timesheet, :timesheet_transmission) { get timesheet_path(personnel: other_employee) } }],
+        # The old URL only redirects (ENG-243); the timesheet it lands on checks access.
+        "W9 GET /feuilles-de-temps/personnel/:user_id (old URL, a redirect)" => [ALL, -> { get staff_timesheet_path(other_employee) }],
         # Statuses (ENG-83): admins only, switches on or off.
         "W11 POST /feuilles-de-temps/:id/verifier (transmission on)"    => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post verify_timesheet_path(closed_timesheet.call(:fermee)) } }],
         "W11 POST /feuilles-de-temps/:id/rouvrir (transmission on)"     => [ADMINS, -> { with_switches(:timesheet, :timesheet_transmission) { post reopen_timesheet_path(closed_timesheet.call(:verifiee)) } }],

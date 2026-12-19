@@ -1,7 +1,9 @@
 <%# The period picker: ‹ and › around a select of the periods that submits
     on change, stopping at the first kept period (PayPeriod::FIRST_KEPT) and at the current period.
     Locals: period, periods, path (a lambda: a PayPeriod, or nil for the
-    form's own URL, to a path). %>
+    form's own URL, to a path), keep (optional: params the select's form
+    keeps as hidden fields, since a GET form drops its URL's query, e.g.
+    { personnel: 12 }). %>
 <% previous_period = Timesheet.period_before(period) %>
 <% next_period = Timesheet.period_after(period) %>
 <nav class="period-picker" aria-label="Période de paie">
@@ -15,6 +17,9 @@
 
   <%= form_with url: path.call(nil), method: :get, class: "period-picker__form",
         data: { controller: "autosubmit", action: "change->autosubmit#submit" } do %>
+    <% local_assigns.fetch(:keep, {}).compact.each do |name, value| %>
+      <%= hidden_field_tag name, value, id: nil %>
+    <% end %>
     <div class="field field--compact">
       <label class="field__box" for="periode">
         <span class="field__label">Période</span>

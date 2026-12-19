@@ -321,14 +321,14 @@ RSpec.describe "Feuille de temps", type: :request do
     context "as an admin on someone's timesheet" do
       before { sign_in create(:user, :admin) }
 
-      let(:path) { staff_timesheet_path(me) }
+      let(:path) { timesheet_path(personnel: me) }
 
       it_behaves_like "a timesheet with day panels"
 
       it "has the « Ajustements » row and panel, opened from `?jour=ajustements`" do
-        get staff_timesheet_path(me, jour: "ajustements")
+        get timesheet_path(personnel: me, jour: "ajustements")
 
-        expect(page.at_css("tr.ts__adjust a.ts__open")["href"]).to eq(staff_timesheet_path(me, periode: "2027-01-03", jour: "ajustements"))
+        expect(page.at_css("tr.ts__adjust a.ts__open")["href"]).to eq(timesheet_path(personnel: me, periode: "2027-01-03", jour: "ajustements"))
         expect(page.at_css("#ajustements-panel")["hidden"]).to be_nil
         expect(page.css("#timesheet_correction_form select option").size).to eq(Timesheet::COLUMNS.size)
       end

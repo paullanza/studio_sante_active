@@ -1,15 +1,23 @@
-<%# « ‹ Précédent » and « Suivant › » on a timesheet opened from
+<%# « ‹ Précédent » and « Suivant › » on any timesheet, for those who see
     « Feuilles de temps »: the staff members before and after it on the
-    period page, for the same period, and where it stands in the list.
-    Greyed out at the ends. Locals: neighbours (TimesheetsController
+    period page, for the same period, and where it stands in the list (none
+    when its owner isn't on it: « Suivant › » then opens the first).
+    Each names who it opens, under its label (cut with « … », in full in its
+    title). Greyed out at the ends. Locals: neighbours (TimesheetsController
     #load_neighbours), period. %>
 <nav class="staff-pager" aria-label="Feuilles de temps du personnel">
   <% { previous: "‹ Précédent", next: "Suivant ›" }.each do |side, label| %>
+    <% name = neighbours[:names][neighbours[side]] %>
     <% if neighbours[side] %>
-      <%= link_to label, staff_timesheet_path(neighbours[side], periode: period.to_param),
-            class: "btn btn--secondary staff-pager__step", rel: (side == :previous ? "prev" : "next") %>
+      <%= link_to timesheet_person_path(neighbours[side], period), title: name,
+            class: "btn btn--secondary staff-pager__step staff-pager__step--#{side}", rel: (side == :previous ? "prev" : "next") do %>
+        <span class="staff-pager__label"><%= label %></span>
+        <span class="staff-pager__name"><%= name %></span>
+      <% end %>
     <% else %>
-      <span class="btn btn--secondary staff-pager__step is-disabled" aria-disabled="true"><%= label %></span>
+      <span class="btn btn--secondary staff-pager__step staff-pager__step--<%= side %> is-disabled" aria-disabled="true">
+        <span class="staff-pager__label"><%= label %></span>
+      </span>
     <% end %>
     <% if side == :previous && neighbours[:position] %>
       <span class="staff-pager__position text-muted text-small numeric"><%= neighbours[:position] %> sur <%= neighbours[:count] %></span>

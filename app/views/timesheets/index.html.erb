@@ -1,6 +1,7 @@
 <%# « Feuilles de temps » (managers and above, TimesheetPolicy#index?):
-    every staff member of a pay period (Timesheet.staff_in) the viewer may
-    see, on two rows each, « Sem. 1 » over « Sem. 2 », with the hours by pay
+    every active staff member of a pay period (Timesheet.staff_in) the
+    viewer may see (TimesheetsController#period_timesheets: inactive ones
+    without hours are hidden, still transmitted and in the CSV), on two rows each, « Sem. 1 » over « Sem. 2 », with the hours by pay
     category, the week's total, then the period's total and the note count
     across both rows. Weeks are as payroll enters them (Timesheet
     #payroll_weeks): week 1 includes the ajustements, marked « ± » (its title
@@ -14,7 +15,7 @@
 <% content_for :title, "Feuilles de temps" %>
 <% content_for :page_wide, true %>
 <% weeks = [ @period.starts_on, @period.starts_on + 7 ].map { |start| start..(start + 6) } %>
-<% verified = @timesheets.count(&:verifiee?) %>
+<% verified = @verified_count %>
 
 <div class="timesheet-page">
   <header class="timesheet-header">
@@ -61,7 +62,7 @@
   <% else %>
     <% categories = TimesheetsHelper::TIMESHEET_CATEGORY_LABELS %>
     <% note_counts = TimesheetNote.where(timesheet_id: @timesheets.map(&:id)).group(:timesheet_id).count %>
-    <% rows = @timesheets.map { |timesheet| [ timesheet, timesheet.totals_only!.payroll_weeks, timesheet.corrections_hours ] } %>
+    <% rows = @timesheets.map { |timesheet| [ timesheet, timesheet.payroll_weeks, timesheet.corrections_hours ] } %>
     <% footer = [ 0, 1 ].map { |i| Timesheet::Hours.sum(rows.map { |_timesheet, weeks, _corrections| weeks[i] }) } %>
     <div class="table-scroll">
       <table class="table timesheet-period">
@@ -86,8 +87,8 @@
               <tr>
                 <% if number == 1 %>
                   <th scope="rowgroup" rowspan="2" class="timesheet-period__name">
-                    <%= link_to timesheet.user.full_name, staff_timesheet_path(timesheet.user_id, periode: @period.to_param) %>
-                    <span class="timesheet-period__sub"><%= timesheet.user.translated_role %><%= " · inactif·ve" unless timesheet.user.active? %></span>
+                    <%= link_to timesheet.user.full_name, timesheet_person_path(timesheet.user_id, @period) %>
+                    <span class="timesheet-period__sub"><%= timesheet.user.translated_role %></span>
                   </th>
                   <td rowspan="2" class="timesheet-period__status"><%= timesheet_status_badge(timesheet) %></td>
                 <% end %>

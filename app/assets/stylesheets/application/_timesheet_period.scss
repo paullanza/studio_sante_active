@@ -122,8 +122,9 @@
 }
 
 // ---------------------------------------------------------------------
-// « ‹ Précédent » / « Suivant › » (timesheets/_staff_pager) on a timesheet
-// opened from the period page: one row, the position between the buttons.
+// « ‹ Précédent » / « Suivant › » (timesheets/_staff_pager) on a timesheet:
+// one row, the position between the buttons. Each button names who it
+// opens on a second line, cut with « … » (in full in its title).
 // ---------------------------------------------------------------------
 .staff-pager {
   display: flex;
@@ -134,8 +135,45 @@
 
 .staff-pager__step {
   flex: 1;
-  max-width: 180px;
-  justify-content: center;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  max-width: 220px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  text-decoration: none;
+}
+
+.staff-pager__step--previous {
+  align-items: flex-start;
+}
+
+.staff-pager__step--next {
+  align-items: flex-end;
+}
+
+.staff-pager__label {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.staff-pager__name {
+  max-width: 100%;
+  overflow: hidden;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.staff-pager__step:hover .staff-pager__name {
+  color: var(--text);
 }
 
 .staff-pager__step.is-disabled {
@@ -144,5 +182,6 @@
 }
 
 .staff-pager__position {
+  flex: none;
   white-space: nowrap;
 }

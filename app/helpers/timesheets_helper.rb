@@ -112,16 +112,17 @@ module TimesheetsHelper
     "notes-#{date.iso8601}"
   end
 
-  # A timesheet's page for a period: « Feuille de temps » for one's own,
-  # the staff member's page under « Feuilles de temps » for someone else's.
-  # `jour` opens a panel on it (a day's date, or « ajustements »).
+  # A timesheet's page for a period: « Feuille de temps », with
+  # `?personnel=` when it isn't the viewer's own. `jour` opens a panel on it
+  # (a day's date, or « ajustements »).
   def timesheet_page_path(timesheet, period = timesheet.period, jour: nil)
-    query = { periode: period.to_param, jour: jour }.compact
-    if timesheet.user_id == current_user&.id
-      timesheet_path(query)
-    else
-      staff_timesheet_path(timesheet.user_id, query)
-    end
+    timesheet_person_path(timesheet.user_id, period, jour: jour)
+  end
+
+  # The same for a staff member by user id, e.g. the pager's neighbours.
+  def timesheet_person_path(user_id, period, jour: nil)
+    personnel = user_id unless user_id == current_user&.id
+    timesheet_path({ periode: period&.to_param, personnel: personnel, jour: jour }.compact)
   end
 
   # What a super admin's change to a Transmise timesheet changed, for the

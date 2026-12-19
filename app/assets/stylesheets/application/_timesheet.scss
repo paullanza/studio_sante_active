@@ -112,6 +112,18 @@
   min-width: 0;
 }
 
+// The staff menu and the period picker, stacked on a phone, side by side
+// from 768 px.
+.timesheet-header__pickers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.staff-picker {
+  min-width: 0;
+}
+
 
 // ---------------------------------------------------------------------
 // Top bar (timesheets/_totals): a card per pay category, then the total,
@@ -953,19 +965,51 @@
 }
 
 @media (min-width: 768px) {
+
+  .period-picker__form {
+    flex: 0 1 300px;
+  }
+
+  .timesheet-header__pickers {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  // The period keeps room for its longest label (« 27 déc. 2026 au 9 janv.
+  // 2027 »); the staff menu takes what's left and cuts long names.
+  .timesheet-header__pickers .period-picker {
+    flex: none;
+  }
+
+  .timesheet-header__pickers .period-picker__form {
+    flex: none;
+    width: 300px;
+  }
+
+  .staff-picker {
+    flex: 0 1 260px;
+    width: 260px;
+    min-width: 160px;
+  }
+
+  .staff-picker .field__input {
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+}
+
+// Desktop: no box, the grid's header sticks under the nav.
+@media (min-width: 1024px) {
+  // The name on the left, the menus on the right (stacked under it before,
+  // where the staff menu would squeeze it).
   .timesheet-header {
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
   }
 
-  .period-picker__form {
-    flex: 0 1 300px;
-  }
-}
-
-// Desktop: no box, the grid's header sticks under the nav.
-@media (min-width: 1024px) {
   .timesheet-totals {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }

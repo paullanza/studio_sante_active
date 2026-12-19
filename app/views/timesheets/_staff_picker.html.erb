@@ -1,0 +1,19 @@
+<%# The staff menu on a timesheet, for those who see « Feuilles de temps »:
+    the period's staff in the period page's order, the timesheet's owner
+    selected (added first when not on the list). Choosing one opens their
+    timesheet for the same period (autosubmit_controller.js; « Afficher »
+    without JS); an open panel isn't kept. Locals: timesheet, neighbours
+    (TimesheetsController#load_neighbours), period. %>
+<% staff = neighbours[:staff] %>
+<% staff = [ [ timesheet.user.full_name, timesheet.user_id ] ] + staff unless staff.any? { |_name, id| id == timesheet.user_id } %>
+<%= form_with url: timesheet_path, method: :get, class: "staff-picker",
+      data: { controller: "autosubmit", action: "change->autosubmit#submit" } do %>
+  <%= hidden_field_tag :periode, period.to_param, id: nil %>
+  <div class="field field--compact">
+    <label class="field__box" for="personnel">
+      <span class="field__label">Personnel</span>
+      <%= select_tag :personnel, options_for_select(staff, timesheet.user_id), id: "personnel", class: "field__input" %>
+    </label>
+  </div>
+  <noscript><button type="submit" class="btn btn--ghost">Afficher</button></noscript>
+<% end %>

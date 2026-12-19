@@ -151,6 +151,18 @@ RSpec.describe "Payroll CSV downloads", type: :request do
       expect(csv.map(&:first)).not_to include(boss.full_name)
     end
 
+    # ENG-243: the period page hides inactive staff without hours; the CSV keeps them.
+    it "keeps inactive staff that the period page hides" do
+      fill_period
+      gone = create(:user, first_name: "Paul", last_name: "Parti", active: false)
+
+      get period_timesheets_csv_path(periode: "2027-01-03")
+      expect(csv.map(&:first)).to include("Paul Parti")
+
+      get timesheets_path(periode: "2027-01-03")
+      expect(page_rows.keys).not_to include(gone.full_name)
+    end
+
     it "shows both downloads on the period page" do
       trainer
 

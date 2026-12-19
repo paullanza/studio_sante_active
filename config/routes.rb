@@ -175,16 +175,24 @@ Rails.application.routes.draw do
   get "seances/semi-prive/client", to: "bookings#member", as: :semi_prive_member
 
   # =====================================================================
-  # FEUILLE DE TEMPS — THE SIGNED-IN STAFF MEMBER'S TIMESHEET
+  # FEUILLE DE TEMPS — ONE STAFF MEMBER'S TIMESHEET
   # ---------------------------------------------------------------------
-  # Always the current user's, for the period in `?periode=` (the current
-  # one by default). Behind the `timesheet` feature switch (TimesheetPolicy).
+  # The current user's, or with `?personnel=<user id>` someone else's (who
+  # may is TimesheetPolicy's call), for the period in `?periode=` (the
+  # current one by default); `?jour=` opens a panel. Behind the `timesheet`
+  # feature switch (TimesheetPolicy).
   # =====================================================================
   get "feuille-de-temps", to: "timesheets#show", as: :timesheet
   # « Feuilles de temps » (managers and above, TimesheetPolicy#index?): every
-  # staff member's totals for a period, and each one's timesheet.
+  # staff member's totals for a period.
   get "feuilles-de-temps", to: "timesheets#index", as: :timesheets
-  get "feuilles-de-temps/personnel/:user_id", to: "timesheets#show", as: :staff_timesheet
+  # The old URL of someone's timesheet, kept for bookmarks: a permanent
+  # redirect to « Feuille de temps » with `?personnel=`, keeping `periode`
+  # and `jour`. It shows nothing itself, so it needs no sign-in.
+  get "feuilles-de-temps/personnel/:user_id", as: :staff_timesheet, to: redirect { |path_params, request|
+    query = request.query_parameters.slice("periode", "jour").merge("personnel" => path_params[:user_id])
+    "/feuille-de-temps?#{query.to_query}"
+  }
   # Timesheet statuses (admins, TimesheetPolicy): « Vérifier », « Rouvrir »
   # and « Transmettre » on one timesheet, and « Transmettre » for every
   # Vérifiée one of a period (`?periode=`) on the period page.

@@ -1,7 +1,8 @@
 <%# « Feuille de temps »: a staff member's timesheet for one pay period, the
-    signed-in one's or, from « Feuilles de temps », anyone's (with a link
-    back to the period page, and « ‹ Précédent » / « Suivant › » through
-    its list). The status sits under the header, after any super admin's
+    signed-in one's or, with `?personnel=`, someone else's. Those who see
+    « Feuilles de temps » get, on every timesheet, their own included, a
+    link back to the period page, a staff menu and « ‹ Précédent » /
+    « Suivant › » through its list. The status sits under the header, after any super admin's
     changes to it once Transmise. Every total is in the top bar; under it
     the 14 days in a grid (its « Ajustements » row first), and beside it the
     panel (timesheet_panel_controller.js): « Journal des modifications »
@@ -27,8 +28,14 @@
       <h1 class="timesheet-header__name"><%= @timesheet.user.full_name %></h1>
     </div>
 
-    <%= render "timesheets/period_picker", period: period, periods: @periods,
-          path: ->(p) { own && !@neighbours[:shown] ? timesheet_path(periode: p&.to_param) : staff_timesheet_path(@timesheet.user_id, periode: p&.to_param) } %>
+    <div class="timesheet-header__pickers">
+      <% if @neighbours[:shown] %>
+        <%= render "timesheets/staff_picker", timesheet: @timesheet, neighbours: @neighbours, period: period %>
+      <% end %>
+      <%= render "timesheets/period_picker", period: period, periods: @periods,
+            path: ->(p) { p ? timesheet_page_path(@timesheet, p) : timesheet_path },
+            keep: { personnel: (@timesheet.user_id unless own) } %>
+    </div>
   </header>
 
   <%= render "timesheets/transmitted_changes", timesheet: @timesheet %>
