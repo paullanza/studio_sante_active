@@ -34,24 +34,8 @@
         <% end %>
       </tr>
     </thead>
-    <%# « Ajustements »: the hours corrections paid on this timesheet, added up
-        by column, above week 1 like the spreadsheet
-        (TimesheetPolicy#show_corrections?); the list, with « Supprimer » and
-        the add form, is under the sheet (timesheets/_corrections). %>
     <% if policy(timesheet).show_corrections? %>
-      <% corrections = timesheet.corrections_hours %>
-      <tbody>
-        <tr class="ts__adjust">
-          <th scope="row" class="ts__date">Ajustements</th>
-          <% Timesheet::COLUMNS.each do |column| %><td><%= timesheet_hours(corrections[column], blank_zero: true) %></td><% end %>
-          <td class="ts__total"><%= timesheet_hours(corrections.total) %></td>
-          <td class="ts__notes">
-            <% if timesheet.corrections? %>
-              <%= link_to pluralize(timesheet.corrections_list.size, "ajustement"), "#corrections" %>
-            <% end %>
-          </td>
-        </tr>
-      </tbody>
+      <%= render "timesheets/adjustments", timesheet: timesheet %>
     <% end %>
     <% weeks.each do |week| %>
       <tbody>

@@ -48,14 +48,16 @@ RSpec.describe "Hours corrections", type: :request do
       expect(Timesheet.find(timesheet.id).hours.by_category[:ceg]).to eq(1.5)
     end
 
-    it "shows the correction's row, line and form on the timesheet" do
+    it "shows the « Ajustements » row with « + », its list and its form" do
       create(:timesheet_correction, timesheet: timesheet, column: "ceg", hours: -0.5, note: "Compté deux fois")
 
       get timesheet_path
 
-      expect(page.at_css("tr.ts__adjust th").text.strip).to eq("Ajustements")
-      expect(page.at_css("#corrections .timesheet-correction").text).to include("CEG, -0,5 h", "pour le dim. 13/12/2026", "« Compté deux fois »")
-      expect(page.at_css("#timesheet_correction_form")).to be_present
+      expect(page.at_css("tr.ts__adjust th").text.strip).to start_with("Ajustements")
+      expect(page.at_css("tr.ts__adjust .ts__adjust-count").text).to eq("1 ajustement")
+      expect(page.at_css("tr.ts__adjust button.ts__add")).to be_present
+      expect(page.at_css("#ajustements .ts-adjustment").text).to include("CEG, -0,5 h", "pour le dim. 13/12/2026", "« Compté deux fois »")
+      expect(page.at_css("tr#timesheet_correction_form[hidden] form")).to be_present
       expect(page.css("#timesheet_correction_form select option").map { |o| o["value"] }).to eq(Timesheet::ENTERED_COLUMNS.map(&:to_s))
     end
 
@@ -106,6 +108,18 @@ RSpec.describe "Hours corrections", type: :request do
 
       expect(flash[:alert]).to eq("Non autorisé·e.")
     end
+
+    it "shows no « + », form or « Supprimer » once the timesheet is Fermée, but still the list" do
+      create(:timesheet_correction, timesheet: timesheet)
+      timesheet.update_columns(status: Timesheet.statuses[:fermee])
+
+      get timesheet_path
+
+      expect(page.at_css("#ajustements .ts-adjustment")).to be_present
+      expect(page.at_css("button.ts__add")).to be_nil
+      expect(page.at_css("#timesheet_correction_form")).to be_nil
+      expect(page.at_css("#ajustements .ts-note__delete")).to be_nil
+    end
   end
 
   context "as the owner, timesheet_corrections off" do
@@ -121,7 +135,7 @@ RSpec.describe "Hours corrections", type: :request do
       expect(flash[:alert]).to eq("Non autorisé·e.")
 
       get timesheet_path
-      expect(page.at_css("#corrections")).to be_nil
+      expect(page.at_css("#ajustements")).to be_nil
       expect(page.at_css("tr.ts__adjust")).to be_nil
     end
   end

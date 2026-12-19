@@ -70,7 +70,7 @@ class TimesheetPolicy < ApplicationPolicy
   end
 
   # Hours corrections (TimesheetCorrection) on the timesheet: its
-  # « Corrections » row and list. Behind `timesheet_corrections`: while it is
+  # « Ajustements » row and its list. Behind `timesheet_corrections`: while it is
   # off, only admins and super admins see them.
   def show_corrections?
     show? && corrections_released?

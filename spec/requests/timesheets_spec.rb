@@ -126,7 +126,7 @@ RSpec.describe "Feuille de temps", type: :request do
 
       sheet = Nokogiri::HTML(response.body).at_css("table.ts")
       adjust = sheet.at_css("tr.ts__adjust")
-      expect(adjust.at_css("th").text.strip).to eq("Ajustements")
+      expect(adjust.at_css("th").text.strip).to start_with("Ajustements")
       expect(sheet.css("tr").index(adjust)).to be < sheet.css("tr").index(sheet.at_css(".ts__week"))
     end
 
