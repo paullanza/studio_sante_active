@@ -43,12 +43,13 @@ module TimesheetCorrectionsSeed
   end
 
   # The owner's timesheet for `which`: the current one, or the newest past
-  # one in that status.
+  # one in that status among the kept periods (older rows left by an earlier
+  # first kept period don't show, so they don't count).
   def pick(owner, which)
     return Timesheet.for(owner, Timesheet.default_period) if which == :current
 
     statuses = which == :transmitted ? %i[transmise] : %i[fermee verifiee]
-    Timesheet.where(user: owner, status: statuses).where(starts_on: ...Timesheet.default_period.starts_on)
+    Timesheet.where(user: owner, status: statuses).where(starts_on: PayPeriod::FIRST_KEPT...Timesheet.default_period.starts_on)
              .order(starts_on: :desc).first
   end
 

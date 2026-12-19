@@ -143,5 +143,6 @@ load Rails.root.join("db/seeds/ninety_minutes.rb") if Rails.env.development?
 # before Fermée, older ones (and always the oldest) Transmise, and a super admin change.
 load Rails.root.join("db/seeds/timesheet_statuses.rb") if Rails.env.development?
 # Hours corrections (« Ajustements ») on c@c.c's timesheets: the current one
-# (by c@c.c and a@a.a), a Vérifiée one (a@a.a) and a Transmise one (f@f.f).
+# (by c@c.c and a@a.a), the newest Fermée or Vérifiée one (a@a.a) and the
+# newest Transmise one (f@f.f), each skipped when there is none.
 load Rails.root.join("db/seeds/timesheet_corrections.rb") if Rails.env.development?
