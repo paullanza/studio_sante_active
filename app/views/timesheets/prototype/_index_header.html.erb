@@ -1,0 +1,27 @@
+<%# PROTOTYPE (ENG-243): the header every index variant shares: period,
+    picker (keeps ?variant=), status counts, admin actions. %>
+<% v = @variant %>
+<% counts = @timesheets.group_by(&:status).transform_values(&:size) %>
+<header class="proto-head">
+  <div class="proto-head__who">
+    <p class="eyebrow">Feuilles de temps</p>
+    <h1 class="proto-head__name"><%= @period.label.upcase_first %></h1>
+    <span class="proto-head__status">
+      <% %w[ouverte fermee verifiee transmise].each do |status| %>
+        <% next unless counts[status] %>
+        <% sample = @timesheets.find { |t| t.status == status } %>
+        <%= timesheet_status_badge(sample) %> <span class="text-small numeric"><%= counts[status] %></span>
+      <% end %>
+    </span>
+  </div>
+  <div class="proto-head__nav">
+    <%= render "timesheets/period_picker", period: @period, periods: @periods,
+          path: ->(p) { timesheets_path(periode: p&.to_param, variant: v) } %>
+    <% if policy(Timesheet).download? && @timesheets.any? %>
+      <div class="proto-head__actions">
+        <%= link_to "CSV semaines", weekly_timesheets_csv_path(periode: @period.to_param), class: "btn btn--ghost btn--small", download: "" %>
+        <%= link_to "CSV période", period_timesheets_csv_path(periode: @period.to_param), class: "btn btn--ghost btn--small", download: "" %>
+      </div>
+    <% end %>
+  </div>
+</header>

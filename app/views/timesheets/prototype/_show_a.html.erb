@@ -1,0 +1,112 @@
+<%# PROTOTYPE (ENG-243) variant A « Grille + panneau du jour »: today's grid
+    (days as rows), minus the Notes column. A day's row shows its séance
+    count and a note marker; clicking the row opens that day in a side
+    panel (a sheet from the bottom on a phone): its hours, its séances as a
+    table, its notes. « Corrections » is the first row and opens the same
+    way. With nothing open, the panel holds the journal. %>
+<% timesheet = @timesheet %>
+<% own = timesheet.user_id == current_user.id %>
+<% content_for :nav_section, own ? "feuille_de_temps" : "plus" %>
+<% content_for :title, "Feuille de temps" %>
+<% content_for :page_wide, true %>
+<% admin = { category_to_define: policy(timesheet).show_category_to_define? } %>
+<% corr = proto_corrections_by_column(timesheet) %>
+<% corrections = timesheet.corrections_list %>
+
+<div class="timesheet-page proto-page">
+  <%= render "timesheets/prototype/show_header", timesheet: timesheet %>
+  <%= render "timesheets/prototype/totals_strip", timesheet: timesheet %>
+
+  <div class="proto-a" data-controller="prototype-panel">
+    <div class="proto-a__grid timesheet-sheet">
+      <table class="ts proto-a__table">
+        <thead>
+          <tr>
+            <th rowspan="2" scope="col" class="ts__date">Date</th>
+            <% TimesheetsHelper::TIMESHEET_GROUPS.each do |group, columns| %>
+              <% if columns.one? %>
+                <th rowspan="2" scope="col"><%= group %></th>
+              <% else %>
+                <th colspan="<%= columns.size %>" scope="colgroup" class="ts__group"><%= group %></th>
+              <% end %>
+            <% end %>
+            <th rowspan="2" scope="col">Total</th>
+          </tr>
+          <tr class="ts__subhead">
+            <% TimesheetsHelper::TIMESHEET_GROUPS.each do |_group, columns| %>
+              <% next if columns.one? %>
+              <% columns.each do |_column, short, full| %><th scope="col"><abbr title="<%= full %>"><%= short %></abbr></th><% end %>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="ts__adjust proto-a__row" data-prototype-panel-target="trigger" data-key="corrections" data-action="click->prototype-panel#show">
+            <th scope="row" class="ts__date proto-a__date">Ajustements <% if corrections.any? %><span class="proto-count"><%= corrections.size %></span><% end %></th>
+            <% Timesheet::COLUMNS.each do |column| %>
+              <td><%= corr[column] ? proto_signed_hours(corr[column]) : "" %></td>
+            <% end %>
+            <td class="ts__total"><%= corrections.any? ? proto_signed_hours(timesheet.corrections_hours.total) : "" %></td>
+          </tr>
+        </tbody>
+        <% timesheet.weeks.each do |week| %>
+          <tbody>
+            <tr class="ts__week">
+              <th scope="rowgroup" colspan="<%= Timesheet::COLUMNS.size + 2 %>">
+                <span>Semaine <%= week.number %> <small>du <%= l(week.days.first.date) %> au <%= l(week.days.last.date) %> · <%= timesheet_decimal_hours(week.hours.total) %> h</small></span>
+              </th>
+            </tr>
+          </tbody>
+          <% week.days.each do |day| %>
+            <% notes = timesheet.notes_on(day.date) %>
+            <% editable = policy(timesheet).enter_hours_on?(day.date) %>
+            <tbody class="<%= class_names("ts__day", "is-weekend" => day.date.saturday? || day.date.sunday?) %>">
+              <tr class="proto-a__row" data-prototype-panel-target="trigger" data-key="<%= day.date.iso8601 %>" data-action="click->prototype-panel#show">
+                <th scope="row" class="ts__date proto-a__date">
+                  <span class="ts__weekday"><%= timesheet_weekday(day.date) %></span><%= timesheet_short_date(day.date) %>
+                  <span class="proto-a__marks">
+                    <% if day.items? %><span class="proto-mark" title="Séances et consultations"><%= day.items.size %></span><% end %>
+                    <% if notes.any? %><span class="proto-mark proto-mark--note" title="<%= pluralize(notes.size, "note") %>">✎<%= notes.size if notes.size > 1 %></span><% end %>
+                  </span>
+                </th>
+                <% Timesheet::ENTERED_COLUMNS.each do |column| %>
+                  <%= render "timesheets/entry_cell", timesheet: timesheet, date: day.date, column: column, hours: day.hours[column], editable: editable %>
+                <% end %>
+                <% Timesheet::COMPUTED_COLUMNS.each do |column| %>
+                  <td><%= timesheet_hours(day.hours[column], blank_zero: true) %></td>
+                <% end %>
+                <td class="ts__total" id="<%= timesheet_day_total_id(day.date) %>"><%= timesheet_hours(day.hours.total, blank_zero: true) %></td>
+              </tr>
+            </tbody>
+          <% end %>
+        <% end %>
+      </table>
+    </div>
+
+    <aside class="proto-a__panel" aria-label="Détail">
+      <div class="proto-a__empty" data-prototype-panel-target="empty">
+        <p class="eyebrow">Détail du jour</p>
+        <p class="text-muted text-small">Cliquez sur un jour pour voir ses séances et ses notes, ou sur « Ajustements ».</p>
+        <%= render "timesheets/log", timesheet: timesheet %>
+      </div>
+      <section class="proto-a__sheet" data-prototype-panel-target="panel" data-key="corrections" hidden>
+        <header class="proto-a__sheet-head">
+          <h2>Ajustements</h2>
+          <button type="button" class="btn btn--ghost btn--small" data-action="prototype-panel#close" aria-label="Fermer">✕</button>
+        </header>
+        <%= render "timesheets/prototype/corrections_detail", timesheet: timesheet %>
+      </section>
+      <% timesheet.days.each do |day| %>
+        <section class="proto-a__sheet" data-prototype-panel-target="panel" data-key="<%= day.date.iso8601 %>" hidden>
+          <header class="proto-a__sheet-head">
+            <div>
+              <h2><%= l(day.date, format: "%A %-d %B").upcase_first %></h2>
+              <p class="text-muted text-small numeric"><%= timesheet_decimal_hours(day.hours.total) %> h<%= " · #{proto_day_mix(day.hours)}" if day.hours.total.positive? %></p>
+            </div>
+            <button type="button" class="btn btn--ghost btn--small" data-action="prototype-panel#close" aria-label="Fermer">✕</button>
+          </header>
+          <%= render "timesheets/prototype/day_detail", timesheet: timesheet, day: day, admin: admin %>
+        </section>
+      <% end %>
+    </aside>
+  </div>
+</div>

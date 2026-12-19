@@ -1,0 +1,125 @@
+<%# PROTOTYPE (ENG-243) variant B « Transposée » (My Hours' grid turned to
+    our pay columns): one row per pay column, grouped by category with a
+    subtotal row; the 14 days across, each week with its own total column,
+    then « Ajust. » and « Total ». Typed columns (Admin, CEG, Comptoir,
+    Dossiers) are inputs; computed ones are plain and tinted. A day's header
+    shows its séance count and a note marker; clicking it opens that day
+    under the grid. Rates grow downwards, not sideways. %>
+<% timesheet = @timesheet %>
+<% own = timesheet.user_id == current_user.id %>
+<% content_for :nav_section, own ? "feuille_de_temps" : "plus" %>
+<% content_for :title, "Feuille de temps" %>
+<% content_for :page_wide, true %>
+<% admin = { category_to_define: policy(timesheet).show_category_to_define? } %>
+<% weeks = timesheet.weeks %>
+<% corr = proto_corrections_by_column(timesheet) %>
+<% corrections = timesheet.corrections_list %>
+<% editable = timesheet.days.to_h { |d| [ d.date, policy(timesheet).enter_hours_on?(d.date) ] } %>
+<% sum_cols = ->(hours, cols) { cols.sum { |c| hours[c] } } %>
+
+<div class="timesheet-page proto-page" data-controller="prototype-panel">
+  <%= render "timesheets/prototype/show_header", timesheet: timesheet %>
+
+  <div class="proto-b__scroll">
+    <table class="proto-b">
+      <thead>
+        <tr class="proto-b__weeks">
+          <th class="proto-b__label" rowspan="2"></th>
+          <% weeks.each do |week| %>
+            <th colspan="8" class="proto-b__weekhead">Semaine <%= week.number %> <small><%= timesheet_short_date(week.days.first.date) %> – <%= timesheet_short_date(week.days.last.date) %></small></th>
+          <% end %>
+          <th rowspan="2" class="proto-b__sum proto-b__adj" data-prototype-panel-target="trigger" data-key="corrections" data-action="click->prototype-panel#show">
+            Ajust. <% if corrections.any? %><span class="proto-count"><%= corrections.size %></span><% end %>
+          </th>
+          <th rowspan="2" class="proto-b__sum proto-b__grand">Total</th>
+        </tr>
+        <tr class="proto-b__days">
+          <% weeks.each do |week| %>
+            <% week.days.each do |day| %>
+              <% notes = timesheet.notes_on(day.date) %>
+              <th class="<%= class_names("proto-b__day", "is-weekend" => day.date.saturday? || day.date.sunday?, "is-empty" => !day.items? && notes.none?) %>"
+                  data-prototype-panel-target="trigger" data-key="<%= day.date.iso8601 %>" data-action="click->prototype-panel#show">
+                <span class="proto-b__wd"><%= timesheet_weekday(day.date).delete(".") %></span>
+                <span class="proto-b__dn"><%= day.date.day %></span>
+                <span class="proto-b__marks">
+                  <% if day.items? %><span class="proto-mark"><%= day.items.size %></span><% end %>
+                  <% if notes.any? %><span class="proto-mark proto-mark--note">✎</span><% end %>
+                </span>
+              </th>
+            <% end %>
+            <th class="proto-b__sum">S<%= week.number %></th>
+          <% end %>
+        </tr>
+      </thead>
+      <% TimesheetsPrototypeHelper::PROTO_ROWS.each do |key, label, columns| %>
+        <tbody class="proto-b__group proto-cat--<%= key %>">
+          <% if columns.size > 1 %>
+            <tr class="proto-b__grouprow">
+              <th class="proto-b__label"><span class="proto-b__swatch"></span><%= label %></th>
+              <% weeks.each do |week| %>
+                <% week.days.each do |day| %><td><%= timesheet_decimal_hours(sum_cols.call(day.hours, columns.map(&:first))) unless sum_cols.call(day.hours, columns.map(&:first)).zero? %></td><% end %>
+                <td class="proto-b__sum"><%= timesheet_decimal_hours(sum_cols.call(week.hours, columns.map(&:first))) %></td>
+              <% end %>
+              <td class="proto-b__sum proto-b__adj"><% c = columns.sum { |col, _| corr.fetch(col, 0) } %><%= proto_signed_hours(c) unless c.zero? %></td>
+              <td class="proto-b__sum proto-b__grand"><%= timesheet_hours(timesheet.hours.by_category.fetch(key)) %></td>
+            </tr>
+          <% end %>
+          <% columns.each do |column, name| %>
+            <% entered = Timesheet::ENTERED_COLUMNS.include?(column) %>
+            <tr class="<%= class_names("proto-b__row", "is-sub" => columns.size > 1, "is-computed" => !entered) %>">
+              <th class="proto-b__label">
+                <% if columns.size == 1 %><span class="proto-b__swatch"></span><% end %><%= columns.size > 1 ? name : label %>
+                <% if entered %><span class="proto-b__typed" title="Saisi par l'employé·e">saisi</span><% end %>
+              </th>
+              <% weeks.each do |week| %>
+                <% week.days.each do |day| %>
+                  <% if entered %>
+                    <%= render "timesheets/entry_cell", timesheet: timesheet, date: day.date, column: column, hours: day.hours[column], editable: editable[day.date] %>
+                  <% else %>
+                    <td class="<%= "is-weekend" if day.date.saturday? || day.date.sunday? %>"><%= timesheet_decimal_hours(day.hours[column]) unless day.hours[column].zero? %></td>
+                  <% end %>
+                <% end %>
+                <td class="proto-b__sum"><%= timesheet_decimal_hours(week.hours[column]) unless week.hours[column].zero? %></td>
+              <% end %>
+              <td class="proto-b__sum proto-b__adj"><%= proto_signed_hours(corr[column]) if corr[column] %></td>
+              <td class="proto-b__sum proto-b__grand"><%= timesheet_decimal_hours(timesheet.hours[column]) unless timesheet.hours[column].zero? %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      <% end %>
+      <tfoot>
+        <tr class="proto-b__total">
+          <th class="proto-b__label">Total</th>
+          <% weeks.each do |week| %>
+            <% week.days.each do |day| %><td id="<%= timesheet_day_total_id(day.date) %>"><%= timesheet_decimal_hours(day.hours.total) unless day.hours.total.zero? %></td><% end %>
+            <td class="proto-b__sum"><%= timesheet_hours(week.hours.total) %></td>
+          <% end %>
+          <td class="proto-b__sum proto-b__adj"><%= proto_signed_hours(timesheet.corrections_hours.total) if corrections.any? %></td>
+          <td class="proto-b__sum proto-b__grand"><%= timesheet_hours(timesheet.hours.total) %></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div class="proto-b__detail">
+    <p class="text-muted text-small" data-prototype-panel-target="empty">Cliquez sur un jour pour voir ses séances et ses notes, ou sur « Ajust. » pour les ajustements.</p>
+    <section class="proto-b__panel" data-prototype-panel-target="panel" data-key="corrections" hidden>
+      <header class="proto-a__sheet-head"><h2>Ajustements</h2><button type="button" class="btn btn--ghost btn--small" data-action="prototype-panel#close">✕</button></header>
+      <%= render "timesheets/prototype/corrections_detail", timesheet: timesheet %>
+    </section>
+    <% timesheet.days.each do |day| %>
+      <section class="proto-b__panel" data-prototype-panel-target="panel" data-key="<%= day.date.iso8601 %>" hidden>
+        <header class="proto-a__sheet-head">
+          <div>
+            <h2><%= l(day.date, format: "%A %-d %B").upcase_first %></h2>
+            <p class="text-muted text-small numeric"><%= timesheet_decimal_hours(day.hours.total) %> h<%= " · #{proto_day_mix(day.hours)}" if day.hours.total.positive? %></p>
+          </div>
+          <button type="button" class="btn btn--ghost btn--small" data-action="prototype-panel#close">✕</button>
+        </header>
+        <%= render "timesheets/prototype/day_detail", timesheet: timesheet, day: day, admin: admin %>
+      </section>
+    <% end %>
+  </div>
+
+  <%= render "timesheets/log", timesheet: timesheet %>
+</div>

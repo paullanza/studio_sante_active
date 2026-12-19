@@ -1,0 +1,32 @@
+<%# PROTOTYPE (ENG-243): the timesheet's real hours corrections
+    (« Ajustements », ENG-228) as a list, and a stub add form (saves nothing;
+    the real one is « + » on the current page). Locals: timesheet. %>
+<% corrections = timesheet.corrections_list %>
+<div class="proto-corrections">
+  <p class="text-muted text-small">Heures d'une période précédente, payées sur cette feuille.</p>
+  <% if corrections.any? %>
+    <ul class="proto-corr-list">
+      <% corrections.each do |c| %>
+        <li class="proto-corr">
+          <span class="proto-corr__hours <%= "is-negative" if c.hours.negative? %>"><%= proto_signed_hours(c.hours) %></span>
+          <span class="proto-corr__body">
+            <span><strong><%= TimesheetsHelper::TIMESHEET_COLUMN_LABELS.fetch(c.column.to_sym) %></strong> · pour le <%= timesheet_day_worked(c.worked_on) %></span>
+            <span class="proto-corr__reason">« <%= c.note %> »</span>
+            <span class="text-muted text-small"><%= c.author&.full_name || "Automatique" %> · <%= l(c.created_at, format: "%d/%m %H:%M") %></span>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="text-muted text-small">Aucun ajustement.</p>
+  <% end %>
+  <% if policy(timesheet).add_corrections? %>
+    <div class="proto-corr-form">
+      <select class="proto-input"><% policy(timesheet).correction_columns.each do |column| %><option><%= TimesheetsHelper::TIMESHEET_COLUMN_LABELS.fetch(column) %></option><% end %></select>
+      <input class="proto-input" placeholder="+1,5" inputmode="decimal" aria-label="Heures">
+      <input class="proto-input" type="date" value="<%= (timesheet.starts_on - 3).iso8601 %>" aria-label="Jour travaillé">
+      <input class="proto-input proto-corr-form__reason" placeholder="Note : pourquoi" aria-label="Note">
+      <button type="button" class="btn btn--secondary btn--small">Ajouter</button>
+    </div>
+  <% end %>
+</div>

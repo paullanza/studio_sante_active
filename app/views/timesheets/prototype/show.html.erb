@@ -1,0 +1,8 @@
+<%# PROTOTYPE (ENG-243): « Feuille de temps » layouts behind ?variant=, on
+    the real route and data. « actuelle » is the page as it is today. %>
+<% if @variant == "actuelle" || !TimesheetsPrototypeHelper::PROTO_SHOW_VARIANTS.key?(@variant) %>
+  <%= render template: "timesheets/show" %>
+<% else %>
+  <%= render "timesheets/prototype/show_#{@variant.downcase}" %>
+<% end %>
+<%= render "timesheets/prototype/switcher", variants: TimesheetsPrototypeHelper::PROTO_SHOW_VARIANTS, current: @variant %>

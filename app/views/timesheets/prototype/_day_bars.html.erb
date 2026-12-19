@@ -1,0 +1,13 @@
+<%# PROTOTYPE (ENG-243): 14 small columns, one per day's total, a gap
+    between the weeks; a day with notes gets a dot. Locals: timesheet, notes
+    (dates with notes). %>
+<% max = [ timesheet.days.map { |d| d.hours.total }.max.to_f, 8.0 ].max %>
+<div class="proto-days" aria-hidden="true">
+  <% timesheet.days.each_with_index do |day, i| %>
+    <span class="<%= class_names("proto-days__bar", "is-gap" => i == 7, "is-weekend" => day.date.saturday? || day.date.sunday?) %>"
+          title="<%= timesheet_weekday(day.date) %> <%= timesheet_short_date(day.date) %> : <%= timesheet_decimal_hours(day.hours.total) %> h">
+      <span class="proto-days__fill" style="height: <%= (day.hours.total / max * 100).round %>%"></span>
+      <% if notes.include?(day.date) %><span class="proto-days__dot"></span><% end %>
+    </span>
+  <% end %>
+</div>

@@ -1,0 +1,39 @@
+<%# PROTOTYPE (ENG-243): a day's séances as a dense table, then its notes
+    and a stub « Ajouter une note » (saves nothing). Shared by A and B.
+    Locals: timesheet, day, admin. %>
+<% notes = timesheet.notes_on(day.date) %>
+<div class="proto-day">
+  <% if day.items? %>
+    <table class="proto-items">
+      <thead><tr><th>Heure</th><th>Client</th><th>Type</th><th class="numeric">Durée</th><th>Résultat</th></tr></thead>
+      <tbody>
+        <% day.items.each do |item| %>
+          <% i = proto_item(item, admin) %>
+          <tr>
+            <td class="numeric"><%= i[:time] %></td>
+            <td class="proto-items__who"><%= i[:who] %></td>
+            <td class="text-muted"><%= i[:kind] %><%= " · #{i[:count]}" if i[:count] > 1 %></td>
+            <td class="numeric"><%= i[:duration] %></td>
+            <td><span class="badge <%= i[:outcome] %>"><%= i[:outcome_label] %></span></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="text-muted text-small">Aucune séance ni consultation.</p>
+  <% end %>
+
+  <div class="proto-notes">
+    <h3 class="proto-notes__title">Notes <% if notes.any? %><span class="proto-count"><%= notes.size %></span><% end %></h3>
+    <% notes.each do |note| %>
+      <div class="proto-note">
+        <p><%= note.body %></p>
+        <span class="text-muted text-small"><%= note.author.full_name %> · <%= l(note.created_at, format: "%d/%m %H:%M") %></span>
+      </div>
+    <% end %>
+    <div class="proto-note-add">
+      <textarea rows="2" placeholder="Ajouter une note pour le <%= l(day.date) %>… (prototype : rien n'est enregistré)" class="proto-input"></textarea>
+      <button type="button" class="btn btn--secondary btn--small">Ajouter</button>
+    </div>
+  </div>
+</div>

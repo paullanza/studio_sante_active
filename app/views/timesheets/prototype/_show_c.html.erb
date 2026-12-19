@@ -1,0 +1,114 @@
+<%# PROTOTYPE (ENG-243) variant C « Journal par jour » (no grid): each day is
+    a line with its séances as compact chips coloured by outcome, its typed
+    hours as four small inputs (they save for real), its notes written out
+    under it, and its total with the mix of categories. Quiet days fold to
+    a thin line. Totals by category, ajustements and the journal sit in a
+    sidebar that stays put on desktop. %>
+<% timesheet = @timesheet %>
+<% own = timesheet.user_id == current_user.id %>
+<% content_for :nav_section, own ? "feuille_de_temps" : "plus" %>
+<% content_for :title, "Feuille de temps" %>
+<% content_for :page_wide, true %>
+<% admin = { category_to_define: policy(timesheet).show_category_to_define? } %>
+<% weeks = timesheet.weeks %>
+<% short = { admin: "Admin", ceg: "CEG", comptoir: "Comptoir", dossiers: "Doss." } %>
+
+<div class="timesheet-page proto-page">
+  <%= render "timesheets/prototype/show_header", timesheet: timesheet %>
+
+  <div class="proto-c">
+    <div class="proto-c__days">
+      <% weeks.each do |week| %>
+        <h2 class="proto-c__week">
+          Semaine <%= week.number %> <small>du <%= l(week.days.first.date) %> au <%= l(week.days.last.date) %></small>
+          <span class="proto-c__week-total numeric"><%= timesheet_decimal_hours(week.hours.total) %> h <small><%= proto_day_mix(week.hours) %></small></span>
+        </h2>
+        <% week.days.each do |day| %>
+          <% notes = timesheet.notes_on(day.date) %>
+          <% editable = policy(timesheet).enter_hours_on?(day.date) %>
+          <% quiet = !day.items? && notes.none? && day.hours.total.zero? %>
+          <article class="<%= class_names("proto-c__day", "is-quiet" => quiet, "is-weekend" => day.date.saturday? || day.date.sunday?) %>">
+            <div class="proto-c__date">
+              <span class="proto-c__wd"><%= timesheet_weekday(day.date) %></span>
+              <span class="proto-c__dn"><%= day.date.day %></span>
+            </div>
+            <div class="proto-c__body">
+              <% if day.items? %>
+                <ul class="proto-c__chips">
+                  <% day.items.each do |item| %>
+                    <% i = proto_item(item, admin) %>
+                    <li class="proto-chip <%= i[:outcome] %>" title="<%= i[:kind] %> · <%= i[:outcome_label] %>">
+                      <span class="proto-chip__time"><%= i[:time] %></span>
+                      <span class="proto-chip__who"><%= i[:short_who] %></span>
+                      <span class="proto-chip__meta"><%= i[:kind] == "Semi-privé" ? "Semi ·" : (i[:kind] == "Consultation" ? "Consult. ·" : "") %> <%= i[:duration] %></span>
+                    </li>
+                  <% end %>
+                </ul>
+              <% end %>
+              <% if editable || Timesheet::ENTERED_COLUMNS.any? { |c| day.hours[c].positive? } %>
+                <div class="proto-c__typed">
+                  <% Timesheet::ENTERED_COLUMNS.each do |column| %>
+                    <% if editable %>
+                      <%= form_with model: TimesheetEntry.new, url: timesheet_entries_path(timesheet), method: :patch, class: "proto-c__entry",
+                            data: { controller: "autosubmit", action: "change->autosubmit#submit" } do |f| %>
+                        <%= f.hidden_field :worked_on, value: day.date.iso8601, id: nil %>
+                        <%= f.hidden_field :column, value: column, id: nil %>
+                        <label><span><%= short.fetch(column) %></span>
+                          <%= f.text_field :hours, id: nil, inputmode: "decimal", autocomplete: "off", class: "proto-input proto-c__input",
+                                value: day.hours[column].zero? ? "" : timesheet_decimal_hours(day.hours[column]) %></label>
+                      <% end %>
+                    <% elsif day.hours[column].positive? %>
+                      <span class="proto-c__entry"><span><%= short.fetch(column) %></span> <strong><%= timesheet_decimal_hours(day.hours[column]) %></strong></span>
+                    <% end %>
+                  <% end %>
+                </div>
+              <% end %>
+              <% notes.each do |note| %>
+                <p class="proto-c__note">✎ <%= note.body %> <span class="text-muted text-small">— <%= note.author.full_name %></span></p>
+              <% end %>
+              <% unless quiet %>
+                <button type="button" class="proto-c__add-note">+ note</button>
+              <% end %>
+            </div>
+            <div class="proto-c__total numeric">
+              <strong id="<%= timesheet_day_total_id(day.date) %>"><%= timesheet_decimal_hours(day.hours.total) unless day.hours.total.zero? %></strong>
+              <small><%= proto_day_mix(day.hours) %></small>
+            </div>
+          </article>
+        <% end %>
+      <% end %>
+    </div>
+
+    <aside class="proto-c__side">
+      <section class="proto-c__card">
+        <h2 class="eyebrow">Totaux</h2>
+        <table class="proto-c__totals numeric">
+          <thead><tr><th></th><th>S1</th><th>S2</th><th>Ajust.</th><th>Total</th></tr></thead>
+          <tbody>
+            <% TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.each do |key, label| %>
+              <% adj = Timesheet::PAY_CATEGORIES.fetch(key).sum { |c| timesheet.corrections_hours[c] } %>
+              <tr class="proto-cat--<%= key %>">
+                <th><span class="proto-b__swatch"></span><%= label %></th>
+                <% weeks.each do |w| %><td><%= timesheet_decimal_hours(w.hours.by_category.fetch(key)) %></td><% end %>
+                <td class="proto-c__adj"><%= proto_signed_hours(adj) unless adj.zero? %></td>
+                <td><strong><%= timesheet_decimal_hours(timesheet.hours.by_category.fetch(key)) %></strong></td>
+              </tr>
+            <% end %>
+          </tbody>
+          <tfoot>
+            <tr><th>Total</th><% weeks.each do |w| %><td><%= timesheet_decimal_hours(w.hours.total) %></td><% end %>
+              <td class="proto-c__adj"><%= proto_signed_hours(timesheet.corrections_hours.total) if timesheet.corrections? %></td>
+              <td><strong><%= timesheet_hours(timesheet.hours.total) %></strong></td></tr>
+          </tfoot>
+        </table>
+      </section>
+      <section class="proto-c__card">
+        <h2 class="eyebrow">Ajustements</h2>
+        <%= render "timesheets/prototype/corrections_detail", timesheet: timesheet %>
+      </section>
+      <section class="proto-c__card proto-c__log">
+        <%= render "timesheets/log", timesheet: timesheet %>
+      </section>
+    </aside>
+  </div>
+</div>

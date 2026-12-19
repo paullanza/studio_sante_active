@@ -1,0 +1,81 @@
+<%# PROTOTYPE (ENG-243) index variant B « Revue » (inbox): the staff list on
+    the left (name, status, total), the selected one's summary on the right:
+    the 14 days as small bars, hours by category and week, the period's
+    notes and ajustements, and the status buttons, with « Suivant › » to
+    move down the list. ?personne= picks who is shown. %>
+<% content_for :nav_section, "plus" %>
+<% content_for :title, "Feuilles de temps" %>
+<% content_for :page_wide, true %>
+<% selected = @timesheets.find { |t| t.user_id.to_s == params[:personne] } || @timesheets.first %>
+<% index = @timesheets.index(selected) %>
+<% next_one = index && @timesheets[index + 1] %>
+
+<div class="timesheet-page proto-page">
+  <%= render "timesheets/prototype/index_header" %>
+
+  <% if selected %>
+    <div class="proto-ib">
+      <nav class="proto-ib__list" aria-label="Personnel">
+        <% @timesheets.each do |timesheet| %>
+          <%= link_to timesheets_path(periode: @period.to_param, variant: "B", personne: timesheet.user_id),
+                class: class_names("proto-ib__item", "is-selected" => timesheet == selected) do %>
+            <span class="proto-ib__who"><strong><%= timesheet.user.full_name %></strong><span class="text-muted text-small"><%= timesheet.user.translated_role %></span></span>
+            <span class="proto-ib__right"><%= timesheet_status_badge(timesheet) %><span class="numeric"><%= timesheet_decimal_hours(timesheet.hours.total) %> h</span></span>
+          <% end %>
+        <% end %>
+      </nav>
+
+      <% weeks = selected.weeks %>
+      <% notes = TimesheetNote.where(timesheet: selected).includes(:author).order(:day, :created_at) %>
+      <section class="proto-ib__pane">
+        <header class="proto-ib__head">
+          <div>
+            <h2><%= selected.user.full_name %></h2>
+            <p><%= timesheet_status_badge(selected) %> <span class="text-muted text-small"><%= timesheet_status_hint(selected) %></span></p>
+          </div>
+          <div class="proto-head__actions">
+            <% tp = policy(selected) %>
+            <% if tp.verify? %><%= button_to "Vérifier", verify_timesheet_path(selected), class: "btn btn--secondary btn--small" %><% end %>
+            <% if tp.reopen? %><%= button_to "Rouvrir", reopen_timesheet_path(selected), class: "btn btn--ghost btn--small" %><% end %>
+            <%= link_to "Ouvrir la feuille", staff_timesheet_path(selected.user_id, periode: @period.to_param, variant: "A"), class: "btn btn--ghost btn--small" %>
+            <% if next_one %><%= link_to "Suivant ›", timesheets_path(periode: @period.to_param, variant: "B", personne: next_one.user_id), class: "btn btn--secondary btn--small" %><% end %>
+          </div>
+        </header>
+
+        <div class="proto-ib__days">
+          <%= render "timesheets/prototype/day_bars", timesheet: selected, notes: notes.map(&:day).uniq %>
+          <div class="proto-ib__daylabels text-muted text-small"><span>Semaine 1 · <%= timesheet_decimal_hours(weeks[0].hours.total) %> h</span><span>Semaine 2 · <%= timesheet_decimal_hours(weeks[1].hours.total) %> h</span></div>
+        </div>
+
+        <table class="proto-c__totals numeric">
+          <thead><tr><th></th><% TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.each_value do |label| %><th><%= label %></th><% end %><th>Total</th></tr></thead>
+          <tbody>
+            <% weeks.each do |w| %>
+              <tr><th>Sem. <%= w.number %></th><% w.hours.by_category.each_value do |h| %><td><%= timesheet_decimal_hours(h) unless h.zero? %></td><% end %><td><%= timesheet_decimal_hours(w.hours.total) %></td></tr>
+            <% end %>
+            <% if selected.corrections? %>
+              <tr class="proto-c__adj"><th>Ajust.</th><% selected.corrections_hours.by_category.each_value do |h| %><td><%= proto_signed_hours(h) unless h.zero? %></td><% end %><td><%= proto_signed_hours(selected.corrections_hours.total) %></td></tr>
+            <% end %>
+          </tbody>
+          <tfoot><tr><th>Total</th><% selected.hours.by_category.each_value do |h| %><td><strong><%= timesheet_decimal_hours(h) %></strong></td><% end %><td><strong><%= timesheet_hours(selected.hours.total) %></strong></td></tr></tfoot>
+        </table>
+
+        <div class="proto-ib__cols">
+          <section>
+            <h3 class="eyebrow">Notes (<%= notes.size %>)</h3>
+            <% notes.each do |note| %>
+              <div class="proto-note"><p><strong><%= timesheet_weekday(note.day) %> <%= timesheet_short_date(note.day) %></strong> · <%= note.body %></p><span class="text-muted text-small"><%= note.author.full_name %></span></div>
+            <% end %>
+            <% if notes.none? %><p class="text-muted text-small">Aucune note.</p><% end %>
+          </section>
+          <section>
+            <h3 class="eyebrow">Ajustements</h3>
+            <%= render "timesheets/prototype/corrections_detail", timesheet: selected %>
+          </section>
+        </div>
+      </section>
+    </div>
+  <% else %>
+    <p class="empty-state">Personne n'a de feuille de temps pour cette période.</p>
+  <% end %>
+</div>

@@ -16,12 +16,15 @@
 #   timesheet of the period the admin sees.
 class TimesheetsController < ApplicationController
   before_action :authenticate_user!
+  # PROTOTYPE (ENG-243): layout variants behind ?variant=, development only.
+  before_action :load_prototype_variant, only: %i[index show]
 
   def index
     authorize Timesheet
     @period = params[:periode].present? ? Timesheet.period_from_param(params[:periode]) : Timesheet.oldest_not_transmitted_period
     @periods = Timesheet.periods
     @timesheets = period_timesheets(@period).includes(:user).to_a
+    render "timesheets/prototype/index" if @variant
   end
 
   def show
@@ -34,6 +37,7 @@ class TimesheetsController < ApplicationController
     authorize @timesheet
     @periods = Timesheet.periods
     load_neighbours
+    render "timesheets/prototype/show" if @variant
   end
 
   def verify
@@ -58,6 +62,10 @@ class TimesheetsController < ApplicationController
   end
 
   private
+
+  def load_prototype_variant
+    @variant = params[:variant].presence || "actuelle" if Rails.env.development?
+  end
 
   # One status change on one timesheet, allowed by TimesheetPolicy (for its
   # current status). Refused when the status moved on in between.

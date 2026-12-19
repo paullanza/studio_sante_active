@@ -1,0 +1,14 @@
+<%# PROTOTYPE (ENG-243): the floating variant switcher, development only
+    (the controller sets @variant only there). ←/→ keys cycle too.
+    Locals: variants (key => name), current. %>
+<% keys = variants.keys %>
+<% i = keys.index(current) || 0 %>
+<% url = ->(key) { url_for(request.query_parameters.merge(variant: key, only_path: true)) } %>
+<div class="proto-switcher" data-controller="prototype-switcher"
+     data-prototype-switcher-prev-value="<%= url.call(keys[(i - 1) % keys.size]) %>"
+     data-prototype-switcher-next-value="<%= url.call(keys[(i + 1) % keys.size]) %>"
+     data-action="keydown@window->prototype-switcher#key">
+  <%= link_to "‹", url.call(keys[(i - 1) % keys.size]), class: "proto-switcher__arrow", aria: { label: "Variante précédente" }, data: { turbo_action: "replace" } %>
+  <span class="proto-switcher__label"><%= current == "actuelle" ? "0" : current %> · <%= variants.fetch(current, "?") %></span>
+  <%= link_to "›", url.call(keys[(i + 1) % keys.size]), class: "proto-switcher__arrow", aria: { label: "Variante suivante" }, data: { turbo_action: "replace" } %>
+</div>

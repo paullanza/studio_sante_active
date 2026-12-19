@@ -1,0 +1,8 @@
+<%# PROTOTYPE (ENG-243): « Feuilles de temps » layouts behind ?variant=, on
+    the real route and data. « actuelle » is the page as it is today. %>
+<% if @variant == "actuelle" || !TimesheetsPrototypeHelper::PROTO_INDEX_VARIANTS.key?(@variant) %>
+  <%= render template: "timesheets/index" %>
+<% else %>
+  <%= render "timesheets/prototype/index_#{@variant.downcase}" %>
+<% end %>
+<%= render "timesheets/prototype/switcher", variants: TimesheetsPrototypeHelper::PROTO_INDEX_VARIANTS, current: @variant %>

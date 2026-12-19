@@ -1,0 +1,38 @@
+<%# PROTOTYPE (ENG-243) index variant C « Cartes »: one card per staff
+    member: status, total and its two weeks, the 14 days as small bars
+    (dots for notes), hours per category, notes and ajustements counts. %>
+<% content_for :nav_section, "plus" %>
+<% content_for :title, "Feuilles de temps" %>
+<% content_for :page_wide, true %>
+<% note_days = TimesheetNote.where(timesheet_id: @timesheets.map(&:id)).pluck(:timesheet_id, :day).group_by(&:first).transform_values { |l| l.map(&:last) } %>
+
+<div class="timesheet-page proto-page">
+  <%= render "timesheets/prototype/index_header" %>
+  <div class="proto-ic">
+    <% @timesheets.each do |timesheet| %>
+      <% weeks = timesheet.totals_only!.weeks %>
+      <% notes = note_days.fetch(timesheet.id, []) %>
+      <%= link_to staff_timesheet_path(timesheet.user_id, periode: @period.to_param, variant: "A"), class: "proto-ic__card" do %>
+        <header class="proto-ic__head">
+          <span><strong><%= timesheet.user.full_name %></strong><span class="text-muted text-small"><%= timesheet.user.translated_role %></span></span>
+          <%= timesheet_status_badge(timesheet) %>
+        </header>
+        <div class="proto-ic__total numeric">
+          <span class="proto-ic__big"><%= timesheet_decimal_hours(timesheet.hours.total) %> h</span>
+          <span class="text-muted text-small">S1 <%= timesheet_decimal_hours(weeks[0].hours.total) %> · S2 <%= timesheet_decimal_hours(weeks[1].hours.total) %><%= " · ajust. #{proto_signed_hours(timesheet.corrections_hours.total)}" if timesheet.corrections? %></span>
+        </div>
+        <%= render "timesheets/prototype/day_bars", timesheet: timesheet, notes: notes %>
+        <ul class="proto-ic__cats numeric">
+          <% timesheet.hours.by_category.each do |key, h| %>
+            <li class="<%= class_names("proto-cat--#{key}", "is-zero" => h.zero?) %>"><span><span class="proto-b__swatch"></span><%= TimesheetsHelper::TIMESHEET_CATEGORY_LABELS.fetch(key) %></span><span><%= timesheet_decimal_hours(h) %></span></li>
+          <% end %>
+        </ul>
+        <footer class="proto-ic__foot text-small">
+          <% if notes.any? %><span class="proto-mark proto-mark--note">✎ <%= notes.size %></span><% end %>
+          <% if timesheet.corrections? %><span class="proto-mark proto-mark--adj">± <%= timesheet.corrections_list.size %></span><% end %>
+          <span class="proto-ic__open">Ouvrir ›</span>
+        </footer>
+      <% end %>
+    <% end %>
+  </div>
+</div>

@@ -1,0 +1,41 @@
+<%# PROTOTYPE (ENG-243): the header every show variant shares: back link,
+    name, period picker, staff pager, status. Keeps ?variant= on its links.
+    Locals: timesheet, compact (true: name, picker and pager on one line). %>
+<% period = timesheet.period %>
+<% own = timesheet.user_id == current_user.id %>
+<% v = @variant %>
+<% path = ->(p) { own && !@neighbours[:shown] ? timesheet_path(periode: p&.to_param, variant: v) : staff_timesheet_path(timesheet.user_id, periode: p&.to_param, variant: v) } %>
+<header class="proto-head">
+  <div class="proto-head__who">
+    <% if @neighbours[:shown] %>
+      <%= link_to "‹ Feuilles de temps", timesheets_path(periode: period.to_param, variant: v), class: "text-small" %>
+    <% end %>
+    <h1 class="proto-head__name"><%= timesheet.user.full_name %></h1>
+    <% if policy(timesheet).show_status? %>
+      <span class="proto-head__status"><%= timesheet_status_badge(timesheet) %> <span class="text-muted text-small"><%= timesheet_status_hint(timesheet) %></span></span>
+    <% end %>
+  </div>
+  <div class="proto-head__nav">
+    <% if @neighbours[:shown] %>
+      <nav class="proto-head__pager" aria-label="Personnel">
+        <% if @neighbours[:previous] %>
+          <%= link_to "‹", staff_timesheet_path(@neighbours[:previous], periode: period.to_param, variant: v), class: "pager__item pager__step", title: "Précédent" %>
+        <% end %>
+        <span class="text-muted text-small numeric"><%= @neighbours[:position] %>/<%= @neighbours[:count] %></span>
+        <% if @neighbours[:next] %>
+          <%= link_to "›", staff_timesheet_path(@neighbours[:next], periode: period.to_param, variant: v), class: "pager__item pager__step", title: "Suivant" %>
+        <% end %>
+      </nav>
+    <% end %>
+    <%= render "timesheets/period_picker", period: period, periods: @periods, path: path %>
+    <% tp = policy(timesheet) %>
+    <% if tp.verify? || tp.reopen? || tp.transmit? %>
+      <div class="proto-head__actions">
+        <% if tp.verify? %><%= button_to "Vérifier", verify_timesheet_path(timesheet), class: "btn btn--secondary btn--small" %><% end %>
+        <% if tp.reopen? %><%= button_to "Rouvrir", reopen_timesheet_path(timesheet), class: "btn btn--ghost btn--small" %><% end %>
+        <% if tp.transmit? %><%= button_to "Transmettre", transmit_timesheet_path(timesheet), class: "btn btn--secondary btn--small", form: { data: { turbo_confirm: "Transmettre?" } } %><% end %>
+      </div>
+    <% end %>
+  </div>
+</header>
+<%= render "timesheets/transmitted_changes", timesheet: timesheet %>
