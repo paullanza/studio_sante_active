@@ -3,7 +3,8 @@
     those who see them (TimesheetPolicy#show_corrections?). The row adds
     them up by column, with their count in the Notes cell. With corrections, its label is a button that opens
     the row under it listing each one (column and signed hours, day worked,
-    note, who and when, and « Supprimer » where
+    note, who and when, for an automatic one the séance or consultation
+    behind it, and « Supprimer » where
     TimesheetCorrectionPolicy#destroy? allows it), like a day's séances.
     « + » beside it, while TimesheetPolicy#add_corrections? allows it, opens
     the add form under the row (timesheets/_correction_form).
@@ -49,6 +50,9 @@
               </span>
               <span class="ts-adjustment__day">pour le <%= timesheet_day_worked(correction.worked_on) %></span>
               <span class="ts-adjustment__note">« <%= correction.note %> »</span>
+              <% if correction.automatic? %>
+                <%= timesheet_correction_source(correction) %>
+              <% end %>
               <span class="ts-adjustment__meta"><%= correction.author&.full_name || "Automatique" %> · <%= l(correction.created_at, format: "%d/%m/%Y %H:%M") %></span>
               <% if policy(correction).destroy? %>
                 <% if timesheet.transmise? %>

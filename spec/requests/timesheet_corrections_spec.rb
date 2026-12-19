@@ -243,4 +243,68 @@ RSpec.describe "Hours corrections", type: :request do
       expect(timesheet.transmitted_changes.sole.kind).to eq("transmitted_correction_removed")
     end
   end
+
+  # Automatic corrections (ENG-229), made by the app for a late séance.
+  context "an automatic correction on the owner's current timesheet" do
+    let(:current) { Timesheet.for(owner, period.next) }
+    let(:client) { create(:fliip_user, user_firstname: "Léa", user_lastname: "Roy") }
+    let!(:correction) do
+      create(:timesheet_correction, :automatic, timesheet: current,
+                                                source: create(:session, user: owner, fliip_service: create(:fliip_service, fliip_user: client)))
+    end
+
+    before do
+      travel_to Time.zone.local(2027, 1, 5, 17, 0)
+      switches_on(:timesheet, :timesheet_transmission, :timesheet_corrections)
+    end
+
+    it "shows the owner its link and « Automatique », without « Supprimer »" do
+      sign_in owner
+      get timesheet_path
+
+      item = page.at_css("#ajustements ##{ActionView::RecordIdentifier.dom_id(correction)}")
+      expect(item.text).to include("Automatique", "« Séance du 21 déc. enregistrée après transmission »")
+      link = item.at_css("a.ts-adjustment__source")
+      expect(link.text).to eq("Séance : Léa Roy")
+      expect(link["href"]).to eq(timesheet_path(periode: period.to_param))
+      expect(item.at_css(".ts-note__delete")).to be_nil
+    end
+
+    %i[owner admin super_admin].each do |who|
+      it "refuses removal by #{who == :owner ? 'the owner' : "a#{'n' if who == :admin} #{who}"}, with no « Supprimer »" do
+        sign_in(who == :owner ? owner : create(:user, who))
+
+        get staff_timesheet_path(owner, periode: current.period.to_param) unless who == :owner
+        get timesheet_path if who == :owner
+        expect(page.at_css("##{ActionView::RecordIdentifier.dom_id(correction)} .ts-note__delete")).to be_nil
+
+        delete timesheet_correction_path(correction)
+
+        expect(flash[:alert]).to eq("Non autorisé·e.")
+        expect(Timesheet.find(current.id).corrections_list).to eq([ correction ])
+      end
+    end
+
+    it "shows the app's change to it in the log, « Automatique »" do
+      TimesheetLogEntry.create!(timesheet: current, kind: "automatic_correction_changed", day: correction.worked_on,
+                                column: "prive_present", before: "1.0", after: "1.5", reason: correction.note)
+      sign_in create(:user, :admin)
+
+      get staff_timesheet_path(owner, periode: current.period.to_param)
+
+      entry = page.at_css("#timesheet_log .timesheet-log__entry")
+      expect(entry.text).to include("Ajustement automatique modifié : Ent. privé, Présent +1 → +1,5 h pour le lun. 21/12/2026", "Automatique")
+    end
+
+    it "shows a new automatic correction in the log as « ajouté »" do
+      TimesheetLogEntry.create!(timesheet: current, kind: "automatic_correction_changed", day: correction.worked_on,
+                                column: "prive_present", before: "0.0", after: "1.0", reason: correction.note)
+      sign_in create(:user, :admin)
+
+      get staff_timesheet_path(owner, periode: current.period.to_param)
+
+      expect(page.at_css("#timesheet_log .timesheet-log__entry").text)
+        .to include("Ajustement automatique ajouté : Ent. privé, Présent +1 h pour le lun. 21/12/2026 · « Séance du 21 déc. enregistrée après transmission »")
+    end
+  end
 end

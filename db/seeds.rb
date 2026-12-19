@@ -146,3 +146,6 @@ load Rails.root.join("db/seeds/timesheet_statuses.rb") if Rails.env.development?
 # (by c@c.c and a@a.a), the newest Fermée or Vérifiée one (a@a.a) and the
 # newest Transmise one (f@f.f), each skipped when there is none.
 load Rails.root.join("db/seeds/timesheet_corrections.rb") if Rails.env.development?
+# Automatic hours corrections on c@c.c's current timesheet, from a séance and
+# a consultation logged late on the newest Transmise one.
+load Rails.root.join("db/seeds/timesheet_automatic_corrections.rb") if Rails.env.development?

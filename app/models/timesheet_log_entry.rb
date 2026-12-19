@@ -20,16 +20,23 @@
 #   (TimesheetCorrection) on someone else's timesheet: the day worked (`day`,
 #   before the period), its `column`, its signed hours (`after` when added,
 #   `before` when removed) and its note (`reason`).
+# - automatic_correction_changed: the app made, changed or dropped an
+#   automatic hours correction (ENG-229) on the timesheet that pays it: the
+#   day worked (`day`), its `column`, its signed hours `before` and `after`
+#   (« 0 » before when just made, after when gone) and its note (`reason`).
+#   No `author`: « Automatique ». Logged whoever owns the timesheet.
 # - transmitted_correction_added, transmitted_correction_removed: the same, by
 #   a super admin on a Transmise timesheet, with their required `reason`.
 #   Logged whoever owns the timesheet, and shown at the top of it with the
 #   transmitted changes.
 class TimesheetLogEntry < ApplicationRecord
   KINDS = %w[hours note_added note_edited note_deleted status transmitted_change
-             correction_added correction_removed transmitted_correction_added transmitted_correction_removed].freeze
+             correction_added correction_removed automatic_correction_changed
+             transmitted_correction_added transmitted_correction_removed].freeze
   # A super admin's changes to a Transmise timesheet (ADR 0004).
   TRANSMITTED_KINDS = %w[transmitted_change transmitted_correction_added transmitted_correction_removed].freeze
-  CORRECTION_KINDS = %w[correction_added correction_removed transmitted_correction_added transmitted_correction_removed].freeze
+  CORRECTION_KINDS = %w[correction_added correction_removed automatic_correction_changed
+                        transmitted_correction_added transmitted_correction_removed].freeze
   REASON_MAX_LENGTH = 1000
 
   belongs_to :timesheet

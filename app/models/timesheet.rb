@@ -33,6 +33,11 @@
 # or wrong in an earlier period: they belong to the timesheet where they are
 # paid, count in its period total and pay category totals, and go in week 1
 # of the payroll CSV (#payroll_weeks). They are not part of any day or week.
+#
+# Automatic corrections (ADR 0004, .correct_late_changes!): a séance or
+# consultation logged, changed or deleted after its timesheet became
+# Transmise leaves that timesheet as it was paid; the difference goes on the
+# staff member's current timesheet as automatic corrections instead.
 class Timesheet < ApplicationRecord
   belongs_to :user
   has_many :entries, class_name: "TimesheetEntry", dependent: :delete_all
@@ -45,6 +50,11 @@ class Timesheet < ApplicationRecord
   has_many :saved_figures, class_name: "TimesheetSavedFigure", dependent: :delete_all
   # Hours corrections paid on this timesheet.
   has_many :corrections, class_name: "TimesheetCorrection", inverse_of: :timesheet, dependent: :delete_all
+  # Once Transmise: the automatic corrections made for it, wherever they are
+  # paid (#correct_late_change!). They are pay owed, so the timesheet can't
+  # be deleted under them.
+  has_many :automatic_corrections_made, class_name: "TimesheetCorrection", foreign_key: :transmitted_timesheet_id,
+                                        inverse_of: :transmitted_timesheet, dependent: :restrict_with_exception
 
   # Ordinals are stored: never renumber. Only the transitions below change
   # it, so the enum's own bang methods are left out.
@@ -457,7 +467,7 @@ class Timesheet < ApplicationRecord
   # The corrections, oldest day worked first, with their authors (and
   # this timesheet as theirs, for their policy).
   def corrections_list
-    @corrections_list ||= corrections.chronological.includes(:author).to_a
+    @corrections_list ||= corrections.chronological.includes(:author, :transmitted_timesheet, :source).to_a
   end
 
   # The corrections added up by column (the sheet's « Corrections » row).
@@ -474,6 +484,101 @@ class Timesheet < ApplicationRecord
   # managers add hours corrections only there (TimesheetPolicy).
   def current?(today: Date.current)
     starts_on == self.class.default_period(today: today).starts_on
+  end
+
+  # ---------------------------------------------------------------------
+  # Automatic corrections (ADR 0004)
+  # ---------------------------------------------------------------------
+
+  # What caused a late change (TimesheetCorrection#source): a séance, a
+  # consultation, or a semi-privé group, which counts once and so is one
+  # source for all its séances. By type and id, so it still names a deleted
+  # séance. `noun` and `feminine` make the correction's note.
+  LATE_SOURCE_NOUNS = { "Session" => [ "Séance", true ], "Consultation" => [ "Consultation", true ],
+                        "SemiPriveGroup" => [ "Semi-privé", false ] }.freeze
+
+  LateSource = Data.define(:type, :id) do
+    def noun = LATE_SOURCE_NOUNS.fetch(type).first
+    def feminine? = LATE_SOURCE_NOUNS.fetch(type).last
+  end
+
+  # What a late change did, for the correction's note (masculine forms; an
+  # « e » is added for a séance or consultation).
+  LATE_CHANGE_WORDS = { created: "enregistré", updated: "modifié", destroyed: "supprimé" }.freeze
+
+  # A séance, consultation or semi-privé group (`source`, a LateSource) was
+  # logged, changed or deleted (`event`: :created, :updated or :destroyed).
+  # `touched` lists each staff member and day it counted on, before and after
+  # the change, as [user_id, date] pairs: a séance moved to another trainer
+  # or day touches both. For each one whose day falls in a Transmise
+  # timesheet, from the first kept period on, the difference is corrected
+  # (#correct_late_change!). Nothing while the `timesheet_corrections` switch
+  # is off. Returns the corrections made or changed.
+  #
+  # Called from Session's and Consultation's after_commit, so a semi-privé
+  # group's séances, saved together, are all in place when the first one's
+  # call corrects the group once; the others' find nothing left.
+  def self.correct_late_changes!(touched, source:, event:, today: Date.current)
+    days = touched.uniq.select { |user_id, date| user_id && date && date >= PayPeriod::FIRST_KEPT }
+    transmitted = days.filter_map do |user_id, date|
+      timesheet = find_by(user_id: user_id, starts_on: PayPeriod.containing(date).starts_on, status: :transmise)
+      [ timesheet, date ] if timesheet
+    end
+    return [] if transmitted.empty? || !FeatureSwitch.on?(:timesheet_corrections)
+
+    transmitted.flat_map { |timesheet, date| timesheet.correct_late_change!(date, source: source, event: event, today: today) }
+  end
+
+  # On a Transmise timesheet: compares one day's computed hours, worked out
+  # again from the séances as they are now, with its saved figures plus the
+  # automatic corrections already made for that day, wherever they are. Each
+  # column's difference is then corrected, the séance being the only control:
+  # - while the same source already has an unpaid automatic correction for
+  #   this day and column (on a timesheet not yet Transmise), that one takes
+  #   the difference: its hours change, or it goes away at 0, and its note
+  #   now names this change;
+  # - otherwise (none yet, or it is paid already), a new automatic correction
+  #   goes on the staff member's current timesheet (.paying_timesheet),
+  #   linked to `source`, dated to the day worked, with a generated note.
+  # Either way the timesheet that pays it logs it, « Automatique »
+  # (« automatic_correction_changed »). Afterwards the day's hours now equal its saved figures plus its automatic
+  # corrections, so running it again does nothing. Under a lock on this
+  # timesheet, so two changes at once can't both correct the same
+  # difference. Returns the corrections made or changed.
+  def correct_late_change!(date, source:, event:, today: Date.current)
+    return [] unless transmise? && period.range.cover?(date)
+
+    # Found (or created) before the lock: a race creating it would abort the
+    # locked transaction.
+    paying = self.class.paying_timesheet(user, after: period, today: today)
+    with_lock do
+      late_differences(date).map do |column, hours|
+        note = late_change_note(source, date, event)
+        unpaid = unpaid_correction(date, column, source)
+        if unpaid
+          absorb!(unpaid, hours, note)
+        else
+          correction = paying.corrections.create!(column: column.to_s, hours: hours, worked_on: date, note: note,
+                                                  transmitted_timesheet: self, source_type: source.type, source_id: source.id)
+          log_automatic!(correction, before: 0, after: correction.hours)
+          correction
+        end
+      end
+    end
+  end
+
+  # Where a staff member's automatic corrections are paid: their current
+  # timesheet, or, if an admin has already transmitted it early, the first
+  # one after it that isn't Transmise; always after the `after` period.
+  def self.paying_timesheet(user, after:, today: Date.current)
+    period = default_period(today: today)
+    period = after.next if period.starts_on <= after.starts_on
+    loop do
+      timesheet = self.for(user, period)
+      return timesheet unless timesheet.transmise?
+
+      period = period.next
+    end
   end
 
   # ---------------------------------------------------------------------
@@ -555,6 +660,63 @@ class Timesheet < ApplicationRecord
   end
 
   private
+
+  # Each computed column's hours on `date` not yet paid or corrected:
+  # the hours now, less the saved figures and the automatic corrections made
+  # for that day. Rounded to the hundredth; zero columns left out.
+  def late_differences(date)
+    now = live_day(date).hours
+    saved = saved_hours_by_day.fetch(date, Hours.new)
+    made = automatic_corrections_made.where(worked_on: date).group(:column).sum(:hours)
+    COMPUTED_COLUMNS.filter_map do |column|
+      difference = (now[column].to_d - saved[column].to_d - made.fetch(column.to_s, 0).to_d).round(2)
+      [ column, difference ] unless difference.zero?
+    end
+  end
+
+  # « Séance du 11 déc. enregistrée après transmission », « Semi-privé du
+  # 11 déc. modifié après transmission ».
+  def late_change_note(source, date, event)
+    done = "#{LATE_CHANGE_WORDS.fetch(event)}#{'e' if source.feminine?}"
+    "#{source.noun} du #{date.day} #{PayPeriod::MONTHS[date.month - 1]} #{done} après transmission"
+  end
+
+  # The source's automatic correction for this day and column that isn't
+  # paid yet (its timesheet not Transmise), if any.
+  def unpaid_correction(date, column, source)
+    automatic_corrections_made.joins(:timesheet).where.not(timesheets: { status: :transmise })
+                              .find_by(worked_on: date, column: column.to_s, source_type: source.type, source_id: source.id)
+  end
+
+  # An unpaid automatic correction takes `difference`: new hours, or gone at
+  # 0, and the note of the change that caused it (`note`).
+  def absorb!(correction, difference, note)
+    before = correction.hours
+    after = before + difference
+    correction.note = note
+    after.zero? ? correction.destroy! : correction.update!(hours: after)
+    log_automatic!(correction, before: before, after: after)
+    correction
+  end
+
+  # Logs an automatic correction made or changed, on the timesheet that pays
+  # it, « Automatique »: the hours before and after (« 0 » when it was just
+  # made, or once gone), and its note.
+  def log_automatic!(correction, before:, after:)
+    TimesheetLogEntry.create!(timesheet: correction.timesheet, kind: "automatic_correction_changed", day: correction.worked_on,
+                              column: correction.column, before: before.to_d.to_s("F"), after: after.to_d.to_s("F"),
+                              reason: correction.note)
+  end
+
+  # One day's computed hours from its séances and consultations as they are
+  # now (Eastern time, as Session.in_period counts them).
+  def live_day(date)
+    range = date.in_time_zone.all_day
+    day_sessions = Session.where(user_id: user_id, occurred_at: range)
+                          .includes(fliip_service: :service_definition).order(:occurred_at, :id).to_a
+    day_consultations = Consultation.where(user_id: user_id, occurred_at: range).order(:occurred_at, :id).to_a
+    build_day(date, day_sessions, day_consultations)
+  end
 
   # One day's hours in one column as the Transmise timesheet shows them.
   def transmitted_value(date, column)

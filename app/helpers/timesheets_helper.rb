@@ -136,6 +136,7 @@ module TimesheetsHelper
       "Modifiée après transmission, #{timesheet_hours_change(entry)} · Raison : « #{entry.reason} »"
     when "correction_added" then "Ajustement ajouté : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
     when "correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)} · « #{entry.reason} »"
+    when "automatic_correction_changed" then timesheet_automatic_correction_change(entry)
     when "transmitted_correction_added"
       "Modifiée après transmission, ajustement ajouté : #{timesheet_logged_correction(entry)} · Raison : « #{entry.reason} »"
     when "transmitted_correction_removed"
@@ -153,6 +154,21 @@ module TimesheetsHelper
     when "transmitted_correction_removed" then "Ajustement supprimé : #{timesheet_logged_correction(entry)}"
     else timesheet_hours_change(entry)
     end
+  end
+
+  # An automatic correction made, changed or dropped, as its log line keeps
+  # it: « Ajustement automatique ajouté : Ent. privé, Présent +1 h pour le
+  # lun. 23/11/2026 · « note » », « … modifié : … +1 → +0,5 h … », « … retiré :
+  # … -0,5 h … ».
+  def timesheet_automatic_correction_change(entry)
+    before = entry.before.to_d
+    after = entry.after.to_d
+    word, hours = if before.zero? then [ "ajouté", timesheet_signed_hours(after) ]
+    elsif after.zero? then [ "retiré", timesheet_signed_hours(before) ]
+    else [ "modifié", "#{timesheet_signed_hours(before)} → #{timesheet_signed_hours(after)}" ]
+    end
+    column = TIMESHEET_COLUMN_LABELS.fetch(entry.column.to_s.to_sym, entry.column)
+    "Ajustement automatique #{word} : #{column} #{hours} h pour le #{timesheet_day_worked(entry.day)} · « #{entry.reason} »"
   end
 
   # « CEG, +1,5 pour le jeu. 10/12/2026 »: a correction as its log line
@@ -175,6 +191,23 @@ module TimesheetsHelper
     return "—" unless date
 
     "#{timesheet_weekday(date)} #{l(date)}"
+  end
+
+  # An automatic correction's link (ADR 0004): what caused it, « Séance :
+  # Jean Tremblay », « Semi-privé : Jean Tremblay, Léa Roy » or
+  # « Consultation : Léa Roy » (« Séance supprimée »… once deleted), opening
+  # the Transmise timesheet it makes up for, where that day's detail lists it.
+  SOURCE_LABELS = { "Session" => "Séance", "SemiPriveGroup" => "Semi-privé", "Consultation" => "Consultation" }.freeze
+
+  def timesheet_correction_source(correction)
+    source = correction.source
+    label = case source
+    when Session then "Séance : #{source.fliip_user&.full_name || 'client·e inconnu·e'}"
+    when SemiPriveGroup then "Semi-privé : #{source.sessions.map { |s| s.fliip_user&.full_name }.compact.join(', ')}"
+    when Consultation then "Consultation : #{source.full_name}"
+    else "#{SOURCE_LABELS.fetch(correction.source_type, 'Séance')} supprimé#{'e' unless correction.source_type == 'SemiPriveGroup'}"
+    end
+    link_to label, timesheet_page_path(correction.transmitted_timesheet), class: "ts-adjustment__source"
   end
 
   # The column choices of the correction form: those the viewer may correct
