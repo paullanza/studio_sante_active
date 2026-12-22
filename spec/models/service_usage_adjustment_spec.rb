@@ -55,14 +55,17 @@ RSpec.describe ServiceUsageAdjustment, type: :model do
     end
   end
 
-  describe "sorting the service's absences after a change" do
-    it "queues the sort for used and added absences, not for séances" do
-      expect { create(:service_usage_adjustment, kind: :paid_bonus) }.not_to have_enqueued_job(SortAbsencesJob)
+  describe "sorting the service's absences in the save" do
+    it "covers a -24h with an added absence, and gives it back when the adjustment is removed" do
+      service = create(:fliip_service, service_definition: create(:service_definition, paid_sessions: 12, free_sessions: 0))
+      missed = create(:session, fliip_service: service, present: false, occurred_at: 3.days.ago.change(min: 0))
+      expect(missed.outcome).to eq(:moins24)
 
-      adjustment = nil
-      expect { adjustment = create(:service_usage_adjustment, kind: :free_bonus) }.to have_enqueued_job(SortAbsencesJob).once
-      expect { adjustment.update!(kind: :paid_bonus) }.to have_enqueued_job(SortAbsencesJob).with(adjustment.fliip_service_id).once
-      expect { create(:service_usage_adjustment, kind: :free_used).destroy! }.to have_enqueued_job(SortAbsencesJob).twice
+      adjustment = create(:service_usage_adjustment, fliip_service: service, kind: :free_bonus, amount: 1)
+      expect(missed.reload.outcome).to eq(:absence)
+
+      adjustment.update!(kind: :paid_bonus)
+      expect(missed.reload.outcome).to eq(:moins24)
     end
   end
 end

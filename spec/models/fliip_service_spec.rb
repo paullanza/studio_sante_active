@@ -476,10 +476,11 @@ RSpec.describe FliipService, type: :model do
     end
 
     it "gives the absences to the earliest missed séances and returns how many changed" do
-      missed(9, :paid)
+      first = missed(9, :paid)
       create(:session, fliip_service: tight, occurred_at: 8.days.ago.change(min: 0))
       missed(7, :free)
       missed(6, :free)
+      first.update_columns(session_type: :paid) # the later saves sorted it
 
       expect(tight.sort_absences!).to eq(2)
       expect(outcomes).to eq(%i[absence chargee absence moins24])

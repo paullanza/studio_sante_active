@@ -30,7 +30,8 @@ class ServiceUsageAdjustment < ApplicationRecord
   # Used and added absences change how many are left, so which missed séances
   # are Absences and which are -24h.
   ABSENCE_KINDS = %w[free_used free_bonus].freeze
-  after_commit :sort_service_absences, on: %i[create update destroy]
+  after_save :sort_service_absences
+  after_destroy :sort_service_absences
 
   def kind_label
     KIND_LABELS[kind]
@@ -47,7 +48,7 @@ class ServiceUsageAdjustment < ApplicationRecord
   private
 
   def sort_service_absences
-    SortAbsencesJob.perform_later(fliip_service_id) if ([ kind, kind_before_last_save ] & ABSENCE_KINDS).any?
+    FliipService.find(fliip_service_id).sort_absences! if ([ kind, kind_before_last_save ] & ABSENCE_KINDS).any?
   end
 
   def amount_in_half_seances

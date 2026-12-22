@@ -86,7 +86,7 @@ class SessionsController < ApplicationController
     return refuse_destroy unless @session.destroy
 
     respond_to do |format|
-      format.turbo_stream { render turbo_stream: [ *(removed_row_streams || refreshed_lists), *partner_cards(partners) ] }
+      format.turbo_stream { render turbo_stream: [ *(removed_row_streams || refreshed_lists), *related_cards(partners) ] }
       format.html { redirect_back fallback_location: confirmations_path, notice: "Séance supprimée." }
     end
   end
@@ -98,7 +98,7 @@ class SessionsController < ApplicationController
     removed = @session.semi_prive_group.sessions.to_a
     @session.semi_prive_group.destroy!
     respond_to do |format|
-      format.turbo_stream { render turbo_stream: removed_row_streams(removed) || refreshed_lists }
+      format.turbo_stream { render turbo_stream: [ *(removed_row_streams(removed) || refreshed_lists), *related_cards([], sessions: removed) ] }
       format.html { redirect_back fallback_location: confirmations_path, notice: "Semi-privé supprimé : #{removed.size} séances." }
     end
   end
@@ -203,15 +203,19 @@ class SessionsController < ApplicationController
     locals
   end
 
-  # The cards of a semi-privé's other séances on a list that shows each séance
-  # alone (Confirmations, Séances récentes, Activité), drawn again after an
-  # edit or a removal changed them. A card not on the page is left alone.
+  # The other cards an edit or a removal changed, drawn again on a list that
+  # shows each séance alone (Confirmations, Séances récentes, Activité): the
+  # semi-privé's other séances, and the services' other missed séances, which
+  # it can turn from Absence to -24h or back (FliipService#sort_absences!). A
+  # card not on the page is left alone.
   # Saisir draws its whole list again, and the Service page shows one client.
-  def partner_cards(partners)
-    return [] if partners.empty? || !listed_context?
+  def related_cards(partners, sessions: [ @session ])
+    return [] unless listed_context?
 
-    Session.with_associations.where(id: partners.map(&:id)).map do |partner|
-      turbo_stream.replace(helpers.dom_id(partner), partial: "sessions/seance", locals: frame_card_locals(partner))
+    services = [ *sessions, *partners ].map(&:fliip_service_id).uniq
+    related = Session.where(id: partners.map(&:id)).or(Session.where(fliip_service_id: services, present: [ false, nil ]))
+    related.with_associations.where.not(id: @session.id).map do |session|
+      turbo_stream.replace(helpers.dom_id(session), partial: "sessions/seance", locals: frame_card_locals(session))
     end
   end
 
@@ -220,7 +224,7 @@ class SessionsController < ApplicationController
   # the whole list is drawn again.
   def refreshed_lists
     if listed_context?
-      cards = [ turbo_stream.replace(helpers.dom_id(@session), partial: "sessions/seance", locals: frame_card_locals), *partner_cards(@session.semi_prive_partners) ]
+      cards = [ turbo_stream.replace(helpers.dom_id(@session), partial: "sessions/seance", locals: frame_card_locals), *related_cards(@session.semi_prive_partners) ]
       return personnel_context? ? [ *cards, *activity_totals_stream(listed_trainer, listed_at) ] : cards
     end
 

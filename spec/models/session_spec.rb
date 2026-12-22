@@ -665,31 +665,38 @@ RSpec.describe Session, type: :model do
     end
   end
 
-  describe "sorting the service's absences after a change" do
-    let(:roomy) { create(:fliip_service, service_definition: create(:service_definition, paid_sessions: 20, free_sessions: 2)) }
+  describe "sorting the service's absences in the save" do
+    let(:tight) { create(:fliip_service, service_definition: create(:service_definition, paid_sessions: 12, free_sessions: 2)) }
 
-    def session_with(**attributes)
-      create(:session, fliip_service: roomy, occurred_at: 3.days.ago.change(min: 0), **attributes)
+    def missed(days_ago)
+      create(:session, fliip_service: tight, present: false, occurred_at: days_ago.days.ago.change(min: 0))
     end
 
-    it "queues the sort when a missed séance is logged or deleted" do
-      missed = nil
-      expect { missed = session_with(present: false) }.to have_enqueued_job(SortAbsencesJob).with(roomy.id).once
-      expect { missed.destroy! }.to have_enqueued_job(SortAbsencesJob).with(roomy.id).once
+    it "makes an older missed séance logged late the Absence, and the newest one the -24h" do
+      second, third = missed(5), missed(3)
+      first = missed(8)
+
+      expect(first).to have_attributes(outcome: :absence, changed?: false)
+      expect([ first, second, third ].map { |session| session.reload.outcome }).to eq(%i[absence absence moins24])
+      expect(tight.paid_used_total).to eq(1)
     end
 
-    it "queues it when a missed séance moves or the presence changes" do
-      session = session_with(present: false)
+    it "gives a freed absence to the next missed séance when one is deleted or becomes present" do
+      first, second, third, fourth = [ 9, 8, 7, 6 ].map { |days| missed(days) }
 
-      expect { session.update!(occurred_at: 5.days.ago.change(min: 0)) }.to have_enqueued_job(SortAbsencesJob).once
-      expect { session.update!(present: true) }.to have_enqueued_job(SortAbsencesJob).once
+      first.destroy!
+      expect([ third, fourth ].map { |session| session.reload.outcome }).to eq(%i[absence moins24])
+
+      second.update!(present: true)
+      expect(fourth.reload.outcome).to eq(:absence)
     end
 
-    it "queues nothing for a present séance or a new note" do
-      expect { session_with.destroy! }.not_to have_enqueued_job(SortAbsencesJob)
+    it "sorts nothing for a present séance or a new note" do
+      session = missed(5)
+      expect_any_instance_of(FliipService).not_to receive(:sort_absences!)
 
-      missed = session_with(present: false)
-      expect { missed.update!(note: "Malade") }.not_to have_enqueued_job(SortAbsencesJob)
+      create(:session, fliip_service: tight, occurred_at: 4.days.ago.change(min: 0)).destroy!
+      session.update!(note: "Malade")
     end
   end
 end

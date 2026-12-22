@@ -140,10 +140,12 @@ class Session < ApplicationRecord
   HOURS_ATTRIBUTES = %w[user_id occurred_at duration present fliip_service_id semi_prive_group_id].freeze
   include CorrectsTransmittedHours
 
-  #   - After commit: a missed séance logged, changed or deleted can leave its
-  #     service's absences and -24h out of date order (SortAbsencesJob)
+  #   - In the same transaction: a missed séance logged, changed or deleted
+  #     puts its service's absences and -24h back in date order
+  #     (FliipService#sort_absences!)
   ABSENCE_ORDER_ATTRIBUTES = %w[present duration occurred_at fliip_service_id].freeze
-  after_commit :sort_service_absences, on: %i[create update destroy]
+  after_save :sort_service_absences
+  after_destroy :sort_service_absences
 
   # A semi-privé group counts once, so its automatic corrections link to the
   # group, whichever of its séances changed; a séance outside a group links
@@ -514,16 +516,20 @@ class Session < ApplicationRecord
     self.session_type = free_remaining >= duration ? :free : :paid
   end
 
-  # Queues the sort for this séance's service, and for the one it was moved
-  # from. A present séance uses no absence, so it sorts nothing unless it was
+  # Sorts this séance's service, and the one it was moved from, then takes
+  # over the type the sort gave this séance. A present séance uses no absence, so it sorts nothing unless it was
   # absent before the change.
   def sort_service_absences
     missed_before = !destroyed? && !previously_new_record? && !present_before_last_save
     return if present && !missed_before
     return if !destroyed? && (saved_changes.keys & ABSENCE_ORDER_ATTRIBUTES).empty?
 
-    [ fliip_service_id, (fliip_service_id_before_last_save unless destroyed?) ].compact.uniq
-      .each { |service_id| SortAbsencesJob.perform_later(service_id) }
+    FliipService.where(id: [ fliip_service_id, (fliip_service_id_before_last_save unless destroyed?) ].uniq)
+                .order(:id).each(&:sort_absences!)
+    return if destroyed?
+
+    self.session_type = self.class.where(id: id).pick(:session_type)
+    clear_attribute_changes([ :session_type ])
   end
 
   # Same rules as on create, with this séance's own usage (as last saved)

@@ -208,8 +208,9 @@ class FliipService < ApplicationRecord
   # Goes through the service's missed séances by date: each is an Absence
   # while enough absences are left for its duration, and a -24h after that.
   # Session picks one when a séance is saved, from what is left then, so one
-  # logged late, or an absence freed since, can leave them out of order
-  # (SortAbsencesJob runs this after each change). Hours don't move: a
+  # logged late, or an absence freed since, would leave them out of order:
+  # Session and ServiceUsageAdjustment run this in the save that changes
+  # either. Hours don't move: a
   # timesheet counts both as Absent. Returns how many séances changed.
   def sort_absences!
     return 0 if allocation_to_define?
