@@ -30,15 +30,15 @@ module TimesheetCorrectionsSeed
 
   def run
     owner = User.find_by(email: OWNER)
-    return puts("Timesheet corrections seed: no #{OWNER}") unless owner
+    return SeedSupport.note("No #{OWNER}") unless owner
 
     CORRECTIONS.group_by(&:first).each do |which, rows|
       timesheet = pick(owner, which)
-      next puts("Timesheet corrections seed: no #{which} timesheet for #{OWNER}, skipped") unless timesheet
-      next puts("Timesheet corrections seed: already there for #{timesheet.period.label}") if timesheet.corrections.exists?
+      next SeedSupport.note("No #{which} timesheet for #{OWNER}, skipped") unless timesheet
+      next SeedSupport.note("Already there for #{timesheet.period.label}") if timesheet.corrections.exists?
 
       added = rows.count { |row| add(timesheet, *row.drop(1)) }
-      puts "Timesheet corrections seed: #{added} on #{OWNER}'s #{timesheet.status_label} timesheet for #{timesheet.period.label}"
+      SeedSupport.note "#{added} on #{OWNER}'s #{timesheet.status_label} timesheet for #{timesheet.period.label}"
     end
   end
 
@@ -59,8 +59,8 @@ module TimesheetCorrectionsSeed
 
     correction = timesheet.corrections.build(author: author, column: column, hours: hours,
                                              worked_on: timesheet.starts_on - days_before, note: note)
-    correction.add(by: author, reason: reason) || puts("  refused: #{correction.errors.full_messages.to_sentence}")
+    correction.add(by: author, reason: reason) || SeedSupport.note("Refused: #{correction.errors.full_messages.to_sentence}")
   end
 end
 
-TimesheetCorrectionsSeed.run
+SeedSupport.step("Hours corrections") { TimesheetCorrectionsSeed.run }

@@ -46,38 +46,38 @@ module TimesheetStaffSeed
 
   def seed_hours
     users = User.where(email: SEANCES.keys).index_by(&:email)
-    return puts("Timesheet staff seed: no dev accounts or services") if users.empty? || TimesheetSeed.service_pool.size < 3
+    return SeedSupport.note("No dev accounts or services") if users.empty? || SeedSupport.service_pool.size < 3
 
     Timesheet.periods.each_with_index { |period, age| seed_period(period, age, users) }
   end
 
   def seed_period(period, age, users)
-    return puts("Timesheet staff seed: already there for #{period.label}") if Session.in_period(period).exists?(note: SEED_NOTE)
+    return SeedSupport.note("Already there for #{period.label}") if Session.in_period(period).exists?(note: SEED_NOTE)
 
     now = Time.current
     confirmed = age.positive?
     sessions = users.flat_map do |email, user|
       SEANCES.fetch(email).each_with_index.filter_map do |(offset, hour, category, duration, outcome), i|
-        next unless TimesheetSeed.keep?(i, age)
+        next unless SeedSupport.keep?(i, age)
 
-        service = TimesheetSeed.service(category, i + age + 3)
+        service = SeedSupport.service(category, i + age + 3)
         { user_id: user.id, created_by_id: user.id, fliip_service_id: service.id, fliip_user_id: service.fliip_user_id,
           session_type: (outcome == :absence ? 1 : 0), present: (outcome == :present), duration: duration,
-          occurred_at: TimesheetSeed.at(period, offset, hour), confirmed: confirmed, confirmed_at: (now if confirmed),
+          occurred_at: SeedSupport.at(period, offset, hour), confirmed: confirmed, confirmed_at: (now if confirmed),
           note: SEED_NOTE, created_at: now, updated_at: now }
       end
     end
     consultations = users.flat_map do |email, user|
       CONSULTATIONS.fetch(email, []).each_with_index.map do |(offset, hour, present), i|
         { user_id: user.id, created_by_id: user.id, first_name: "Prospect", last_name: "#{email[0].upcase}#{i + 1}",
-          phone_number: "51455502#{i}#{user.id % 10}", present: present, occurred_at: TimesheetSeed.at(period, offset, hour),
+          phone_number: "51455502#{i}#{user.id % 10}", present: present, occurred_at: SeedSupport.at(period, offset, hour),
           confirmed: confirmed, confirmed_at: (now if confirmed), note: SEED_NOTE, created_at: now, updated_at: now }
       end
     end
 
     Session.insert_all!(sessions)
     Consultation.insert_all!(consultations) if consultations.any?
-    puts "Timesheet staff seed: #{sessions.size} séances, #{consultations.size} consultations " \
+    SeedSupport.note "#{sessions.size} séances, #{consultations.size} consultations " \
          "for #{users.keys.join(', ')} in #{period.label}"
   end
 
@@ -86,15 +86,15 @@ module TimesheetStaffSeed
   def seed_note
     manager = User.find_by(email: "b@b.b")
     owner = User.find_by(email: "c@c.c")
-    return puts("Timesheet staff note seed: no b@b.b or c@c.c") unless manager && owner
+    return SeedSupport.note("Note: no b@b.b or c@c.c") unless manager && owner
 
     timesheet = Timesheet.for(owner, Timesheet.default_period)
-    return puts("Timesheet staff note seed: already there") if timesheet.notes.exists?(author: manager)
+    return SeedSupport.note("Note by b@b.b: already there") if timesheet.notes.exists?(author: manager)
 
     note = timesheet.notes.build(author: manager, day: timesheet.starts_on + 2, body: "Vu avec Alex : CEG de 13 h à 14 h.")
     note.add(by: manager)
-    puts "Timesheet staff note seed: a note by b@b.b on c@c.c's timesheet, logged"
+    SeedSupport.note "A note by b@b.b on c@c.c's timesheet, logged"
   end
 end
 
-TimesheetStaffSeed.run
+SeedSupport.step("Staff timesheets") { TimesheetStaffSeed.run }

@@ -16,21 +16,23 @@ module PersonnelSeed
   module_function
 
   def run
-    return puts("Personnel seed: already there") if Session.exists?(note: SEED_NOTE)
+    return SeedSupport.note("Already there") if Session.exists?(note: SEED_NOTE)
 
     @rng = Random.new(223)
     @today = Date.current
     @sessions = []
     @consultations = []
     trainers = User.where(email: TRAINERS).order(:email).to_a
-    return puts("Personnel seed: no dev accounts") if trainers.empty?
+    return SeedSupport.note("No dev accounts") if trainers.empty?
 
     picks = pick_services
     trainers.each_with_index { |user, i| seed_trainer(user, i, picks) }
 
-    Session.insert_all!(@sessions) if @sessions.any?
-    Consultation.insert_all!(@consultations) if @consultations.any?
-    puts "Personnel seed: #{@sessions.size} séances, #{@consultations.size} consultations for #{trainers.size} dev accounts"
+    Session.transaction do
+      SeedSupport.insert_rows(Session, @sessions)
+      SeedSupport.insert_rows(Consultation, @consultations)
+    end
+    SeedSupport.note "#{@sessions.size} séances, #{@consultations.size} consultations for #{trainers.size} dev accounts"
   end
 
   def live
@@ -110,4 +112,4 @@ module PersonnelSeed
   end
 end
 
-PersonnelSeed.run
+SeedSupport.step("Personnel") { PersonnelSeed.run }

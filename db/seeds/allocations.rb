@@ -17,30 +17,35 @@ ALLOCATION_SEEDS = {
 ALLOCATION_SEED_TO_DEFINE = 990_004
 ALLOCATION_SEED_SERVICE = 990_005
 
-ALLOCATION_SEEDS.each do |service_id, (name, category)|
-  next if ServiceDefinition.where(pay_category: category).exists?
+SeedSupport.step("Allocations") do
+  ALLOCATION_SEEDS.each do |service_id, (name, category)|
+    next if ServiceDefinition.where(pay_category: category).exists?
 
-  ServiceDefinition.find_or_create_by!(service_id: service_id) do |definition|
-    definition.assign_attributes(service_name: name, paid_sessions: 12, free_sessions: 1, pay_category: category)
-  end
-end
-
-unless ServiceDefinition.where(paid_sessions: nil, free_sessions: nil, pay_category: nil).exists?
-  ServiceDefinition.find_or_create_by!(service_id: ALLOCATION_SEED_TO_DEFINE) do |definition|
-    definition.service_name = "Boxe - 3 mois - 1x/sem. [seed]"
-  end
-end
-
-unless FliipService.exists?(remote_purchase_id: ALLOCATION_SEED_SERVICE)
-  client = FliipService.active.present_in_fliip.order(:id).first&.fliip_user
-  if client
-    ServiceDefinition.find_or_create_by!(service_id: ALLOCATION_SEED_SERVICE) do |definition|
-      definition.service_name = "Kinésiologie - 10 visites [seed]"
+    ServiceDefinition.find_or_create_by!(service_id: service_id) do |definition|
+      definition.assign_attributes(service_name: name, paid_sessions: 12, free_sessions: 1, pay_category: category)
+      SeedSupport.note "#{name} created"
     end
-    FliipService.create!(fliip_user: client, remote_purchase_id: ALLOCATION_SEED_SERVICE, service_id: ALLOCATION_SEED_SERVICE,
-                         service_name: "Kinésiologie - 10 visites [seed]", purchase_status: "A",
-                         purchase_date: 3.days.ago, start_date: 3.days.ago.to_date, expire_date: 90.days.from_now.to_date)
   end
-end
 
-puts "Allocations seed: #{ServiceDefinition.group(:pay_category).count.transform_keys { |k| k || 'à définir' }.inspect}"
+  unless ServiceDefinition.where(paid_sessions: nil, free_sessions: nil, pay_category: nil).exists?
+    ServiceDefinition.find_or_create_by!(service_id: ALLOCATION_SEED_TO_DEFINE) do |definition|
+      definition.service_name = "Boxe - 3 mois - 1x/sem. [seed]"
+      SeedSupport.note "#{definition.service_name} created, « à définir »"
+    end
+  end
+
+  unless FliipService.exists?(remote_purchase_id: ALLOCATION_SEED_SERVICE)
+    client = FliipService.active.present_in_fliip.order(:id).first&.fliip_user
+    if client
+      ServiceDefinition.find_or_create_by!(service_id: ALLOCATION_SEED_SERVICE) do |definition|
+        definition.service_name = "Kinésiologie - 10 visites [seed]"
+      end
+      FliipService.create!(fliip_user: client, remote_purchase_id: ALLOCATION_SEED_SERVICE, service_id: ALLOCATION_SEED_SERVICE,
+                           service_name: "Kinésiologie - 10 visites [seed]", purchase_status: "A",
+                           purchase_date: 3.days.ago, start_date: 3.days.ago.to_date, expire_date: 90.days.from_now.to_date)
+      SeedSupport.note "Kinésiologie - 10 visites [seed], « à définir », for #{client.full_name}"
+    end
+  end
+
+  SeedSupport.note "Now: " + ServiceDefinition.group(:pay_category).count.map { |category, count| "#{category || 'à définir'} #{count}" }.join(", ")
+end

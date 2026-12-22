@@ -35,24 +35,24 @@ module TimesheetEntriesSeed
 
   def run
     users = User.where(email: HOURS.keys).index_by(&:email)
-    return puts("Timesheet entries seed: no dev accounts") if users.empty?
+    return SeedSupport.note("No dev accounts") if users.empty?
 
     Timesheet.periods.each_with_index do |period, age|
-      counts = users.filter_map do |email, user|
+      counts = SeedSupport.map_with_progress(users.to_a) do |email, user|
         timesheet = Timesheet.for(user, period)
         next if timesheet.entries.exists?
 
         saved = HOURS.fetch(email).each_with_index.filter_map do |(offset, column, hours), i|
           day = timesheet.starts_on + offset
-          next unless TimesheetSeed.keep?(i + user.id, age) && timesheet.enterable_day?(day)
+          next unless SeedSupport.keep?(i + user.id, age) && timesheet.enterable_day?(day)
 
           timesheet.enter_hours(worked_on: day, column: column, hours: hours)
         end
         "#{email} #{saved.count(&:persisted?)}"
-      end
-      puts counts.any? ? "Timesheet entries seed: #{counts.join(', ')} entered hours in #{period.label}" : "Timesheet entries seed: already there for #{period.label}"
+      end.compact
+      SeedSupport.note counts.any? ? "#{counts.join(', ')} entered hours in #{period.label}" : "Already there for #{period.label}"
     end
   end
 end
 
-TimesheetEntriesSeed.run
+SeedSupport.step("Entered hours") { TimesheetEntriesSeed.run }

@@ -35,7 +35,7 @@ MAPBOX_API_KEY=pk....
 | `FLIIP_API_KEY` | The Fliip sync. The API client raises if it is missing. |
 | `MAPBOX_API_KEY` | The address autocomplete on the sign-up and profile forms. Address is a required field, so without this key nobody can sign up or save a profile. Use a public `pk.` token with the Search Box API enabled. If you restrict it by URL, allow `http://localhost:3000` as well as the production domain. |
 
-There are no seeds, so a fresh database has no users and sign-up needs a code. Create the first admin from the console:
+A fresh database has no users to sign in as except the seeds' `f@f.f`, and sign-up needs a code. Create the first admin from the console:
 
 ```ruby
 # bin/rails console
@@ -54,6 +54,14 @@ bin/dev              # Rails server on :3000 plus the Sass watcher (Procfile.dev
 ```
 
 Use `bin/dev` rather than `bin/rails server`: the stylesheet is compiled by `dartsass-rails` into `app/assets/builds/` (gitignored), and only `bin/dev` recompiles it when you edit a `.scss` file. Sign in at `http://localhost:3000`, then import clients from « Synchronisation Fliip » in the « Plus » menu as an admin (or `bin/rails fliip:sync`).
+
+## Development seeds
+
+`bin/rails db:seed` fills the development database with sample séances, consultations and timesheets for the dev accounts, on top of the clients and services synced from Fliip. It can be run again at any time: a second run changes nothing, and a later one fills the pay periods that have started since. Outside development it does nothing. To run some steps on their own (the names are listed in `db/seeds.rb`):
+
+```bash
+SEED_STEPS=confirmations,absence_order bin/rails db:seed
+```
 
 ## Fliip sync
 
