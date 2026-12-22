@@ -664,4 +664,39 @@ RSpec.describe Session, type: :model do
       expect(session).to be_valid
     end
   end
+
+  describe "sorting the service's absences in the save" do
+    let(:tight) { create(:fliip_service, service_definition: create(:service_definition, paid_sessions: 12, free_sessions: 2)) }
+
+    def missed(days_ago)
+      create(:session, fliip_service: tight, present: false, occurred_at: days_ago.days.ago.change(min: 0))
+    end
+
+    it "makes an older missed séance logged late the Absence, and the newest one the -24h" do
+      second, third = missed(5), missed(3)
+      first = missed(8)
+
+      expect(first).to have_attributes(outcome: :absence, changed?: false)
+      expect([ first, second, third ].map { |session| session.reload.outcome }).to eq(%i[absence absence moins24])
+      expect(tight.paid_used_total).to eq(1)
+    end
+
+    it "gives a freed absence to the next missed séance when one is deleted or becomes present" do
+      first, second, third, fourth = [ 9, 8, 7, 6 ].map { |days| missed(days) }
+
+      first.destroy!
+      expect([ third, fourth ].map { |session| session.reload.outcome }).to eq(%i[absence moins24])
+
+      second.update!(present: true)
+      expect(fourth.reload.outcome).to eq(:absence)
+    end
+
+    it "sorts nothing for a present séance or a new note" do
+      session = missed(5)
+      expect_any_instance_of(FliipService).not_to receive(:sort_absences!)
+
+      create(:session, fliip_service: tight, occurred_at: 4.days.ago.change(min: 0)).destroy!
+      session.update!(note: "Malade")
+    end
+  end
 end

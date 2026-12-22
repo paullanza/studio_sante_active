@@ -205,6 +205,27 @@ class FliipService < ApplicationRecord
     [total - free_used_total, 0.0].max
   end
 
+  # Goes through the service's missed séances by date: each is an Absence
+  # while enough absences are left for its duration, and a -24h after that.
+  # Session picks one when a séance is saved, from what is left then, so one
+  # logged late, or an absence freed since, would leave them out of order:
+  # Session and ServiceUsageAdjustment run this in the save that changes
+  # either. Hours don't move: a
+  # timesheet counts both as Absent. Returns how many séances changed.
+  def sort_absences!
+    return 0 if allocation_to_define?
+
+    with_lock do
+      left = service_definition.free_sessions.to_f +
+             service_usage_adjustments.free_bonus.sum(:amount) - service_usage_adjustments.free_used.sum(:amount)
+      sessions.where(present: [ false, nil ]).order(:occurred_at, :id).to_a.count do |session|
+        type = left >= session.duration ? "free" : "paid"
+        left -= session.duration if type == "free"
+        session.update_columns(session_type: type, updated_at: Time.current) if session.session_type != type
+      end
+    end
+  end
+
   # -----------------------------------------
   # Progress Percentages
   # -----------------------------------------

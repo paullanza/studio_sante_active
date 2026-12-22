@@ -27,6 +27,12 @@ class ServiceUsageAdjustment < ApplicationRecord
   validates :amount, numericality: { other_than: 0, message: "doit être différent de 0" }, allow_nil: true
   validate :amount_in_half_seances
 
+  # Used and added absences change how many are left, so which missed séances
+  # are Absences and which are -24h.
+  ABSENCE_KINDS = %w[free_used free_bonus].freeze
+  after_save :sort_service_absences
+  after_destroy :sort_service_absences
+
   def kind_label
     KIND_LABELS[kind]
   end
@@ -40,6 +46,10 @@ class ServiceUsageAdjustment < ApplicationRecord
   end
 
   private
+
+  def sort_service_absences
+    FliipService.find(fliip_service_id).sort_absences! if ([ kind, kind_before_last_save ] & ABSENCE_KINDS).any?
+  end
 
   def amount_in_half_seances
     return if amount.nil? || (amount * 2) % 1 == 0

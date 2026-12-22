@@ -511,6 +511,18 @@ RSpec.describe "Sessions", type: :request do
       expect(row.at_css(".seance-row__note").text).to include("updated")
     end
 
+    it "draws the service's other missed séances again when an edit frees an absence" do
+      own.destroy! # leaves room for the edited one
+      absence, moins24 = [ 5, 4 ].map { |days| create(:session, fliip_service: service, present: false, occurred_at: days.days.ago.change(min: 0)) }
+      expect([ absence, moins24 ].map(&:outcome)).to eq(%i[absence moins24])
+      sign_in create(:user, :admin)
+
+      patch session_path(absence), params: update_params(date: 5.days.ago.to_date.iso8601).merge(context: "recentes"), headers: stream
+
+      card = Nokogiri::HTML(response.body[%r{<turbo-stream[^>]*target="session_#{moins24.id}">.*?</turbo-stream>}m].gsub(%r{</?template>}, ""))
+      expect(card.at_css(".seance-row__number").text).to eq("Absence #1")
+    end
+
     it "takes the row out of Séances récentes after a delete" do
       sign_in create(:user, :admin)
       delete session_path(own), params: { context: "recentes" }, headers: stream

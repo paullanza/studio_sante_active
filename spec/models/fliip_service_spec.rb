@@ -460,4 +460,70 @@ RSpec.describe FliipService, type: :model do
       expect(described_class.ending_soonest_first(today).to_a).to eq([ soon, later, undated, ended_lately, ended_long_ago ])
     end
   end
+
+  describe "#sort_absences!" do
+    let(:definition) { create(:service_definition, paid_sessions: 12, free_sessions: 2) }
+    let(:tight) { create(:fliip_service, service_definition: definition) }
+
+    # A missed séance stored with the given type, whatever the rule says.
+    def missed(days_ago, type, duration: 1.0)
+      create(:session, fliip_service: tight, present: false, duration: duration, occurred_at: days_ago.days.ago.change(min: 0))
+        .tap { |session| session.update_columns(session_type: type) }
+    end
+
+    def outcomes
+      tight.sessions.order(:occurred_at).map(&:outcome)
+    end
+
+    it "gives the absences to the earliest missed séances and returns how many changed" do
+      first = missed(9, :paid)
+      create(:session, fliip_service: tight, occurred_at: 8.days.ago.change(min: 0))
+      missed(7, :free)
+      missed(6, :free)
+      first.update_columns(session_type: :paid) # the later saves sorted it
+
+      expect(tight.sort_absences!).to eq(2)
+      expect(outcomes).to eq(%i[absence chargee absence moins24])
+      expect(tight.sort_absences!).to eq(0)
+    end
+
+    it "counts the absences adjustments added and recorded as used" do
+      create(:service_usage_adjustment, fliip_service: tight, kind: :free_bonus, amount: 1)
+      create(:service_usage_adjustment, fliip_service: tight, kind: :free_used, amount: 2)
+      missed(9, :paid)
+      missed(8, :paid)
+
+      tight.sort_absences!
+
+      expect(outcomes).to eq(%i[absence moins24])
+    end
+
+    it "leaves half an absence for a later 30 min séance" do
+      missed(9, :paid, duration: 0.5)
+      missed(8, :paid)
+      missed(7, :paid)
+      missed(6, :paid, duration: 0.5)
+
+      tight.sort_absences!
+
+      expect(outcomes).to eq(%i[absence absence moins24 absence])
+    end
+
+    it "sorts confirmed séances too, keeping their confirmation" do
+      confirmed = missed(9, :paid)
+      confirmed.update_columns(confirmed: true)
+
+      tight.sort_absences!
+
+      expect(confirmed.reload).to have_attributes(outcome: :absence, confirmed: true)
+    end
+
+    it "changes nothing while the allocation is « à définir »" do
+      missed(9, :paid)
+      definition.update_columns(free_sessions: nil)
+
+      expect(tight.reload.sort_absences!).to eq(0)
+      expect(outcomes).to eq(%i[moins24])
+    end
+  end
 end
