@@ -406,13 +406,21 @@ RSpec.describe FliipService, type: :model do
 
     before { travel_to Time.zone.local(2026, 11, 20, 12, 0) }
 
-    it "numbers every séance in occurred_at order and returns them newest first" do
+    it "numbers séances and absences separately in occurred_at order, newest first" do
       first  = create(:session, fliip_service: roomy, occurred_at: Time.zone.local(2026, 11, 10, 9, 0))
       absence = create(:session, fliip_service: roomy, present: false, occurred_at: Time.zone.local(2026, 11, 12, 9, 0))
       third  = create(:session, fliip_service: roomy, occurred_at: Time.zone.local(2026, 11, 14, 9, 0))
 
       expect(absence).to be_free
-      expect(roomy.numbered_sessions).to eq([ [ third, 3 ], [ absence, 2 ], [ first, 1 ] ])
+      expect(roomy.numbered_sessions).to eq([ [ third, 2 ], [ absence, 1 ], [ first, 1 ] ])
+    end
+
+    it "counts a -24h as a séance once the absences are used" do
+      tight = create(:fliip_service, service_definition: create(:service_definition, paid_sessions: 20, free_sessions: 2))
+      absent = (10..12).map { |day| create(:session, fliip_service: tight, present: false, occurred_at: Time.zone.local(2026, 11, day, 9, 0)) }
+
+      expect(absent.map(&:outcome)).to eq(%i[absence absence moins24])
+      expect(tight.numbered_sessions).to eq([ [ absent.third, 1 ], [ absent.second, 2 ], [ absent.first, 1 ] ])
     end
 
     it "breaks ties on occurred_at by id" do
@@ -424,8 +432,8 @@ RSpec.describe FliipService, type: :model do
       expect(roomy.numbered_sessions.map(&:first)).to eq([ second, first ])
     end
 
-    it "adds the séances and absences used by adjustments created at or before each séance" do
-      [ [ :paid_used, 2 ], [ :free_used, 0.5 ] ].each do |kind, amount|
+    it "adds what adjustments created at or before each one recorded as used, séances and absences apart" do
+      [ [ :paid_used, 2 ], [ :free_used, 1 ] ].each do |kind, amount|
         create(:service_usage_adjustment, fliip_service: roomy, kind: kind, amount: amount)
           .update_columns(created_at: Time.zone.local(2026, 11, 1, 9, 0))
       end
@@ -434,7 +442,9 @@ RSpec.describe FliipService, type: :model do
       first  = create(:session, fliip_service: roomy, occurred_at: Time.zone.local(2026, 11, 10, 9, 0))
       second = create(:session, fliip_service: roomy, occurred_at: Time.zone.local(2026, 11, 13, 9, 0))
 
-      expect(roomy.numbered_sessions).to eq([ [ second, 7.5 ], [ first, 3.5 ] ])
+      absence = create(:session, fliip_service: roomy, present: false, occurred_at: Time.zone.local(2026, 11, 14, 9, 0))
+
+      expect(roomy.numbered_sessions).to eq([ [ absence, 2 ], [ second, 7 ], [ first, 3 ] ])
     end
   end
 

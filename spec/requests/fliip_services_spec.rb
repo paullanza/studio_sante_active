@@ -53,6 +53,15 @@ RSpec.describe "Fliip services", type: :request do
       expect(page.at_css(".seance-row .badge--chargee").text).to eq("Présent·e")
     end
 
+    it "numbers an absence as an absence" do
+      create(:session, fliip_service: service, user: trainer, present: false, occurred_at: 1.day.ago.change(hour: 17, min: 0))
+      sign_in create(:user)
+
+      get fliip_service_path(service)
+
+      expect(page.css(".seance-row__number").map(&:text)).to eq([ "Absence #1", "Séance #1" ])
+    end
+
     it "links the trainer to their staff page for managers, not for other employees" do
       sign_in create(:user, :manager)
       get fliip_service_path(service)
