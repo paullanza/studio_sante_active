@@ -149,3 +149,6 @@ load Rails.root.join("db/seeds/timesheet_corrections.rb") if Rails.env.developme
 # Automatic hours corrections on c@c.c's current timesheet, from a séance and
 # a consultation logged late on the newest Transmise one.
 load Rails.root.join("db/seeds/timesheet_automatic_corrections.rb") if Rails.env.development?
+# Last: the seeded séances' absences in date order, Absence while the service
+# has any left, then -24h.
+load Rails.root.join("db/seeds/absence_order.rb") if Rails.env.development?

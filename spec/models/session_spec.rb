@@ -178,6 +178,19 @@ RSpec.describe Session, type: :model do
       expect(numbers.values_at(first.id, second.id)).to eq(service.numbered_sessions.reverse.map(&:last))
     end
 
+    it "numbers absences separately from séances, each with its own adjustments" do
+      roomy = create(:fliip_service, service_definition: create(:service_definition, paid_sessions: 20, free_sessions: 5))
+      seance, absence, second_absence, second_seance = [ true, false, false, true ].each_with_index.map do |present, index|
+        create(:session, fliip_service: roomy, present: present, occurred_at: (5 - index).days.ago)
+      end
+      create(:service_usage_adjustment, fliip_service: roomy, kind: :free_used, amount: 1).update_columns(created_at: 10.days.ago)
+
+      numbers = described_class.numbers_for([ second_seance, second_absence, absence, seance ])
+
+      expect(numbers).to eq(seance.id => 1.0, absence.id => 2.0, second_absence.id => 3.0, second_seance.id => 2.0)
+      expect(numbers.to_a).to eq(roomy.numbered_sessions.map { |session, number| [ session.id, number ] })
+    end
+
     it "returns an empty hash for no séances" do
       expect(described_class.numbers_for([])).to eq({})
     end

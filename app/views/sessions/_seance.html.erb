@@ -4,9 +4,9 @@
     page), "saisir", "confirmations" or "recentes".
     The frame's width picks the layout (application/_seance_row.scss): Saisir's card
     when narrow (the Service page keeps its own), the Service page's row when
-    wide, always in one order: checkbox, « Séance #N » over the presence,
+    wide, always in one order: checkbox, « Séance #N » or « Absence #N » over the presence,
     client and service, duration, when, trainer, usage, note, buttons.
-    Locals: session, context, number (its number in its service; optional),
+    Locals: session, context, number (its number among its service's séances or absences; optional),
     trainer_id (Saisir's list trainer; optional). %>
 <% context = local_assigns[:context].presence %>
 <% parts = seance_card_parts(context) %>
@@ -25,7 +25,7 @@
       </div>
     <% end %>
     <div class="seance-row__tag">
-      <% if number %><span class="seance-row__number">Séance #<%= format_count(number) %></span><% end %>
+      <% if number %><span class="seance-row__number"><%= session.free? ? "Absence" : "Séance" %> #<%= format_count(number) %></span><% end %>
       <span class="badge <%= outcome_badge_class(session) %>"><%= session.outcome_label %></span>
       <% if session.semi_prive_group_id %><span class="badge badge--neutral">Semi-privé</span><% end %>
     </div>

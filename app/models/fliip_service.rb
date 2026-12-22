@@ -325,19 +325,21 @@ class FliipService < ApplicationRecord
   end
 
   # The service's séances, oldest first, each with its number, returned newest
-  # first: [[session, number], …]. The number is the séance's position among all
-  # of this service's séances (every outcome counts), plus the séances and
-  # absences that adjustments created at or before it recorded as used (imported
-  # clients started mid-service, see docs/adr/0002). Two queries, then Ruby.
+  # first: [[session, number], …]. Absences are numbered apart from séances
+  # (Présent·e and -24h, which both use a séance): the number is its position
+  # among those of its own session_type, plus what adjustments of that type
+  # created at or before it recorded as used (imported clients started
+  # mid-service, see docs/adr/0002). Two queries, then Ruby.
   def numbered_sessions
     ordered = sessions.includes(semi_prive_group: :sessions).order(:occurred_at, :id).to_a
-    adjustments = service_usage_adjustments.where(kind: %i[paid_used free_used]).pluck(:created_at, :amount)
+    adjustments = service_usage_adjustments.where(kind: %i[paid_used free_used]).pluck(:kind, :created_at, :amount).group_by(&:first)
+    positions = Hash.new(0)
 
-    ordered.each_with_index.map do |session, index|
-      offset = adjustments.sum do |created_at, amount|
+    ordered.map do |session|
+      offset = adjustments.fetch("#{session.session_type}_used", []).sum do |_, created_at, amount|
         session.occurred_at && created_at <= session.occurred_at ? amount : 0.0
       end
-      [ session, index + 1 + offset ]
+      [ session, (positions[session.session_type] += 1) + offset ]
     end.reverse
   end
 

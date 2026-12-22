@@ -319,7 +319,7 @@ class Session < ApplicationRecord
     paid? ? 'bg-danger' : 'bg-warning'
   end
 
-  # Each séance's number in its service ({ id => number }), as
+  # Each séance's number in its service ({ id => number }), absences apart, as
   # FliipService#numbered_sessions counts it, for a list that mixes services:
   # one query ranks the séances of their services, one reads the adjustments.
   def self.numbers_for(sessions)
@@ -328,15 +328,15 @@ class Session < ApplicationRecord
 
     service_ids = sessions.map(&:fliip_service_id).uniq
     ranked = where(fliip_service_id: service_ids)
-               .select(:id, Arel.sql("ROW_NUMBER() OVER (PARTITION BY fliip_service_id ORDER BY occurred_at, id) AS position"))
+               .select(:id, Arel.sql("ROW_NUMBER() OVER (PARTITION BY fliip_service_id, session_type ORDER BY occurred_at, id) AS position"))
     positions = unscoped.from(ranked, :ranked).where(ranked: { id: sessions.map(&:id) })
                         .pluck(Arel.sql("ranked.id"), Arel.sql("ranked.position")).to_h
     adjustments = ServiceUsageAdjustment.where(fliip_service_id: service_ids, kind: %i[paid_used free_used])
-                                        .pluck(:fliip_service_id, :created_at, :amount)
-                                        .group_by(&:first)
+                                        .pluck(:fliip_service_id, :kind, :created_at, :amount)
+                                        .group_by { |service_id, kind, *| [ service_id, kind ] }
 
     sessions.to_h do |session|
-      offset = adjustments.fetch(session.fliip_service_id, []).sum do |_, created_at, amount|
+      offset = adjustments.fetch([ session.fliip_service_id, "#{session.session_type}_used" ], []).sum do |_, _, created_at, amount|
         session.occurred_at && created_at <= session.occurred_at ? amount : 0.0
       end
       [ session.id, positions.fetch(session.id) + offset ]
