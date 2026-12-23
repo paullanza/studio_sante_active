@@ -7,8 +7,24 @@ UI terms are French, code terms are English. Entries give both where they differ
 ## People
 
 **Staff member** (« membre du personnel », the group is « personnel »):
-Someone with an account in this app. Their role (employee, manager, admin or super admin) decides what they can do.
+Someone who works or has worked at the studio. Their role (employee, manager, admin or super admin) decides what they can do while they have access to the app.
 _Avoid_: User (on its own), « employé » (that's one role)
+
+**Past staff** (« anciens »):
+Staff members whose last employment period has ended. They keep their record, and lose access to the app once their last timesheet closes.
+_Avoid_: Inactive staff, former employees
+
+**Employee number** (« numéro d'employé »):
+A staff member's number in the payroll system. It belongs to one person only, and they keep it if they come back.
+_Avoid_: Employee ID, user ID
+
+**Poste** (« poste »):
+A staff member's job title, for example trainer or front desk. They hold one at a time, each from a start date. It says nothing about what they can do in the app: that's their role.
+_Avoid_: Role, position, job
+
+**Employment period** (« période d'emploi »):
+The time from a staff member's first day worked to their last, open while they still work here. Someone who comes back starts a new one, with a new poste and new pay rates.
+_Avoid_: Contract, active status
 
 **Client** (« client »):
 Anyone in Fliip who can hold services. Fliip staff who buy services are clients too, and they aren't separated from other clients.
@@ -118,7 +134,7 @@ A two-week cycle, Sunday to Saturday inclusive, that staff are paid on.
 _Avoid_: Pay cycle, week
 
 **Timesheet** (« feuille de temps »):
-The hours one staff member worked in one pay period, day by day. Séance and consultation hours come from what was logged; the other hours the staff member enters. Every staff member has one, whatever their role, and past ones stay to be checked.
+The hours one staff member worked in one pay period, day by day. Séance and consultation hours come from what was logged; the other hours the staff member enters. Everyone employed during the period has one, whatever their role and even if they worked no hours, and past ones stay to be checked.
 _Avoid_: Time card, hours sheet
 
 **Timesheet status** (« statut »):
@@ -126,12 +142,23 @@ Where a timesheet is on its way to payroll:
 - **Ouverte**: during the pay period and the Sunday after it. The staff member enters their hours.
 - **Fermée**: from the Monday. Only admins change it now.
 - **Vérifiée**: an admin has checked it against the confirmed séances.
-- **Transmise**: pay has been sent, by an admin or on its own at 16:00 on the Tuesday after the period. Any later change to its hours goes on the current timesheet as an hours correction.
+- **Transmise**: pay has been sent, by an admin or on its own at 16:00 on the Tuesday after the period. Any later change to its hours goes on the current timesheet as an hours correction, unless the staff member's file is closed.
 _Avoid_: Approved, submitted, locked, paid
+
+**Closed file** (« fin d'emploi réglée »):
+A staff member who has left and whose last timesheet is Transmise. A séance or consultation logged or changed after that no longer touches any timesheet.
+_Avoid_: « Dossier fermé » (Dossiers are time spent on client files)
 
 **Pay category** (« catégorie de paie »):
 A kind of work paid at its own rate: Admin, CEG (group classes), Comptoir, Entraînement privé, Semi-privé and Services spéciaux. Entraînement privé covers private séances, consultations and Dossiers (time spent on client files). The allocation of a kind of service says which of the last three its séances count in.
 _Avoid_: Rate, column, type
+
+**Pay rate** (« taux »):
+What a staff member is paid per hour in one pay category, from a start date until that category's next rate or their last day.
+
+**Minimum wage** (« salaire minimum »):
+Québec's legal hourly minimum, from a start date until the next increase. It is a staff member's Comptoir pay rate unless an admin has given them another.
+_Avoid_: Minimum (on its own), base rate
 
 **Computed hours** (« heures calculées »):
 Timesheet hours that come from the séances and consultations logged. Nobody types them: until the timesheet is Transmise they follow the séances, and otherwise only an admin's hours correction changes them.
@@ -142,5 +169,5 @@ Timesheet hours the staff member types in: Admin, CEG, Comptoir and Dossiers.
 _Avoid_: Manual hours, other hours
 
 **Hours correction** (« correction d'heures »):
-Hours added to or taken off a timesheet to make up for a mistake in an earlier pay period, with a note saying why. It always goes on the current timesheet, never back on the earlier one.
+Hours added to or taken off a timesheet to make up for a mistake in an earlier pay period, with a note saying why. It always goes on the current timesheet, or on the last one of someone who has left, never back on the earlier one.
 _Avoid_: Adjustment (that's a service's counts), fix

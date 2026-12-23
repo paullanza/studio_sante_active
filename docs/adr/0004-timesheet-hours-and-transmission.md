@@ -6,6 +6,8 @@ A timesheet's séance and consultation hours (computed hours) are worked out fro
 
 The one exception is a super admin changing a Transmise timesheet directly, for when the transmitted figures themselves were wrong. Each such change needs a reason, is logged, and is shown prominently at the top of that timesheet. It creates no correction.
 
+Someone who has left has no next timesheet (amended 2026-12-22, see ADR 0006). Until their last timesheet is Transmise, corrections from earlier periods go on that one. After that, a late change to one of their séances creates no correction: their final pay is settled.
+
 Séances dated before 20 December 2026, the first period kept in the app, never create corrections: those periods were paid from the spreadsheet.
 
 ## Considered options
