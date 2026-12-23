@@ -31,11 +31,11 @@ module ConfirmationsSeed
 
   def run
     period = PayPeriod.current
-    return puts("Confirmations seed: already there for #{period.label}") if Session.in_period(period).exists?(note: SEED_NOTE)
+    return SeedSupport.note("Already there for #{period.label}") if Session.in_period(period).exists?(note: SEED_NOTE)
 
     trainers = User.where(email: TRAINERS).to_a
-    services = TimesheetSeed.pick_services
-    return puts("Confirmations seed: skipped, no dev accounts or services") if trainers.empty? || services.size < 3
+    services = SeedSupport.pick_services
+    return SeedSupport.note("Skipped, no dev accounts or services") if trainers.empty? || services.size < 3
 
     now = Time.current
     sessions = []
@@ -45,19 +45,19 @@ module ConfirmationsSeed
         service = services.fetch(category)
         sessions << { user_id: user.id, created_by_id: user.id, fliip_service_id: service.id, fliip_user_id: service.fliip_user_id,
                       session_type: (outcome == :absence ? 1 : 0), present: (outcome == :present), duration: duration,
-                      occurred_at: TimesheetSeed.at(period, offset, hour + t), confirmed: false, note: SEED_NOTE,
+                      occurred_at: SeedSupport.at(period, offset, hour + t), confirmed: false, note: SEED_NOTE,
                       created_at: now, updated_at: now }
       end
       CONSULTATIONS.each_with_index do |(offset, hour, present, first_name, last_name), i|
         consultations << { user_id: user.id, created_by_id: user.id, first_name: first_name, last_name: last_name,
                            phone_number: "51455502#{i}#{t}", present: present,
-                           occurred_at: TimesheetSeed.at(period, offset, hour + t), confirmed: false, note: SEED_NOTE,
+                           occurred_at: SeedSupport.at(period, offset, hour + t), confirmed: false, note: SEED_NOTE,
                            created_at: now, updated_at: now }
       end
     end
     Session.insert_all!(sessions)
     Consultation.insert_all!(consultations)
-    puts "Confirmations seed: #{sessions.size} séances and #{consultations.size} consultations in #{period.label}"
+    SeedSupport.note "#{sessions.size} séances and #{consultations.size} consultations in #{period.label}"
 
     seed_group(period, now)
   end
@@ -65,19 +65,19 @@ module ConfirmationsSeed
   # Written row by row like db/seeds/timesheet.rb's groups.
   def seed_group(period, now)
     trainer = User.find_by(email: "c@c.c")
-    services = FliipService.where(remote_purchase_id: SEMI_PRIVE_SEED_PURCHASES).order(:remote_purchase_id).first(3)
-    return puts("Confirmations group seed: skipped, no c@c.c or semi-privé seed clients") if trainer.nil? || services.size < 3
+    services = FliipService.where(remote_purchase_id: SeedSupport::SEMI_PRIVE_PURCHASES).order(:remote_purchase_id).first(3)
+    return SeedSupport.note("Skipped, no c@c.c or semi-privé seed clients") if trainer.nil? || services.size < 3
 
     SemiPriveGroup.transaction do
       group_id = SemiPriveGroup.insert!({ created_at: now, updated_at: now }, returning: :id).rows.first.first
       Session.insert_all!(services.map do |service|
         { semi_prive_group_id: group_id, user_id: trainer.id, created_by_id: trainer.id, fliip_service_id: service.id,
           fliip_user_id: service.fliip_user_id, session_type: 0, present: true, duration: 1.0,
-          occurred_at: TimesheetSeed.at(period, *GROUP), confirmed: false, note: SEED_NOTE, created_at: now, updated_at: now }
+          occurred_at: SeedSupport.at(period, *GROUP), confirmed: false, note: SEED_NOTE, created_at: now, updated_at: now }
       end)
     end
-    puts "Confirmations group seed: a semi-privé of 3 for c@c.c"
+    SeedSupport.note "A semi-privé of 3 for c@c.c"
   end
 end
 
-ConfirmationsSeed.run
+SeedSupport.step("Confirmations") { ConfirmationsSeed.run }

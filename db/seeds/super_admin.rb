@@ -10,14 +10,14 @@ module SuperAdminSeed
   module_function
 
   def run
-    return puts("Super admin seed: #{EMAIL} already there") if User.exists?(email: EMAIL)
+    return SeedSupport.note("#{EMAIL} already there") if User.exists?(email: EMAIL)
 
     code = SignupCode.create!
     User.create!(email: EMAIL, password: "aaaa1111", first_name: "Fanny", last_name: "Superadmin",
                  phone: "4380000006", address: "4669 Rue De Brébeuf, Montréal, Québec H2J 3L2, Canada",
                  birthday: Date.new(1990, 1, 1), role: :super_admin, signup_code_token: code.code)
-    puts "Super admin seed: #{EMAIL} (super admin) created"
+    SeedSupport.note "#{EMAIL} (super admin) created"
   end
 end
 
-SuperAdminSeed.run
+SeedSupport.step("Super admin account") { SuperAdminSeed.run }

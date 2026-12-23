@@ -9,10 +9,11 @@ module AbsenceOrderSeed
   module_function
 
   def run
-    seeded = Session.where("note LIKE ?", "[seed%")
-    changed = FliipService.where(id: seeded.select(:fliip_service_id)).sum(&:sort_absences!)
-    puts "Absence order seed: #{changed} séances changed between Absence and -24h"
+    seeded = Session.where("note LIKE ?", SeedSupport::SEED_NOTES)
+    services = FliipService.where(id: seeded.select(:fliip_service_id)).to_a
+    changed = SeedSupport.map_with_progress(services, &:sort_absences!).sum
+    SeedSupport.note "#{changed} séances changed between Absence and -24h"
   end
 end
 
-AbsenceOrderSeed.run
+SeedSupport.step("Absences in date order") { AbsenceOrderSeed.run }
