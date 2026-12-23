@@ -93,7 +93,7 @@ Someone who isn't a client yet. Their details are typed into the consultation by
 _Avoid_: Lead, client (until they buy)
 
 **Consultation**:
-A meeting between a staff member and a prospect. The staff member is paid for it as a private-training séance, whether the prospect was present or absent. It never uses a service's séances or absences.
+A meeting between a staff member and a prospect. It lasts 1 h or 30 min. The staff member is paid for it as a private-training séance, whether the prospect was present or absent. It never uses a service's séances or absences.
 _Avoid_: Trial, evaluation
 
 **Linked consultation**:

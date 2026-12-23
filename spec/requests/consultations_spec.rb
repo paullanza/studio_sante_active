@@ -225,6 +225,14 @@ RSpec.describe "Consultations", type: :request do
 
   describe "editing in place (Saisir, Client and Service pages)" do
     let(:stream) { { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml" } }
+    let(:client) { create(:fliip_user) }
+    let(:service) { create(:fliip_service, fliip_user: client) }
+    let!(:own) { create(:consultation, user: employee, first_name: "Avant", fliip_user: client, fliip_service: service) }
+
+    def update_params(**overrides)
+      { consultation: { first_name: "Après", last_name: "Roy", phone_number: "514-555-0100",
+                        date: Date.current.iso8601, time: "10:00", present: "0" }.merge(overrides) }
+    end
 
     it "opens on the logged duration and saves another" do
       consultation = create(:consultation, user: employee, duration: 0.5)
@@ -236,14 +244,6 @@ RSpec.describe "Consultations", type: :request do
 
       patch consultation_path(consultation), params: { consultation: { duration: "1.0" } }, headers: stream
       expect(consultation.reload.duration).to eq(1.0)
-    end
-    let(:client) { create(:fliip_user) }
-    let(:service) { create(:fliip_service, fliip_user: client) }
-    let!(:own) { create(:consultation, user: employee, first_name: "Avant", fliip_user: client, fliip_service: service) }
-
-    def update_params(**overrides)
-      { consultation: { first_name: "Après", last_name: "Roy", phone_number: "514-555-0100",
-                        date: Date.current.iso8601, time: "10:00", present: "0" }.merge(overrides) }
     end
 
     it "opens the edit card in the consultation's frame" do
