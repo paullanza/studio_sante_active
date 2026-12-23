@@ -650,6 +650,8 @@
   color: var(--text-muted);
 }
 
+// On a wrapper inside the Résultat cell, never on the <td>: a flex <td> stops
+// being a table cell and its row border no longer lines up.
 .ts-item__badges {
   display: flex;
   flex-wrap: wrap;
