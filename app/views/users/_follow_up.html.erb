@@ -10,7 +10,7 @@
   <% flags = [] %>
   <% flags << [ "danger", "Dernière séance #{last_session_label(row)}" ] if row.inactive? %>
   <% flags << [ "danger", "Séances en baisse (#{row.falling_label})" ] if row.falling? %>
-  <% flags << [ "unconfirmed", "#{row.unconfirmed} non confirmée(s)" ] if row.unconfirmed.positive? %>
+  <% flags << [ "unconfirmed", "#{row.unconfirmed} non confirmée(s)" ] if row.unconfirmed.positive? && policy(Session).show_confirmation? %>
   <% if flags.any? %>
     <div class="staff-card__flags">
       <% flags.each do |tone, text| %><span class="flag flag--<%= tone %>"><%= text %></span><% end %>

@@ -27,6 +27,7 @@ SEED_STEPS = %w[
   timesheet_entries
   timesheet_staff
   confirmations
+  consultation_durations
   ninety_minutes
   timesheet_statuses
   timesheet_corrections

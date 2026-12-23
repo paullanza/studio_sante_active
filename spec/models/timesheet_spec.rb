@@ -90,7 +90,7 @@ RSpec.describe Timesheet do
       expect(hours[:semi_present]).to eq(0.0)
     end
 
-    it "counts each consultation as 1 h of Entraînement privé, Présent or Absent by the prospect's presence" do
+    it "counts a consultation as 1 h of Entraînement privé by default, Présent or Absent by the prospect's presence" do
       consultation(Time.zone.local(2026, 12, 22, 9, 0), present: true)
       consultation(Time.zone.local(2026, 12, 22, 10, 0), present: false)
       seance(prive, Time.zone.local(2026, 12, 22, 11, 0), duration: 0.5)
@@ -99,6 +99,15 @@ RSpec.describe Timesheet do
 
       expect(hours[:prive_present]).to eq(1.5)
       expect(hours[:prive_absent]).to eq(1.0)
+    end
+
+    it "counts a 30-minute consultation as 0.5 h" do
+      consultation(Time.zone.local(2026, 12, 22, 9, 0), present: true, duration: 0.5)
+      consultation(Time.zone.local(2026, 12, 22, 10, 0), present: false, duration: 0.5)
+
+      hours = day(Date.new(2026, 12, 22)).hours
+
+      expect([ hours[:prive_present], hours[:prive_absent] ]).to eq([ 0.5, 0.5 ])
     end
 
     it "counts semi-privé séances logged outside a group one by one" do
@@ -1021,6 +1030,16 @@ RSpec.describe Timesheet do
       correction = described_class.find(current.id).corrections_list.sole
       expect([ correction.column, correction.hours.to_f ]).to eq([ "prive_absent", 1.0 ])
       expect(correction.note).to eq("Consultation du 21 déc. enregistrée après transmission")
+    end
+
+    it "takes 0.5 h off when a paid consultation is changed to 30 min" do
+      paid = consultation(nine)
+      transmit(timesheet)
+
+      paid.update!(duration: 0.5)
+      late(paid)
+
+      expect(corrections_on).to eq([ [ monday, "prive_present", -0.5 ] ])
     end
 
     it "creates nothing for a period not yet Transmise" do

@@ -46,10 +46,12 @@
     </div>
     <div class="seance-card__main">
       <div class="seance-card__when numeric">
-        <%= consultation.occurred_at ? seance_datetime(consultation.occurred_at) : "—" %>
+        <%= consultation.occurred_at ? seance_datetime(consultation.occurred_at) : "—" %> · <%= consultation.duration_short %>
       </div>
       <div class="text-muted text-small numeric">créée : <%= consultation.created_at.strftime("%d/%m/%Y %H:%M") %></div>
-      <div class="seance-card__status text-small"><%= confirmation_status(consultation) %></div>
+      <% if policy(consultation).show_confirmation? %>
+        <div class="seance-card__status text-small"><%= confirmation_status(consultation) %></div>
+      <% end %>
     </div>
     <div class="seance-card__people">
       <% trainer = consultation.user %>

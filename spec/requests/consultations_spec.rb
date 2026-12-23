@@ -71,6 +71,23 @@ RSpec.describe "Consultations", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
+    it "saves the chosen duration, 1 h when none is sent" do
+      sign_in employee
+
+      post consultations_path, params: consultation_params(duration: "0.5")
+      expect(Consultation.last.duration).to eq(0.5)
+
+      post consultations_path, params: consultation_params(time: "11:00")
+      expect(Consultation.last.duration).to eq(1.0)
+    end
+
+    it "refuses a duration other than 1 h or 30 min" do
+      sign_in employee
+
+      expect { post consultations_path, params: consultation_params(duration: "1.5") }.not_to change(Consultation, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
     it "lists my latest consultations on the consultation tab" do
       create(:consultation, user: employee, first_name: "Récente")
       sign_in employee
@@ -215,6 +232,18 @@ RSpec.describe "Consultations", type: :request do
     def update_params(**overrides)
       { consultation: { first_name: "Après", last_name: "Roy", phone_number: "514-555-0100",
                         date: Date.current.iso8601, time: "10:00", present: "0" }.merge(overrides) }
+    end
+
+    it "opens on the logged duration and saves another" do
+      consultation = create(:consultation, user: employee, duration: 0.5)
+      sign_in employee
+
+      get edit_consultation_path(consultation)
+      # The chosen option is only visible in the markup.
+      expect(Nokogiri::HTML(response.body).at_css("input[name='consultation[duration]'][checked]")["value"]).to eq("0.5")
+
+      patch consultation_path(consultation), params: { consultation: { duration: "1.0" } }, headers: stream
+      expect(consultation.reload.duration).to eq(1.0)
     end
 
     it "opens the edit card in the consultation's frame" do

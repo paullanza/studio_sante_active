@@ -22,7 +22,7 @@ RSpec.describe ConsultationPolicy, type: :policy do
 
   %i[admin super_admin].each do |role|
     it "lets #{role == :admin ? 'an admin' : 'the super admin'} do everything, disassociation included" do
-      everything = [*open_actions, *association_actions, :edit, :update, :destroy, :disassociate, :change_owner, :undo_no_purchase]
+      everything = [*open_actions, *association_actions, :edit, :update, :destroy, :disassociate, :change_owner, :undo_no_purchase, :show_confirmation]
 
       expect(described_class.new(user_for(role), confirmed)).to permit_only_actions(*everything)
     end
@@ -43,7 +43,7 @@ RSpec.describe ConsultationPolicy, type: :policy do
 
   describe "#permitted_attributes" do
     it "allows user_id only for admins and the super admin" do
-      base = %i[first_name last_name email phone_number note present]
+      base = %i[first_name last_name email phone_number note present duration]
 
       expect(described_class.new(owner, Consultation)).to permit_attributes(*base)
       expect(described_class.new(create(:user, :manager), Consultation)).to forbid_attribute(:user_id)

@@ -3,7 +3,7 @@
 # Consultations follow the session rules. Associating one with a client
 # is a management task and can happen after confirmation.
 class ConsultationPolicy < ApplicationPolicy
-  BASE_ATTRIBUTES = [:first_name, :last_name, :email, :phone_number, :note, :present].freeze
+  BASE_ATTRIBUTES = [:first_name, :last_name, :email, :phone_number, :note, :present, :duration].freeze
 
   # The Consultations list.
   def index?
@@ -55,6 +55,12 @@ class ConsultationPolicy < ApplicationPolicy
 
   # Choosing or changing the employee (user_id).
   def change_owner?
+    admin_or_above?
+  end
+
+  # « Non confirmée » / « Confirmée le … »: only admins, who confirm for
+  # payroll. Nobody else can act on it.
+  def show_confirmation?
     admin_or_above?
   end
 

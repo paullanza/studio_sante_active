@@ -1,6 +1,6 @@
 <%# A consultation on Confirmations, as a sessions/_seance row in the same
     list and columns (application/_seance_row.scss): checkbox, « Consultation »
-    over the presence, the prospect and their phone, « 1 h », when, the
+    over the presence, the prospect and their phone, duration, when, the
     service it is linked to (or « Aucun achat »), note, buttons. In its Turbo
     frame: « Modifier » swaps in consultations/_edit_card (context
     "confirmations") and gets this row back (ConsultationsController#card_partial).
@@ -32,9 +32,9 @@
         Consultation<% if consultation.phone_number.present? %> · <span class="numeric"><%= format_phone(consultation.phone_number) %></span><% end %>
       </span>
     </div>
-    <span class="seance-row__duration numeric"><%= format_count(Timesheet::CONSULTATION_HOURS) %> h</span>
+    <span class="seance-row__duration numeric"><%= consultation.duration_short %></span>
     <div class="seance-row__when numeric">
-      <span class="seance-row__date"><strong><%= seance_datetime(consultation.occurred_at) %></strong></span>
+      <span class="seance-row__date"><strong><%= seance_datetime(consultation.occurred_at) %></strong> <span class="seance-row__inline-duration">· <%= consultation.duration_short %></span></span>
       <span class="seance-row__created text-muted text-small">créée : <%= consultation.created_at.strftime("%d/%m/%Y %H:%M") %></span>
       <% if consultation.created_by_id != consultation.user_id %>
         <span class="text-muted text-small">Saisie par <%= consultation.created_by&.full_name.presence || "—" %></span>

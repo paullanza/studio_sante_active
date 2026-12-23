@@ -34,11 +34,12 @@
 
   <section class="form-section" aria-labelledby="consultation-quand">
     <header class="form-section__head"><h2 id="consultation-quand">Quand</h2></header>
-    <div class="form-grid">
+    <div class="form-grid form-grid--when">
       <%= f.field :date, label: "Date", as: :date, icon: LayoutHelper::CALENDAR_ICON,
             value: params.dig(:consultation, :date).presence || @consultation.occurred_at&.to_date&.iso8601 || Time.zone.today.iso8601 %>
       <%= f.field :time, label: "Heure", as: :time, step: 1800, icon: LayoutHelper::CLOCK_ICON,
             value: params.dig(:consultation, :time).presence || @consultation.occurred_at&.strftime("%H:%M") || "09:00" %>
+      <%= f.segmented :duration, SessionsHelper::STANDARD_DURATION_CHOICES, label: "Durée", icon: LayoutHelper::DURATION_ICON %>
     </div>
   </section>
 

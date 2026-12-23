@@ -40,8 +40,8 @@
     <div class="seance-row__when numeric">
       <span class="seance-row__date"><strong><%= seance_datetime(session.occurred_at) %></strong> <span class="seance-row__inline-duration">· <%= session.duration_short %></span></span>
       <span class="seance-row__created text-muted text-small">créée : <%= session.created_at.strftime("%d/%m/%Y %H:%M") %></span>
-      <% if parts[:status] %>
-        <%# « Non confirmée » until payroll, then « Confirmée le … ». %>
+      <% if parts[:status] && policy(session).show_confirmation? %>
+        <%# Admins only: « Non confirmée » until payroll, then « Confirmée le … ». %>
         <span class="seance-row__status text-small"><%= confirmation_status(session) %></span>
       <% end %>
       <% if entered_by_other && !parts[:trainer] %>

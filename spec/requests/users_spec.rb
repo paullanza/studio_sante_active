@@ -166,7 +166,23 @@ RSpec.describe "Users", type: :request do
       get user_path(employee)
 
       expect(stats).to include("Présent·e" => "2", "Absence" => "1", "-24h" => "1", "heures de séance" => "3,5 h",
-                               "séances confirmées" => "1 / 4", "consultations, absent·e" => "1")
+                               "consultations, absent·e" => "1")
+    end
+
+    it "shows what is confirmed or not to admins only" do
+      seance(Time.zone.local(2026, 11, 23, 9, 0))
+      create(:consultation, user: employee, occurred_at: Time.zone.local(2026, 11, 24, 15, 0))
+      flags = -> { Nokogiri::HTML(response.body).css(".flag--unconfirmed").map(&:text) }
+
+      sign_in manager
+      get user_path(employee)
+      expect(stats.keys).not_to include("séances confirmées", "consultations confirmées")
+      expect(flags.call).to be_empty
+
+      sign_in admin
+      get user_path(employee)
+      expect(stats).to include("séances confirmées" => "0 / 1", "consultations confirmées" => "0 / 1")
+      expect(flags.call).to eq([ "2 non confirmée(s)" ])
     end
 
     it "keeps each period to Sunday through Saturday" do

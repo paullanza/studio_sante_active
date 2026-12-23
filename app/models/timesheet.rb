@@ -8,8 +8,8 @@
 # Eastern time:
 # - a séance counts its duration in its allocation's pay category, Présent
 #   when the client was present, Absent otherwise (Absence and -24h alike);
-# - a consultation counts 1 h in Entraînement privé, Présent or Absent by the
-#   prospect's presence;
+# - a consultation counts its duration in Entraînement privé, Présent or
+#   Absent by the prospect's presence;
 # - a semi-privé group (SemiPriveGroup) counts once, at its duration, in
 #   its pay category, Présent or Absent by the group's presence. Semi-privé
 #   séances logged one at a time, outside a group (before group booking, or
@@ -81,8 +81,6 @@ class Timesheet < ApplicationRecord
   # Entraînement privé, the category most kinds of service fall in.
   CATEGORY_PREFIXES = { "entrainement_prive" => :prive, "semi_prive" => :semi, "services_speciaux" => :speciaux }.freeze
   DEFAULT_PREFIX = :prive
-
-  CONSULTATION_HOURS = 1.0
 
   # Pay category totals (the spreadsheet's Total row, the period page and the
   # payroll CSV): each category and the columns it adds up.
@@ -814,7 +812,7 @@ class Timesheet < ApplicationRecord
   def build_day(date, sessions, consultations)
     by_column = Hash.new(0.0)
     consultations.each do |consultation|
-      by_column[consultation.present == false ? :prive_absent : :prive_present] += CONSULTATION_HOURS
+      by_column[consultation.present == false ? :prive_absent : :prive_present] += consultation.duration.to_f
     end
     day = Day.new(date: date, hours: Hours.new, sessions: sessions, consultations: consultations)
     # A group's line counts once, at the shared duration and presence.

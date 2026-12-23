@@ -30,6 +30,17 @@ RSpec.describe Consultation, type: :model do
       expect(consultation.reload.update(note: "suivi")).to be(true)
     end
 
+    it "lasts 1 h by default, or 30 min, and nothing else" do
+      expect(create(:consultation).duration).to eq(1.0)
+      expect(build(:consultation, user: create(:user), duration: 0.5)).to be_valid
+
+      [ 1.5, 0, nil ].each do |duration|
+        consultation = build(:consultation, user: create(:user), duration: duration)
+        expect(consultation).not_to be_valid
+        expect(consultation.errors[:duration]).to eq([ "doit être 1 h ou 30 min" ])
+      end
+    end
+
     it "defaults created_by to the responsible user" do
       consultation = create(:consultation)
       expect(consultation.created_by).to eq(consultation.user)

@@ -49,6 +49,12 @@ class SessionPolicy < ApplicationPolicy
     admin_or_above?
   end
 
+  # « Non confirmée » / « Confirmée le … »: only admins, who confirm for
+  # payroll. Nobody else can act on it.
+  def show_confirmation?
+    admin_or_above?
+  end
+
   def permitted_attributes
     change_owner? ? BASE_ATTRIBUTES + [:user_id] : BASE_ATTRIBUTES
   end
