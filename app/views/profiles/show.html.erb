@@ -17,11 +17,11 @@
         <span><%= Devise.password_length.min %> caractères minimum</span>
       </header>
       <div class="form-grid">
-        <%= f.field :current_password, label: "Mot de passe actuel", as: :password,
+        <%= f.field :current_password, label: "Mot de passe actuel", as: :password, reveal: true,
               field_class: "form-grid__wide", autocomplete: "current-password", required: true %>
-        <%= f.field :password, label: "Nouveau mot de passe", as: :password,
+        <%= f.field :password, label: "Nouveau mot de passe", as: :password, reveal: true,
               autocomplete: "new-password", required: true %>
-        <%= f.field :password_confirmation, label: "Confirmer le nouveau mot de passe", as: :password,
+        <%= f.field :password_confirmation, label: "Confirmer le nouveau mot de passe", as: :password, reveal: true,
               autocomplete: "new-password", required: true %>
       </div>
     </section>

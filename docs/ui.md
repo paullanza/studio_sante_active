@@ -361,7 +361,7 @@ Forms must not look like Bootstrap: no label stacked above an outlined box, no s
 <%= form_with model: @user, url: profile_path, builder: StudioFormBuilder, class: "form" do |f| %>
   <%= f.base_errors %>
   <%= f.field :email, label: "Courriel", as: :email, autocomplete: "email" %>
-  <%= f.field :password, label: "Mot de passe", as: :password, hint: "8 caractères minimum",
+  <%= f.field :password, label: "Mot de passe", as: :password, reveal: true, hint: "8 caractères minimum",
         label_aside: link_to("Mot de passe oublié?", password_help_path) %>
   <%= f.field :note, label: "Note", as: :textarea, field_class: "form-grid__wide" %>
   <%= f.code :signup_code_token, label: "Code reçu de votre gestionnaire", length: 8 %>
@@ -373,7 +373,7 @@ Forms must not look like Bootstrap: no label stacked above an outlined box, no s
 
 A field is a filled tile (`.field__box`, `--surface-2`, no outline) holding its label in small caps and its input; the hint and error sit under the tile. Focus draws a gold underline on the tile and turns the label gold; an error draws a red underline and turns the label red.
 
-- `field(attr, label:, as:, hint:, label_aside:, field_class:, reveal:, **input_options)`: `as` is `:text` (default), `:email`, `:password`, `:tel`, `:date`, `:time`, `:number`, `:search` or `:textarea`. With an error it adds `.field--invalid`, `aria-invalid="true"` and points `aria-describedby` at the hint and error. `label_aside` goes on the label's line inside the tile; `field_class` goes on the wrapper (`form-grid__wide`). `reveal: true` (sign in and sign up) adds the eye button that shows a password (`.field__reveal`, `password_visibility_controller.js`); it hides the password again on submit and before Turbo caches the page. Other options (`autocomplete`, `required`, `min`, `step`, …) go to the input.
+- `field(attr, label:, as:, hint:, label_aside:, field_class:, reveal:, **input_options)`: `as` is `:text` (default), `:email`, `:password`, `:tel`, `:date`, `:time`, `:number`, `:search` or `:textarea`. With an error it adds `.field--invalid`, `aria-invalid="true"` and points `aria-describedby` at the hint and error. `label_aside` goes on the label's line inside the tile; `field_class` goes on the wrapper (`form-grid__wide`). `reveal: true` (every password form: sign in, sign up and « Mon profil ») adds the eye button that shows a password (`.field__reveal`, `password_visibility_controller.js`); it hides the password again on submit and before Turbo caches the page. Other options (`autocomplete`, `required`, `min`, `step`, …) go to the input.
 - `code(attr, label:, length:, hint:, autofocus:)`: a fixed-length code typed into one cell per character, split in two halves. `code_input_controller.js` moves between cells, takes a paste, uppercases, and joins the cells into a hidden input, the only one that submits.
 - `check(attr, label:)`: a checkbox inside its label.
 - `select_field(attr, choices, label:, hint:, field_class:, include_blank:)`: a `<select>` in the same tile; `choices` is `[[label, value], …]`.

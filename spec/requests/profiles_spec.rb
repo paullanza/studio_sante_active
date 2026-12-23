@@ -26,6 +26,15 @@ RSpec.describe "Mon profil", type: :request do
     end
   end
 
+  it "offers to show each password" do
+    sign_in user
+    get profile_path
+
+    buttons = Nokogiri::HTML(response.body).css("button.field__reveal")
+    expect(buttons.map { |button| button["aria-controls"] })
+      .to eq(%w[user_current_password user_password user_password_confirmation])
+  end
+
   context "when saving valid details" do
     before { sign_in user }
 
