@@ -121,8 +121,7 @@ RSpec.describe "Role-based access", type: :request do
 
       {
         "S1 GET /seances/new"                => [ALL, -> { get new_seance_path }],
-        "S1b GET /seances/semi-prive/client (switch off)" => [ADMINS, -> { get semi_prive_member_path(index: 1, fliip_user_id: service.fliip_user_id) }],
-        "S1b GET /seances/semi-prive/client (switch on)"  => [ALL, -> { FeatureSwitch.turn_on!(:timesheet); get semi_prive_member_path(index: 1, fliip_user_id: service.fliip_user_id); FeatureSwitch.turn_off!(:timesheet) }],
+        "S1b GET /seances/semi-prive/client" => [ALL, -> { get semi_prive_member_path(index: 1, fliip_user_id: service.fliip_user_id) }],
         "S3 GET /sessions/:id/edit (other)"  => [ADMINS, -> { get edit_session_path(session_record) }],
         "S3 PATCH /sessions/:id (other)"     => [ADMINS, -> { patch session_path(session_record), params: session_edit }],
         "S4 GET /sessions/:id/row"           => [ALL, -> { get row_session_path(session_record) }],

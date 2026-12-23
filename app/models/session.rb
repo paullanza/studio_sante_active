@@ -46,16 +46,6 @@ class Session < ApplicationRecord
   # semi-privé, and on semi-privé séances logged before groups existed.
   belongs_to :semi_prive_group, optional: true, inverse_of: :sessions
 
-  # Whether a semi-privé service must be booked as a group. The model doesn't
-  # know who is booking: SessionsController sets it from
-  # SessionPolicy#book_semi_prive_group? (the `timesheet` switch). Required
-  # unless told otherwise.
-  attr_writer :semi_prive_group_required
-
-  def semi_prive_group_required?
-    @semi_prive_group_required != false
-  end
-
   # -----------------------------------------
   # Validations
   # -----------------------------------------
@@ -658,12 +648,11 @@ class Session < ApplicationRecord
 
   # A séance on a semi-privé service is created only as part of a group, and
   # a group's séances are all on semi-privé services. Older semi-privé séances
-  # without a group are left alone (create only), and while groups aren't
-  # required (semi_prive_group_required) a semi-privé books alone as before.
+  # without a group are left alone (create only).
   def semi_prive_only_in_group
     return if fliip_service.blank?
 
-    if semi_prive_group.nil? && fliip_service.semi_prive? && semi_prive_group_required?
+    if semi_prive_group.nil? && fliip_service.semi_prive?
       errors.add(:base, :semi_prive_alone, message: SEMI_PRIVE_ALONE_MESSAGE)
     elsif semi_prive_group.present? && !fliip_service.semi_prive?
       errors.add(:fliip_service_id, :not_semi_prive, message: NOT_SEMI_PRIVE_MESSAGE)

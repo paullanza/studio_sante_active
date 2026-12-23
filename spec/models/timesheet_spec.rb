@@ -20,7 +20,7 @@ RSpec.describe Timesheet do
   # One séance at a time: semi-privé ones as logged before groups (ENG-181),
   # outside any group.
   def seance(service, time, **attrs)
-    create(:session, fliip_service: service, user: trainer, semi_prive_group_required: false, **attrs)
+    create(:session, :before_groups, fliip_service: service, user: trainer, **attrs)
       .tap { |s| s.update_columns(occurred_at: time) }
   end
 

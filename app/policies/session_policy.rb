@@ -35,15 +35,6 @@ class SessionPolicy < ApplicationPolicy
     user.present?
   end
 
-  # Booking a semi-privé service as a group of 2 to 4 clients (SemiPriveGroup).
-  # Released behind the `timesheet` feature switch: while it is off, admins
-  # and super admins book groups, and everyone else books a semi-privé
-  # service as a single séance, as before. SessionsController passes the
-  # answer to the séance (Session#semi_prive_group_required).
-  def book_semi_prive_group?
-    user.present? && (admin_or_above? || FeatureSwitch.on?(:timesheet))
-  end
-
   # Choosing or changing the trainer (user_id).
   def change_owner?
     admin_or_above?

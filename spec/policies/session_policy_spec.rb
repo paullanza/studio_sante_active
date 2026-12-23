@@ -20,7 +20,7 @@ RSpec.describe SessionPolicy, type: :policy do
 
   %i[admin super_admin].each do |role|
     it "lets #{role == :admin ? 'an admin' : 'the super admin'} edit any session and change its trainer" do
-      everything = [*open_actions, :edit, :update, :destroy, :change_owner, :book_semi_prive_group, :show_confirmation]
+      everything = [*open_actions, :edit, :update, :destroy, :change_owner, :show_confirmation]
 
       expect(described_class.new(user_for(role), confirmed)).to permit_only_actions(*everything)
     end
@@ -71,32 +71,6 @@ RSpec.describe SessionPolicy, type: :policy do
       expect(described_class.new(create(:user, :manager), Session)).to forbid_attribute(:user_id)
       expect(described_class.new(create(:user, :admin), Session)).to permit_attributes(*base, :user_id)
       expect(described_class.new(create(:user, :super_admin), Session)).to permit_attribute(:user_id)
-    end
-  end
-
-  describe "#book_semi_prive_group?" do
-    context "with the timesheet switch off" do
-      it "lets only admins and the super admin book semi-privé groups" do
-        expect(described_class.new(user_for(:employee), Session)).to forbid_action(:book_semi_prive_group)
-        expect(described_class.new(user_for(:manager), Session)).to forbid_action(:book_semi_prive_group)
-        expect(described_class.new(user_for(:admin), Session)).to permit_action(:book_semi_prive_group)
-        expect(described_class.new(user_for(:super_admin), Session)).to permit_action(:book_semi_prive_group)
-      end
-    end
-
-    context "with the timesheet switch on" do
-      before { FeatureSwitch.turn_on!(:timesheet) }
-
-      %i[employee manager admin super_admin].each do |role|
-        it "lets a#{'n' if %i[employee admin].include?(role)} #{role} book semi-privé groups" do
-          expect(described_class.new(user_for(role), Session)).to permit_action(:book_semi_prive_group)
-        end
-      end
-    end
-
-    it "denies it to a guest" do
-      FeatureSwitch.turn_on!(:timesheet)
-      expect(described_class.new(nil, Session)).to forbid_action(:book_semi_prive_group)
     end
   end
 end
