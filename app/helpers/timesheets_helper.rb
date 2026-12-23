@@ -107,6 +107,14 @@ module TimesheetsHelper
     l(date, format: "%d/%m")
   end
 
+  # The owner's reminder of when entries close (Timesheet#open_until, the
+  # end of the Sunday after the period): « Vous avez jusqu'au dimanche
+  # 17 janvier à minuit pour entrer vos heures et vos notes. »
+  def timesheet_deadline_note(timesheet)
+    "Vous avez jusqu'au #{l(timesheet.open_until.to_date, format: '%A %-d %B')} à minuit " \
+      "pour entrer vos heures et vos notes."
+  end
+
   # The id of a day's Notes cell, which TimesheetNotesController draws again.
   def timesheet_notes_cell_id(date)
     "notes-#{date.iso8601}"

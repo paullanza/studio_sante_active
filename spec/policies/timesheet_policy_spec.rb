@@ -124,6 +124,38 @@ RSpec.describe TimesheetPolicy, type: :policy do
     end
   end
 
+  describe "show_deadline?" do
+    # Inside the first kept period: 20 Dec 2026 – 2 Jan 2027.
+    before do
+      travel_to Time.zone.local(2026, 12, 23, 12, 0)
+      FeatureSwitch.turn_on!(:timesheet)
+      FeatureSwitch.turn_on!(:timesheet_transmission)
+    end
+
+    %i[employee manager].each do |role|
+      it "shows a#{'n' if role == :employee} #{role} the deadline on their own open timesheet only" do
+        user = user_for(role)
+        closed = own_timesheet(user)
+        allow(closed).to receive(:open?).and_return(false)
+
+        expect(described_class.new(user, own_timesheet(user))).to permit_action(:show_deadline)
+        expect(described_class.new(user, closed)).to forbid_action(:show_deadline)
+      end
+    end
+
+    it "keeps it from a manager on someone else's" do
+      expect(described_class.new(user_for(:manager), own_timesheet(create(:user)))).to forbid_action(:show_deadline)
+    end
+
+    %i[admin super_admin].each do |role|
+      it "keeps it from a#{'n' if role == :admin} #{role}, who enters hours until Transmise" do
+        user = user_for(role)
+
+        expect(described_class.new(user, own_timesheet(user))).to forbid_action(:show_deadline)
+      end
+    end
+  end
+
   # « Feuilles de temps » and others' timesheets (ENG-82).
   describe "someone else's timesheet" do
     # Inside the first kept period: 20 Dec 2026 – 2 Jan 2027.

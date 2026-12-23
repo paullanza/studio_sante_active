@@ -1,0 +1,4 @@
+<%# The owner's reminder of when they can no longer enter hours and notes:
+    the end of the Sunday after the period (TimesheetPolicy#show_deadline?:
+    while it is open, not for admins). Locals: timesheet. %>
+<p class="timesheet-deadline text-small"><%= timesheet_deadline_note(timesheet) %></p>
