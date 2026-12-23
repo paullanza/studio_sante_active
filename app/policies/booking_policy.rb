@@ -6,9 +6,8 @@ class BookingPolicy < ApplicationPolicy
     user.present?
   end
 
-  # A semi-privé's other client row on Saisir: only for those who book
-  # semi-privés as groups (SessionPolicy#book_semi_prive_group?).
+  # A semi-privé's other client row on Saisir.
   def member?
-    new? && SessionPolicy.new(user, Session).book_semi_prive_group?
+    new?
   end
 end

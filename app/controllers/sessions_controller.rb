@@ -18,8 +18,7 @@ class SessionsController < ApplicationController
     @session.confirmed   = false
     @session.present     = params.dig(:session, :present) == "1"
     @session.duration    = submitted_duration
-    @session.semi_prive_group_required = policy(Session).book_semi_prive_group?
-    return create_semi_prive_group if @session.fliip_service&.semi_prive? && @session.semi_prive_group_required?
+    return create_semi_prive_group if @session.fliip_service&.semi_prive?
 
     if @session.user.present? && @session.save
       redirect_to new_seance_path, notice: "Séance enregistrée."

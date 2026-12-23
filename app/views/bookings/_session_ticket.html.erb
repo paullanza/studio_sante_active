@@ -57,15 +57,13 @@
     </p>
   </div>
 
-  <% if @semi_prive_booking %>
-    <%# A semi-privé: each client, their service and outcome. %>
-    <div class="ticket__group" data-semi-prive-target="groupTicket" aria-live="polite" <%= "hidden" unless @semi_prive_active %>>
-      <span class="text-muted">Semi-privé · chaque client·e selon son service</span>
-      <ul class="ticket-clients" data-semi-prive-target="ticketClients">
-        <% group_lines.each do |line| %><%= render "bookings/ticket_client", line: line %><% end %>
-      </ul>
-    </div>
-  <% end %>
+  <%# A semi-privé: each client, their service and outcome. %>
+  <div class="ticket__group" data-semi-prive-target="groupTicket" aria-live="polite" <%= "hidden" unless @semi_prive_active %>>
+    <span class="text-muted">Semi-privé · chaque client·e selon son service</span>
+    <ul class="ticket-clients" data-semi-prive-target="ticketClients">
+      <% group_lines.each do |line| %><%= render "bookings/ticket_client", line: line %><% end %>
+    </ul>
+  </div>
 
   <button type="submit" form="seance_form" class="btn btn--primary btn--block"
           data-seance-outcome-target="submit" <%= "disabled" if (@semi_prive_active ? group_lines.any? { |l| l[:none_left] } : preview[:none_left]) %>>

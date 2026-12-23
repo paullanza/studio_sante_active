@@ -70,7 +70,7 @@ RSpec.describe "Feuille de temps", type: :request do
       prive = create(:fliip_service)
       semi = create(:fliip_service, service_definition: create(:service_definition, pay_category: :semi_prive))
       create(:session, user: me, fliip_service: prive).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))
-      create(:session, user: me, fliip_service: semi, duration: 0.5, semi_prive_group_required: false).update_columns(occurred_at: Time.zone.local(2027, 1, 12, 9, 0))
+      create(:session, :before_groups, user: me, fliip_service: semi, duration: 0.5).update_columns(occurred_at: Time.zone.local(2027, 1, 12, 9, 0))
       create(:consultation, user: me, occurred_at: Time.zone.local(2027, 1, 12, 10, 0))
 
       get timesheet_path

@@ -27,7 +27,7 @@ RSpec.describe "Payroll CSV downloads", type: :request do
   end
 
   def seance(user, service, time, **attrs)
-    create(:session, fliip_service: service, user: user, semi_prive_group_required: false, **attrs)
+    create(:session, :before_groups, fliip_service: service, user: user, **attrs)
       .tap { |s| s.update_columns(occurred_at: time) }
   end
 
