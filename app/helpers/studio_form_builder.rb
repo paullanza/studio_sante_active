@@ -32,11 +32,14 @@ class StudioFormBuilder < ActionView::Helpers::FormBuilder
   # One labelled input. `label_aside` is extra HTML on the label's line (for
   # example the « Mot de passe oublié? » link). `field_class` goes on the
   # wrapper (e.g. "form-grid__wide"). `icon` is an SVG path drawn before the
-  # label (LayoutHelper's *_ICON; styled in .form-rows only). Other options go
-  # to the input.
-  def field(attribute, label:, as: :text, hint: nil, label_aside: nil, field_class: nil, icon: nil, **input_options)
+  # label (LayoutHelper's *_ICON; styled in .form-rows only). `reveal: true`
+  # adds the eye button that shows a password. Other options go to the input.
+  def field(attribute, label:, as: :text, hint: nil, label_aside: nil, field_class: nil, icon: nil, reveal: false, **input_options)
     method = INPUTS.fetch(as) { raise ArgumentError, "Unknown field type: #{as.inspect}" }
+    raise ArgumentError, "reveal is for password fields only" if reveal && as != :password
+
     error = error_for(attribute)
+    input_options = reveal_input_options.deep_merge(input_options) if reveal
 
     input = public_send(method, attribute, input_options.merge(
       class: [ "field__input", input_options[:class] ].compact.join(" "),
@@ -45,7 +48,10 @@ class StudioFormBuilder < ActionView::Helpers::FormBuilder
 
     @template.tag.div(class: [ field_classes(error), field_class ].compact.join(" ")) do
       @template.safe_join([
-        @template.tag.div(@template.safe_join([ field_icon(icon), label_row(attribute, label, label_aside), input ].compact), class: "field__box"),
+        @template.tag.div(
+          @template.safe_join([ field_icon(icon), label_row(attribute, label, label_aside), input, (reveal_button(attribute, label) if reveal) ].compact),
+          class: [ "field__box", ("field__box--reveal" if reveal) ].compact.join(" "), data: (reveal_data if reveal)
+        ),
         hint_tag(attribute, hint),
         error_tag(attribute, error)
       ].compact)
@@ -207,6 +213,28 @@ class StudioFormBuilder < ActionView::Helpers::FormBuilder
 
   def field_icon(path)
     @template.tag.span(@template.icon_svg(path, size: 20), class: "field__icon") if path
+  end
+
+  def reveal_data
+    { controller: "password-visibility",
+      action: "submit@document->password-visibility#hide turbo:before-cache@document->password-visibility#hide" }
+  end
+
+  # Once shown, the password is a text input: keep the browser from
+  # capitalizing it or sending it to a spellchecker.
+  def reveal_input_options
+    { autocapitalize: "none", spellcheck: false, data: { password_visibility_target: "input" } }
+  end
+
+  # Hidden until password_visibility_controller.js connects. `aria-pressed` carries
+  # the state, so the name stays the same; the CSS picks the icon from it.
+  def reveal_button(attribute, label)
+    @template.tag.button(
+      @template.safe_join([ @template.icon_svg(LayoutHelper::EYE_ICON, size: 20), @template.icon_svg(LayoutHelper::EYE_OFF_ICON, size: 20) ]),
+      type: "button", class: "field__reveal", hidden: true,
+      aria: { label: "Afficher « #{label} »", pressed: "false", controls: field_id(attribute) },
+      data: { password_visibility_target: "button", action: "password-visibility#toggle" }
+    )
   end
 
   def segmented_checked?(current, value)

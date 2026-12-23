@@ -29,6 +29,13 @@ RSpec.describe "Sign up", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it "offers to show each password" do
+    get new_user_registration_path
+
+    buttons = Nokogiri::HTML(response.body).css("button.field__reveal")
+    expect(buttons.map { |button| button["aria-controls"] }).to eq(%w[user_password user_password_confirmation])
+  end
+
   context "with a usable code and valid fields" do
     it "creates an employee, consumes the code and signs them in" do
       expect { sign_up }.to change(User, :count).by(1)

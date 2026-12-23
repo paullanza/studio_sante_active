@@ -22,6 +22,8 @@ module LayoutHelper
   CROSS_ICON = "M18 6 6 18M6 6l12 12".freeze
   WARNING_ICON = "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01".freeze
   MAIL_ICON = "M4 4h16v16H4zM4 6l8 7 8-7".freeze
+  EYE_ICON = "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z".freeze
+  EYE_OFF_ICON = "#{EYE_ICON}M4 3l16 18".freeze
 
   # The light or dark mode chosen with the « Plus » menu's switch on this
   # device, or nil to follow the device's own setting.

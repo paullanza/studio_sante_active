@@ -83,6 +83,51 @@
   outline: none;
 }
 
+// The eye button that shows a password (password_visibility_controller.js), over
+// the tile's right end. The input stops short of it.
+.field__box--reveal {
+  padding-right: 48px;
+}
+
+.field__reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &:hover,
+  &[aria-pressed="true"] {
+    color: var(--accent-text);
+  }
+
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+
+  &[aria-pressed="false"] svg:last-child,
+  &[aria-pressed="true"] svg:first-child {
+    display: none;
+  }
+}
+
+// Edge draws its own eye in password inputs.
+.field__box--reveal .field__input::-ms-reveal {
+  display: none;
+}
+
 textarea.field__input {
   min-height: 88px;
   resize: vertical;

@@ -13,7 +13,7 @@
       <%= f.field :email, label: "Courriel", as: :email,
             autocomplete: "email", autocapitalize: "none", spellcheck: false, required: true, autofocus: true %>
 
-      <%= f.field :password, label: "Mot de passe", as: :password,
+      <%= f.field :password, label: "Mot de passe", as: :password, reveal: true,
             autocomplete: "current-password", required: true %>
 
       <% if devise_mapping.rememberable? %>

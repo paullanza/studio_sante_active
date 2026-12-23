@@ -52,6 +52,31 @@ RSpec.describe StudioFormBuilder, type: :helper do
       expect(html.at_css(".field > .field__hint")).to be_present
     end
 
+    it "adds a button that shows the password when asked" do
+      html = form_for_user { |f| f.field(:password, label: "Mot de passe", as: :password, reveal: true) }
+      input = html.at_css(".field__box[data-controller='password-visibility'] > input#user_password")
+      button = html.at_css(".field__box > button.field__reveal")
+
+      expect(input["type"]).to eq("password")
+      expect(input["spellcheck"]).to eq("false")
+      expect(input["data-password-visibility-target"]).to eq("input")
+      expect(button["type"]).to eq("button")
+      expect(button["aria-label"]).to eq("Afficher « Mot de passe »")
+      expect(button["aria-pressed"]).to eq("false")
+      expect(button["aria-controls"]).to eq("user_password")
+    end
+
+    it "renders no show button unless asked" do
+      html = form_for_user { |f| f.field(:password, label: "Mot de passe", as: :password) }
+
+      expect(html.at_css("button, [data-controller]")).to be_nil
+    end
+
+    it "refuses reveal on a field that isn't a password" do
+      expect { form_for_user { |f| f.field(:email, label: "Courriel", as: :email, reveal: true) } }
+        .to raise_error(ArgumentError, /password/)
+    end
+
     it "refuses an unknown field type" do
       expect { form_for_user { |f| f.field(:email, label: "Courriel", as: :colour) } }
         .to raise_error(ArgumentError, /colour/)

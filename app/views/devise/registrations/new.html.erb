@@ -42,8 +42,9 @@
       <div class="form-grid">
         <%= f.field :email, label: "Courriel", as: :email, field_class: "form-grid__wide",
               autocomplete: "email", autocapitalize: "none", spellcheck: false, required: true %>
-        <%= f.field :password, label: "Mot de passe", as: :password, autocomplete: "new-password", required: true %>
-        <%= f.field :password_confirmation, label: "Confirmer le mot de passe", as: :password,
+        <%= f.field :password, label: "Mot de passe", as: :password, reveal: true,
+              autocomplete: "new-password", required: true %>
+        <%= f.field :password_confirmation, label: "Confirmer le mot de passe", as: :password, reveal: true,
               autocomplete: "new-password", required: true %>
       </div>
     </section>

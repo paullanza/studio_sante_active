@@ -20,6 +20,13 @@ RSpec.describe "Sign in and sign out", type: :request do
     expect(order).to eq(%w[button a])
   end
 
+  it "offers to show the password" do
+    get new_user_session_path
+
+    buttons = Nokogiri::HTML(response.body).css("button.field__reveal")
+    expect(buttons.map { |button| button["aria-controls"] }).to eq(%w[user_password])
+  end
+
   it "sends every role to the dashboard" do
     %i[employee manager admin super_admin].each do |role|
       reset!
