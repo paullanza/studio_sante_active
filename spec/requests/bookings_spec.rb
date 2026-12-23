@@ -124,6 +124,20 @@ RSpec.describe "Bookings", type: :request do
       end
     end
 
+    it "shows whether a consultation is confirmed to admins only" do
+      status = -> { Nokogiri::HTML(response.body).css(".consultation-card .seance-card__status").map { |s| s.text.strip } }
+      { employee: [], manager: [], admin: [ "Non confirmée" ] }.each do |role, expected|
+        user = user_for(role)
+        create(:consultation, user: user)
+        sign_in user
+
+        get new_seance_path(tab: "consultation")
+
+        expect(Nokogiri::HTML(response.body).css(".consultation-card").size).to eq(1)
+        expect(status.call).to eq(expected)
+      end
+    end
+
     describe "the side list of latest séances" do
       let(:trainer) { create(:user) }
       let(:other)   { create(:user) }

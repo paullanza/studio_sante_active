@@ -22,7 +22,7 @@ RSpec.describe ConsultationPolicy, type: :policy do
 
   %i[admin super_admin].each do |role|
     it "lets #{role == :admin ? 'an admin' : 'the super admin'} do everything, disassociation included" do
-      everything = [*open_actions, *association_actions, :edit, :update, :destroy, :disassociate, :change_owner, :undo_no_purchase]
+      everything = [*open_actions, *association_actions, :edit, :update, :destroy, :disassociate, :change_owner, :undo_no_purchase, :show_confirmation]
 
       expect(described_class.new(user_for(role), confirmed)).to permit_only_actions(*everything)
     end

@@ -118,10 +118,19 @@ RSpec.describe "Oversight", type: :request do
 
         expect(rows.size).to eq(2)
         expect(rows.map { |row| row.at_css("a.seance-row__client")["href"] }.uniq).to eq([ fliip_service_path(service) ])
-        expect(rows.first.text).to include("Aline Côté", service.fliip_user.full_name, "Entraînement duo", "Présent·e", "1 h", "Non confirmée")
+        expect(rows.first.text).to include("Aline Côté", service.fliip_user.full_name, "Entraînement duo", "Présent·e", "1 h")
         # Numbered in the service, as on the Service page.
         expect(rows.map { |row| row.at_css(".seance-row__number").text }).to eq([ "Séance #2", "Séance #1" ])
         expect(rows.last.text).to include("Ysolde Brisebois")
+      end
+
+      it "shows whether a séance is confirmed to admins only" do
+        get recent_sessions_path
+        expect(rows.first.at_css(".seance-row__status")).to be_nil
+
+        sign_in create(:user, :admin)
+        get recent_sessions_path
+        expect(rows.first.at_css(".seance-row__status").text).to eq("Non confirmée")
       end
 
       it "filters by trainer" do

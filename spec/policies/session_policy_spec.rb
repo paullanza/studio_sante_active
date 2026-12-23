@@ -20,7 +20,7 @@ RSpec.describe SessionPolicy, type: :policy do
 
   %i[admin super_admin].each do |role|
     it "lets #{role == :admin ? 'an admin' : 'the super admin'} edit any session and change its trainer" do
-      everything = [*open_actions, :edit, :update, :destroy, :change_owner, :book_semi_prive_group]
+      everything = [*open_actions, :edit, :update, :destroy, :change_owner, :book_semi_prive_group, :show_confirmation]
 
       expect(described_class.new(user_for(role), confirmed)).to permit_only_actions(*everything)
     end
