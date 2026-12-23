@@ -35,13 +35,14 @@ module TimesheetStatusesSeed
 
   def run
     admin = User.find_by(email: ADMIN)
-    return puts("Timesheet statuses seed: no #{ADMIN}") unless admin
+    return SeedSupport.note("No #{ADMIN}") unless admin
 
     periods = Timesheet.periods
     periods.each_with_index.drop(1).each do |period, age|
       oldest = age == periods.size - 1
-      moved = Timesheet.for_staff_in(period).to_a.count { |timesheet| move_on(timesheet, age, oldest, admin) }
-      puts "Timesheet statuses seed: #{moved} moved on in #{period.label} (#{Timesheet::STATUS_LABELS.fetch(target(age, oldest))})"
+      timesheets = Timesheet.for_staff_in(period).to_a
+      moved = SeedSupport.map_with_progress(timesheets) { |timesheet| move_on(timesheet, age, oldest, admin) }.count(true)
+      SeedSupport.note "#{moved} moved on in #{period.label} (#{Timesheet::STATUS_LABELS.fetch(target(age, oldest))})"
     end
     seed_change
   end
@@ -78,15 +79,15 @@ module TimesheetStatusesSeed
     super_admin = User.find_by(email: SUPER_ADMIN)
     owner = User.find_by(email: "c@c.c")
     timesheet = owner && Timesheet.where(user: owner, status: :transmise, starts_on: PayPeriod::FIRST_KEPT..).order(:starts_on).first
-    return puts("Timesheet change seed: skipped, no #{SUPER_ADMIN}, c@c.c or Transmise timesheet") unless super_admin && timesheet
-    return puts("Timesheet change seed: already there") if timesheet.log_entries.transmitted_changes.exists?
+    return SeedSupport.note("Change by #{SUPER_ADMIN}: skipped, no #{SUPER_ADMIN}, c@c.c or Transmise timesheet") unless super_admin && timesheet
+    return SeedSupport.note("Change by #{SUPER_ADMIN}: already there") if timesheet.log_entries.transmitted_changes.exists?
 
     offset, column, hours, reason = CHANGE
     change = timesheet.change_transmitted(worked_on: timesheet.starts_on + offset, column: column, hours: hours,
                                           reason: reason, by: super_admin)
-    puts "Timesheet change seed: #{change.persisted? ? 'a change' : change.errors.full_messages.join(', ')} " \
+    SeedSupport.note "#{change.persisted? ? 'A change' : change.errors.full_messages.join(', ')} " \
          "by #{SUPER_ADMIN} on c@c.c's timesheet for #{timesheet.period.label}"
   end
 end
 
-TimesheetStatusesSeed.run
+SeedSupport.step("Timesheet statuses") { TimesheetStatusesSeed.run }
