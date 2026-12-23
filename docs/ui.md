@@ -361,7 +361,7 @@ Forms must not look like Bootstrap: no label stacked above an outlined box, no s
 <%= form_with model: @user, url: profile_path, builder: StudioFormBuilder, class: "form" do |f| %>
   <%= f.base_errors %>
   <%= f.field :email, label: "Courriel", as: :email, autocomplete: "email" %>
-  <%= f.field :password, label: "Mot de passe", as: :password, hint: "8 caractères minimum",
+  <%= f.field :password, label: "Mot de passe", as: :password, reveal: true, hint: "8 caractères minimum",
         label_aside: link_to("Mot de passe oublié?", password_help_path) %>
   <%= f.field :note, label: "Note", as: :textarea, field_class: "form-grid__wide" %>
   <%= f.code :signup_code_token, label: "Code reçu de votre gestionnaire", length: 8 %>
