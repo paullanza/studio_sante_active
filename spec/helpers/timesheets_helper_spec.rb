@@ -5,6 +5,15 @@ RSpec.describe TimesheetsHelper, type: :helper do
     Nokogiri::HTML.fragment(html.to_s).text.squish
   end
 
+  describe "#timesheet_deadline_note" do
+    it "names the Sunday after the period, across a year change" do
+      timesheet = Timesheet.new(starts_on: Date.new(2026, 12, 20))
+
+      expect(helper.timesheet_deadline_note(timesheet))
+        .to eq("Vous avez jusqu'au dimanche 3 janvier à minuit pour entrer vos heures et vos notes.")
+    end
+  end
+
   describe "#timesheet_hours" do
     before do
       policy = instance_double(TimesheetPolicy, show_hhmm?: false)

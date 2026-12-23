@@ -49,6 +49,14 @@ class TimesheetPolicy < ApplicationPolicy
     show? && (admin_or_above? ? !record.transmise? : record.open?)
   end
 
+  # The « Vous avez jusqu'au … » reminder (timesheets/_deadline): the
+  # owner's own, while it is open (Timesheet#open?). Not for admins and
+  # super admins, who enter hours until Transmise, so the Sunday isn't their
+  # deadline.
+  def show_deadline?
+    show? && record.user_id == user.id && !admin_or_above? && record.open?
+  end
+
   # One day's entered cells: as enter_hours?, for a day that has happened.
   def enter_hours_on?(date)
     enter_hours? && record.enterable_day?(date)

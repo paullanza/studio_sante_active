@@ -342,4 +342,36 @@ RSpec.describe "Feuille de temps", type: :request do
       end
     end
   end
+
+  context "the entry deadline note" do
+    def deadline_note
+      Nokogiri::HTML(response.body).at_css(".timesheet-deadline")&.text&.squish
+    end
+
+    before { FeatureSwitch.turn_on!(:timesheet) }
+
+    it "tells the owner of an open timesheet they have until the Sunday after the period" do
+      sign_in me
+      get timesheet_path
+
+      expect(deadline_note).to eq("Vous avez jusqu'au dimanche 17 janvier à minuit pour entrer vos heures et vos notes.")
+    end
+
+    it "is gone once the timesheet is past its Sunday" do
+      sign_in me
+      get timesheet_path(periode: "2026-12-20")
+
+      expect(deadline_note).to be_nil
+    end
+
+    it "isn't shown on someone else's timesheet, or on an admin's own" do
+      admin = create(:user, :admin)
+      sign_in admin
+      get timesheet_path(personnel: me)
+      expect(deadline_note).to be_nil
+
+      get timesheet_path
+      expect(deadline_note).to be_nil
+    end
+  end
 end

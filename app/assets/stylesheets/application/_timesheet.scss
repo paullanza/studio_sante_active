@@ -65,6 +65,14 @@
   gap: 4px 16px;
 }
 
+// The owner's « Vous avez jusqu'au … » reminder (timesheets/_deadline),
+// under the status: a quiet line with a gold rule, not an alert.
+.timesheet-deadline {
+  margin: 0;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--accent-text);
+}
+
 // A super admin's changes to a Transmise timesheet (timesheets/
 // _transmitted_changes): one .alert--warning each, at the top of the page.
 .timesheet-changes {
