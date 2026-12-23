@@ -148,6 +148,14 @@ RSpec.describe "Feuille de temps", type: :request do
       expect(times).to eq(%w[08:00 09:30 11:00])
     end
 
+    it "shows a 30-minute consultation as 30 min" do
+      create(:consultation, user: me, duration: 0.5, occurred_at: Time.zone.local(2027, 1, 5, 10, 0))
+
+      get timesheet_path
+
+      expect(day_rows("2027-01-05").first[2..3]).to eq([ "Consultation", "30 min" ])
+    end
+
     it "shows a séance with no pay category as Privé" do
       service = create(:fliip_service)
       create(:session, user: me, fliip_service: service).update_columns(occurred_at: Time.zone.local(2027, 1, 5, 9, 0))

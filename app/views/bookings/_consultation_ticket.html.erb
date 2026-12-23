@@ -7,7 +7,7 @@
   <h2 class="ticket__title" id="ticket-title">Récapitulatif</h2>
   <p class="ticket__when">
     <span data-form-summary-target="output" data-summary-date="consultation_date"><%= ticket_day(date) %></span><br>
-    <span data-form-summary-target="output" data-summary-time="consultation_time"><%= ticket_time(time) %></span>
+    <span data-form-summary-target="output" data-summary-time="consultation_time" data-summary-radio="consultation[duration]"><%= ticket_time(time) %> · <%= @consultation.duration_short %></span>
   </p>
   <dl class="ticket__facts">
     <dt>Prospect</dt>

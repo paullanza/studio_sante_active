@@ -1,5 +1,6 @@
 class Consultation < ApplicationRecord
   include PgSearch::Model
+  include DurationLabel
 
   # -----------------------------------------
   # Full-text search (accent-insensitive)
@@ -26,6 +27,7 @@ class Consultation < ApplicationRecord
   # Validations
   # -----------------------------------------
   validates :user_id, :first_name, :last_name, :occurred_at, presence: true
+  validates :duration, inclusion: { in: Session::STANDARD_DURATIONS, message: Session::STANDARD_DURATION_MESSAGE }
   validates :note, length: { maximum: 10_000 }, allow_blank: true
 
   # A phone or an email, to reach the prospect.
@@ -54,8 +56,8 @@ class Consultation < ApplicationRecord
 
   # A consultation logged, changed or deleted late, in a Transmise timesheet,
   # gets an automatic hours correction (ADR 0004). These attributes move its
-  # hours (1 h, Présent or Absent): trainer, day and presence.
-  HOURS_ATTRIBUTES = %w[user_id occurred_at present].freeze
+  # hours (Présent or Absent): trainer, day, duration and presence.
+  HOURS_ATTRIBUTES = %w[user_id occurred_at duration present].freeze
   include CorrectsTransmittedHours
 
   # ⛔️ Removed name-mirroring callbacks so we keep the user-typed name

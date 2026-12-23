@@ -38,7 +38,7 @@
           <% else %>
             <td class="ts-item__who"><%= item.first_name %> <%= item.last_name %></td>
             <td class="ts-item__type">Consultation</td>
-            <td class="numeric">1 h</td>
+            <td class="numeric"><%= item.duration_short %></td>
             <td class="ts-item__badges">
               <% if item.present == false %>
                 <span class="badge badge--absence">Absent·e</span>

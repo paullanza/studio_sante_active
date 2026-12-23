@@ -43,7 +43,7 @@ RSpec.describe ConsultationPolicy, type: :policy do
 
   describe "#permitted_attributes" do
     it "allows user_id only for admins and the super admin" do
-      base = %i[first_name last_name email phone_number note present]
+      base = %i[first_name last_name email phone_number note present duration]
 
       expect(described_class.new(owner, Consultation)).to permit_attributes(*base)
       expect(described_class.new(create(:user, :manager), Consultation)).to forbid_attribute(:user_id)

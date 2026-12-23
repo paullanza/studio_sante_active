@@ -128,6 +128,18 @@ RSpec.describe "Confirmations", type: :request do
       expect(row.text).to eq("Séance #2")
     end
 
+    it "shows each consultation's own duration" do
+      half = consultation_at(Time.zone.local(2026, 11, 23, 8, 0), duration: 0.5)
+      full = consultation_at(Time.zone.local(2026, 11, 23, 9, 0))
+      sign_in admin
+
+      get confirmations_path(periode: "2026-11-22")
+
+      page = Nokogiri::HTML(response.body)
+      shown = [ half, full ].map { |c| page.at_css("#item_consultation_#{c.id} .seance-row__duration").text }
+      expect(shown).to eq([ "30 min", "1 h" ])
+    end
+
     it "filters séances and consultations by trainer and by name" do
       mine = seance_at(Time.zone.local(2026, 11, 23, 9, 0))
       mine.fliip_user.update_columns(user_firstname: "Hélène", user_lastname: "Gagnon")

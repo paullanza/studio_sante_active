@@ -1,6 +1,6 @@
 <%# A consultation being edited, in place of its card, in the same Turbo frame.
     Tiles like the séance edit card (sessions/_edit_card), label above value: the
-    prospect, then date, heure and présence, then the trainer (admins) and a
+    prospect, then date, heure, présence and durée, then the trainer (admins) and a
     one-line note. ConsultationsController answers « Enregistrer » with a Turbo
     Stream. Locals: consultation, context ("saisir", "client" or "service"). %>
 <% context = local_assigns[:context] %>
@@ -30,6 +30,7 @@
           <%= f.field :time, label: "Heure", as: :time, required: true, step: 1800,
                 value: params.dig(:consultation, :time).presence || consultation.occurred_at&.strftime("%H:%M") %>
           <%= f.segmented :present, [ [ "Présent·e", "1" ], [ "Absent·e", "0" ] ], label: "Présence" %>
+          <%= f.segmented :duration, SessionsHelper::STANDARD_DURATION_CHOICES, label: "Durée" %>
         </div>
         <div class="form-grid seance-edit__more<%= " seance-edit__more--single" if staff.empty? %>">
           <% if staff.any? %>

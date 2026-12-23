@@ -3,7 +3,7 @@
 # Consultations follow the session rules. Associating one with a client
 # is a management task and can happen after confirmation.
 class ConsultationPolicy < ApplicationPolicy
-  BASE_ATTRIBUTES = [:first_name, :last_name, :email, :phone_number, :note, :present].freeze
+  BASE_ATTRIBUTES = [:first_name, :last_name, :email, :phone_number, :note, :present, :duration].freeze
 
   # The Consultations list.
   def index?

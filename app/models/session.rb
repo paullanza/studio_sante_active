@@ -1,4 +1,5 @@
 class Session < ApplicationRecord
+  include DurationLabel
   include PgSearch::Model
 
   # -----------------------------------------
@@ -290,14 +291,6 @@ class Session < ApplicationRecord
 
   def outcome_label
     OUTCOME_LABELS.fetch(outcome)
-  end
-
-  # « 1 h », « 30 min », « 1 h 30 ».
-  def duration_short
-    hours, minutes = (duration.to_f * 60).round.divmod(60)
-    return "#{minutes} min" if hours.zero?
-
-    minutes.zero? ? "#{hours} h" : "#{hours} h #{minutes}"
   end
 
   # Small helper used by the table to render presence meaning succinctly.
