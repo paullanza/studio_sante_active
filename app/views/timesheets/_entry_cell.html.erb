@@ -10,7 +10,7 @@
 <td id="<%= timesheet_cell_id(date, column) %>" class="<%= class_names("ts__entry" => editable) %>">
   <% if editable %>
     <%= form_with model: entry, url: timesheet_entries_path(timesheet), method: :patch, builder: StudioFormBuilder,
-          class: "ts__entry-form", data: { controller: "autosubmit", action: "change->autosubmit#submit" } do |f| %>
+          data: { controller: "autosubmit", action: "change->autosubmit#submit" } do |f| %>
       <%= f.hidden_field :worked_on, value: date.iso8601, id: nil %>
       <%= f.hidden_field :column, value: column, id: nil %>
       <%= f.cell :hours, label: timesheet_cell_label(column, date), id: nil, inputmode: "decimal",
