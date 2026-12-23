@@ -216,24 +216,24 @@ class StudioFormBuilder < ActionView::Helpers::FormBuilder
   end
 
   def reveal_data
-    { controller: "password-reveal",
-      action: "submit@document->password-reveal#hide turbo:before-cache@document->password-reveal#hide" }
+    { controller: "password-visibility",
+      action: "submit@document->password-visibility#hide turbo:before-cache@document->password-visibility#hide" }
   end
 
   # Once shown, the password is a text input: keep the browser from
   # capitalizing it or sending it to a spellchecker.
   def reveal_input_options
-    { autocapitalize: "none", spellcheck: false, data: { password_reveal_target: "input" } }
+    { autocapitalize: "none", spellcheck: false, data: { password_visibility_target: "input" } }
   end
 
-  # Hidden until password_reveal_controller.js connects. `aria-pressed` carries
+  # Hidden until password_visibility_controller.js connects. `aria-pressed` carries
   # the state, so the name stays the same; the CSS picks the icon from it.
   def reveal_button(attribute, label)
     @template.tag.button(
       @template.safe_join([ @template.icon_svg(LayoutHelper::EYE_ICON, size: 20), @template.icon_svg(LayoutHelper::EYE_OFF_ICON, size: 20) ]),
       type: "button", class: "field__reveal", hidden: true,
       aria: { label: "Afficher « #{label} »", pressed: "false", controls: field_id(attribute) },
-      data: { password_reveal_target: "button", action: "password-reveal#toggle" }
+      data: { password_visibility_target: "button", action: "password-visibility#toggle" }
     )
   end
 

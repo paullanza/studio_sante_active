@@ -54,12 +54,12 @@ RSpec.describe StudioFormBuilder, type: :helper do
 
     it "adds a button that shows the password when asked" do
       html = form_for_user { |f| f.field(:password, label: "Mot de passe", as: :password, reveal: true) }
-      input = html.at_css(".field__box[data-controller='password-reveal'] > input#user_password")
+      input = html.at_css(".field__box[data-controller='password-visibility'] > input#user_password")
       button = html.at_css(".field__box > button.field__reveal")
 
       expect(input["type"]).to eq("password")
       expect(input["spellcheck"]).to eq("false")
-      expect(input["data-password-reveal-target"]).to eq("input")
+      expect(input["data-password-visibility-target"]).to eq("input")
       expect(button["type"]).to eq("button")
       expect(button["aria-label"]).to eq("Afficher « Mot de passe »")
       expect(button["aria-pressed"]).to eq("false")

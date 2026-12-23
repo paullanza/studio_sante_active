@@ -13,14 +13,14 @@ export default class extends Controller {
   }
 
   toggle() {
-    this.show(this.inputTarget.type === "password")
+    this.setVisible(this.inputTarget.type === "password")
   }
 
   hide() {
-    this.show(false)
+    this.setVisible(false)
   }
 
-  show(visible) {
+  setVisible(visible) {
     this.inputTarget.type = visible ? "text" : "password"
     this.buttonTarget.setAttribute("aria-pressed", visible)
   }
