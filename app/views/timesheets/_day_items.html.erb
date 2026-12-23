@@ -25,26 +25,30 @@
             </td>
             <td class="ts-item__type">Semi-privé · <%= pluralize(item.sessions.size, "client·e", plural: "client·es") %></td>
             <td class="numeric"><%= item.duration_short %></td>
-            <td class="ts-item__badges">
-              <% item.outcomes.each do |session| %>
-                <span class="badge <%= outcome_badge_class(session) %>"><%= session.outcome_label %></span>
-              <% end %>
+            <td>
+              <div class="ts-item__badges">
+                <% item.outcomes.each do |session| %>
+                  <span class="badge <%= outcome_badge_class(session) %>"><%= session.outcome_label %></span>
+                <% end %>
+              </div>
             </td>
           <% elsif item.is_a?(Session) %>
             <td class="ts-item__who"><%= link_to item.fliip_user.full_name, fliip_service_path(item.fliip_service), title: item.fliip_service.service_name %></td>
             <td class="ts-item__type"><%= timesheet_item_category(item, show_to_define: admin[:category_to_define]) %></td>
             <td class="numeric"><%= item.duration_short %></td>
-            <td class="ts-item__badges"><span class="badge <%= outcome_badge_class(item) %>"><%= item.outcome_label %></span></td>
+            <td><div class="ts-item__badges"><span class="badge <%= outcome_badge_class(item) %>"><%= item.outcome_label %></span></div></td>
           <% else %>
             <td class="ts-item__who"><%= item.first_name %> <%= item.last_name %></td>
             <td class="ts-item__type">Consultation</td>
             <td class="numeric"><%= item.duration_short %></td>
-            <td class="ts-item__badges">
-              <% if item.present == false %>
-                <span class="badge badge--absence">Absent·e</span>
-              <% else %>
-                <span class="badge badge--chargee">Présent·e</span>
-              <% end %>
+            <td>
+              <div class="ts-item__badges">
+                <% if item.present == false %>
+                  <span class="badge badge--absence">Absent·e</span>
+                <% else %>
+                  <span class="badge badge--chargee">Présent·e</span>
+                <% end %>
+              </div>
             </td>
           <% end %>
         </tr>
