@@ -1,6 +1,6 @@
 # UI reference
 
-How to build a page. Every Total Restructure issue builds from this file; `docs/agents/rebuild.md` has the rules for shipping a page. The approved mockups are in `docs/design/`.
+How to build a page. The approved mockups are in `docs/design/`.
 
 ## Rules
 
