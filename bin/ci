@@ -1,0 +1,77 @@
+#!/usr/bin/env ruby
+# Runs locally what GitHub CI runs, and stops at the first failure.
+#
+# .github/workflows/ci.yml is the source of truth: each step below mirrors a step
+# there, with the same flags. Change the two together. CI's production_boot job
+# (compiling assets and booting in production) isn't run here: it needs the
+# production bundle and would leave compiled assets in public/assets.
+#
+# A pass on a clean working tree records HEAD in tmp/ci-passed. The global Claude
+# hook ~/.claude/hooks/require-ci-pass.py (dotfiles) reads it and refuses
+# `gh pr create` until bin/ci has passed on the commit being pushed.
+require "fileutils"
+
+APP_ROOT = File.expand_path("..", __dir__)
+MARKER = File.join(APP_ROOT, "tmp", "ci-passed")
+
+# [title, workflow job, env, command]
+TEST_ENV = { "RAILS_ENV" => "test" }.freeze
+STEPS = [
+  [ "RuboCop", "lint", {}, "bin/rubocop" ],
+  [ "Brakeman", "scan_ruby", {}, "bin/brakeman --no-pager" ],
+  [ "bundler-audit", "scan_ruby", {}, "bin/bundler-audit" ],
+  [ "Importmap audit", "scan_js", {}, "bin/importmap audit" ],
+  [ "Prepare test database", "test", TEST_ENV, "bin/rails db:test:prepare" ],
+  [ "RSpec", "test", TEST_ENV, "bundle exec rspec" ]
+].freeze
+
+GREEN = "\e[1;32m".freeze
+RED = "\e[1;31m".freeze
+GRAY = "\e[1;90m".freeze
+RESET = "\e[0m".freeze
+
+def say(text, color = nil) = puts(color ? "#{color}#{text}#{RESET}" : text)
+
+def elapsed(started_at)
+  min, sec = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at).divmod(60)
+  format("%s%.1fs", min.positive? ? "#{min.to_i}m " : "", sec)
+end
+
+def git(*args) = IO.popen([ "git", "-C", APP_ROOT, *args ], err: File::NULL, &:read).strip
+
+# Tracked changes or untracked files that aren't ignored: the run isn't of a commit.
+def clean_tree? = git("status", "--porcelain").empty?
+
+# GitHub Actions sets CI=true; config/environments/test.rb eager loads on it.
+ENV["CI"] = "true"
+FileUtils.rm_f(MARKER)
+head = git("rev-parse", "HEAD")
+clean_at_start = clean_tree?
+started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+Dir.chdir(APP_ROOT) do
+  STEPS.each_with_index do |(title, job, env, command), index|
+    say "\n== [#{index + 1}/#{STEPS.size}] #{title} (CI job: #{job})", GREEN
+    say "   #{env.map { |k, v| "#{k}=#{v} " }.join}#{command}", GRAY
+    step_started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+    if system(env, command)
+      say "-- #{title} passed in #{elapsed(step_started_at)}", GREEN
+    else
+      say "\nbin/ci FAILED at step #{index + 1}/#{STEPS.size}: #{title} (#{elapsed(step_started_at)}).", RED
+      say "Fix it and run bin/ci again. Later steps did not run.", RED
+      exit 1
+    end
+  end
+end
+
+say "\nbin/ci passed: all #{STEPS.size} steps in #{elapsed(started_at)}.", GREEN
+
+if clean_at_start && clean_tree? && git("rev-parse", "HEAD") == head
+  FileUtils.mkdir_p(File.dirname(MARKER))
+  File.write(MARKER, "#{head}\n")
+  say "Recorded #{head[0, 12]} in tmp/ci-passed, so a PR can be opened from this commit."
+else
+  say "The working tree had uncommitted changes, so nothing was recorded for the PR check.", RED
+  say "Commit them and run bin/ci again before opening a PR.", RED
+end
