@@ -42,7 +42,6 @@ Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
 
 - **The repo is public.** Glossary entries and ADRs describe concepts and decisions, never client data, prices, staff names or internal IDs.
 - **UI terms are French, code terms are English.** When a concept has both (e.g. a `Session` is a "séance", a free session is an "absence"), the glossary entry gives both, so issue titles, specs and code stay aligned.
-- **CLAUDE.md already holds some domain notes** (the two kinds of users, the `Session` naming collision, the quota math). When a term moves into `GLOSSARY.md`, keep CLAUDE.md's how-to-work guidance and point to the glossary instead of restating the definition.
 - **The Fliip API's shapes live in `docs/fliip_api/`**, not in the glossary.
 
 ## Use the glossary's vocabulary

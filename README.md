@@ -55,6 +55,10 @@ bin/dev              # Rails server on :3000 plus the Sass watcher (Procfile.dev
 
 Use `bin/dev` rather than `bin/rails server`: the stylesheet is compiled by `dartsass-rails` into `app/assets/builds/` (gitignored), and only `bin/dev` recompiles it when you edit a `.scss` file. Sign in at `http://localhost:3000`, then import clients from « Synchronisation Fliip » in the « Plus » menu as an admin (or `bin/rails fliip:sync`).
 
+### Worktrees
+
+Each checkout has its own development and test databases, named after its folder: a worktree folder named `studio_sante_active-<suffix>` (such as `studio_sante_active-12`) uses `studio_sante_active_development_<suffix>` and `studio_sante_active_test_<suffix>`; the main `studio_sante_active` checkout uses the plain names. In a new worktree, copy `.env` from the main checkout (`cp ../studio_sante_active/.env .`) and run `bin/rails db:prepare` before anything else.
+
 ## Development seeds
 
 `bin/rails db:seed` fills the development database with sample séances, consultations and timesheets for the dev accounts, on top of the clients and services synced from Fliip. It can be run again at any time: a second run changes nothing, and a later one fills the pay periods that have started since. Outside development it does nothing. To run some steps on their own (the names are listed in `db/seeds.rb`):
