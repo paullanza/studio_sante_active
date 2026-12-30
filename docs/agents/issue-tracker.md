@@ -27,13 +27,20 @@ Status must reflect reality. Leftover work stays in the current issue or project
 - **Descriptions**: first person, concise but detailed, scoped as one branch of work. Describe only what is done or what is left. The usual shape:
   - an opening line linking it to the spec: `Part of <Project name> (see the project description).`
   - `##` sections for the problem, the constraints and the approach
-  - a closing `## Done when` with the finish line
+  - the closing sections in **Ticket format** below
 - **Taille XL** means the issue must be split before it's built (a design issue may be XL on purpose until the design settles).
 - **Read an issue**: `RetrieveEntities`, with its description and relations selected. Read it in full before starting work.
 - **Find issues**: `SearchEntities`, or `ListIssues` filtered by team, project, milestone, label or state.
 - **Blocking**: `blockedBy` / `blocks` take arrays of issue IDs. `relatedTo` for loose links.
 - **Comment**: `PostComment`.
 - **Labels**: groups are single-select, so a new label from a group replaces the old one.
+
+## Ticket format
+
+A ticket ready for a build ends with two sections:
+
+- **Acceptance criteria**: each one a behaviour a spec can check, said as what someone sees or can do ("a member with an unpaid invoice sees the hold banner"), not a task ("add a banner partial"). These are the agreed seams for `tdd`: the build writes their specs first, without asking.
+- **Check by eye**: what Paul looks at once it's built: the URL or nav link, the dev account to sign in as, and the data that should be on screen.
 
 ## When a skill says "publish a spec" (`/to-spec`)
 
