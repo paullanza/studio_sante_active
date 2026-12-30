@@ -17,7 +17,7 @@ Rails 8.1, PostgreSQL (with `unaccent`), Devise, Pundit, Hotwire via importmap (
 ## Commands
 
 - `bin/dev` runs the server and the Sass watcher; `bin/rails server` alone won't compile CSS (`bin/rails dartsass:build` compiles it once).
-- The CI checks: `bundle exec rspec`, `bundle exec rubocop`, `bundle exec brakeman -q`, `bundle exec bundle-audit check --update`, `bin/importmap audit`.
+- `bin/ci` runs the GitHub CI checks locally (RuboCop, Brakeman, bundler-audit, importmap audit, RSpec) and records a pass that `gh pr create` needs.
 - After `bin/importmap pin`, check that no file name has a `#` and no file has relative imports (both break silently), then check it in a browser.
 
 ## Agent skills
