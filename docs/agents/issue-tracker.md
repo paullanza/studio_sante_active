@@ -51,7 +51,7 @@ Create Linear issues following **Create an issue** above, in dependency order so
 
 Work closes through git, and Paul merges.
 
-- **Branch**: one per issue, named `paullanza/<issue-number>-<short-slug>` (e.g. `paullanza/274-timesheet-deadline-note`), not Linear's branch name. Never commit to `main`.
+- **Branch**: one per issue.
 - **Commits**: one per issue. Imperative subject, a prose body explaining what and why, then a line with the `ENG-xx` identifier.
 - **PR**: one per issue, opened when it's ready for review. The body has a Summary, a "Things worth a look" or Behaviour changes section where useful, a Merge note asking for **Create a merge commit** or **Rebase and merge** (never Squash), a `Closes ENG-xx` line, and a Testing section.
 - **Never merge.** Merging doesn't move issues to Done in this workspace, so after Paul merges, clean-up checks the PR is merged and sets the issue to Done by hand.
