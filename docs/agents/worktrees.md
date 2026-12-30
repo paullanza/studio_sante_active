@@ -1,5 +1,7 @@
 # Worktrees
 
+Work normally happens in the main checkout on a feature branch, with the normal databases (`studio_sante_active_development`, `studio_sante_active_test`) and `bin/dev` on port 3000. The steps below are only for when another agent is changing code in this repo at the same time.
+
 `git worktree add ../studio_sante_active-eng-NNN -b paullanza/NNN-<slug> origin/main` sets the branch's upstream to `origin/main`: run `git branch --unset-upstream`, and push later with `git push -u origin <branch>`.
 
 ## Databases

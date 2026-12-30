@@ -11,7 +11,7 @@ Rails 8.1, PostgreSQL (with `unaccent`), Devise, Pundit, Hotwire via importmap (
 - **Writing or reviewing code**: `CODING_STANDARDS.md`
 - **The Fliip sync, or anything that reads Fliip data or calls its API**: `docs/agents/fliip-sync.md`
 - **Background jobs, anything slow or memory-heavy, deploys or seeds**: `docs/agents/deploy.md`
-- **Creating a git worktree, or running anything that touches a database from one**: `docs/agents/worktrees.md`
+- **Creating a git worktree, or running anything that touches a database from one**: `docs/agents/worktrees.md`. Work in the main checkout by default; a worktree is only for when another agent is changing code in this repo at the same time
 - **Views, stylesheets or Stimulus controllers**: `docs/ui.md`
 
 ## Commands
